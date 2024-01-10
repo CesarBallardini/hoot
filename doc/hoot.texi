@@ -2992,7 +2992,8 @@ interpreter.  To lower the module into a usable form, see
 @end deffn
 
 @deffn {Procedure} wasm->wat wasm
-Disassemble @var{wasm} and return its symbolic WAT form.
+Disassemble @var{wasm} and return its symbolic WAT form.  @var{wasm}
+is assumed to be in @emph{symbolified} form (@pxref{Symbolifier}).
 @end deffn
 
 @node Resolver
