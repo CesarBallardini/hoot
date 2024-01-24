@@ -1408,6 +1408,10 @@
              `(,(local.get x)
                (i64.const ,y)
                (i64.shl)))
+            (('slsh/immediate y x)
+             `(,(local.get x)
+               (i64.const ,y)
+               (i64.shl)))
 
             ;; Unboxed floating-point arithmetic and trig.
             (('load-f64 f64)
