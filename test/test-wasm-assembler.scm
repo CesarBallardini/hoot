@@ -37,6 +37,12 @@
     (test-equal expected
                 (assemble-wasm (call-with-input-bytevector expected parse-wasm)))))
 
+(define-syntax-rule (test-wat->wasm/emit-names expected wat)
+  (begin
+    (test-equal expected (assemble-wasm (lower-wasm (wat->wasm 'wat) #:emit-names? #t)))
+    (test-equal expected
+                (assemble-wasm (call-with-input-bytevector expected parse-wasm)))))
+
 (test-wat->wasm
  #vu8(0 97 115 109 1 0 0 0 1 5 1 96 0 1 127 3 2 1 0 10 6 1 4 0 65 42 11)
  (module
@@ -190,6 +196,16 @@
             (i32.const 0)
             (then (i32.const 1))
             (else (i32.const 2))))))
+
+;; Test name section
+(test-wat->wasm/emit-names
+ #vu8(0 97 115 109 1 0 0 0 1 6 1 96 1 127 1 127 3 2 1 0 10 7 1 5 0 32 0 106 11
+        0 29 4 110 97 109 101 0 5 4 116 101 115 116 1 7 1 0 4 97 100 100 49 2
+        6 1 0 1 0 1 120)
+ (module $test
+         (func $add1 (param $x i32) (result i32)
+               (i32.add (local.get $x)))))
+
 
 (when (and (batch-mode?)
            (or (not (zero? (test-runner-fail-count (test-runner-get))))
