@@ -3101,6 +3101,9 @@
               (else (ref.i31 (i32.const 1)))))
    extern))
 
+(define (external-non-null? extern)
+  (not (external-null? extern)))
+
 (define (procedure->external proc)
   (check-type proc procedure? 'procedure->external)
   (%inline-wasm
@@ -3129,6 +3132,7 @@
         ((x f32) (check #'x #'real?))
         ((x f64) (check #'x #'real?))
         ((x (ref eq)) #'#t)
+        ((x (ref extern)) (check #'x #'external-non-null?))
         ((x (ref null extern)) (check #'x #'external?))
         ((x (ref string)) (check #'x #'string?))
         ((x type) (%error "unsupported param type" #'type))))
@@ -3144,7 +3148,9 @@
         (f32 #'((result f64)))
         (f64 #'((result f64)))
         ((ref string) #'((result (ref eq))))
+        ((ref extern) #'((result (ref eq))))
         ((ref null extern) #'((result (ref eq))))
+        ((ref eq) #'((result (ref eq))))
         (type (%error "unsupported result type" #'type))))
     (define (lift-result exp)
       (syntax-case exp (none i32 i64 f32 f64 ref null string extern)
@@ -3154,7 +3160,9 @@
         ((x f32) #'(f64.promote_f32 x))
         ((x f64) #'x)
         ((x (ref string)) #'(struct.new $string (i32.const 0) x))
+        ((x (ref extern)) #'(struct.new $extern-ref (i32.const 0) x))
         ((x (ref null extern)) #'(struct.new $extern-ref (i32.const 0) x))
+        ((x (ref eq)) #'(ref.cast $heap-object x))
         (type (%error "unsupported result type" #'type))))
     (define (fresh-wasm-id prefix)
       (datum->syntax x (gensym prefix)))

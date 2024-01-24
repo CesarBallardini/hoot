@@ -1462,7 +1462,8 @@ Valid parameter types are:
 @item f32: 32-bit float
 @item f64: 64-bit float
 @item (ref string): a string
-@item (ref null extern): an external reference
+@item (ref extern): a non-null external value
+@item (ref null extern): a possible null external value
 @item (ref eq): any Scheme value
 @end itemize
 
@@ -1475,7 +1476,9 @@ Valid result types are:
 @item f32: 32-bit float
 @item f64: 64-bit float
 @item (ref string): a string
-@item (ref null extern): an external reference
+@item (ref extern): a non-null external value
+@item (ref null extern): a possibly null external value
+@item (ref eq): a Scheme value
 @end itemize
 
 @end deffn
@@ -1486,6 +1489,10 @@ Return @code{#t} if @var{obj} is an external reference.
 
 @deffn {Procedure} external-null? extern
 Return @code{#t} if @var{extern} is null.
+@end deffn
+
+@deffn {Procedure} external-non-null? extern
+Return @code{#t} if @var{extern} is not null.
 @end deffn
 
 @node Toolchain reference

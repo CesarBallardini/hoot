@@ -86,6 +86,17 @@
     (("hello" . ,(lambda (name) (string-append "Hello, " name "!")))))))
 
 (test-ffi
+ "eq param and result"
+ "hello"
+ (let ()
+   (define-foreign echo
+     "host" "echo"
+     (ref eq) -> (ref eq))
+   (echo "hello"))
+ `(("host" .
+    (("echo" . ,(lambda (x) x))))))
+
+(test-ffi
  "external?"
  #t
  (let ()
@@ -104,6 +115,16 @@
      -> (ref null extern))
    (external-null? (get-null)))
  `(("host" . (("getNull" . ,(lambda () #f))))))
+
+(test-ffi
+ "external-non-null?"
+ #t
+ (let ()
+   (define-foreign get-non-null
+     "host" "getNonNull"
+     -> (ref extern))
+   (external-non-null? (get-non-null)))
+ `(("host" . (("getNonNull" . ,(lambda () #t))))))
 
 (test-ffi
  "procedure->extern"
