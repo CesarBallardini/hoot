@@ -45,6 +45,7 @@ SCM_TESTS = 					\
   test/test-inline-wasm.scm			\
   test/test-ints.scm				\
   test/test-keywords.scm			\
+  test/test-library-group.scm			\
   test/test-lower.scm				\
   test/test-lower-globals.scm			\
   test/test-lower-stringrefs.scm		\

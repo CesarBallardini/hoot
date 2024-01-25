@@ -24,6 +24,7 @@ SOURCES = 					\
   hoot/config.scm				\
   hoot/compile.scm				\
   hoot/inline-wasm.scm				\
+  hoot/library-group.scm			\
   hoot/primitives.scm				\
   hoot/stdlib.scm				\
   hoot/reflect.scm				\
