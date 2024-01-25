@@ -33,6 +33,8 @@ SOURCES = 					\
   scripts/compile-wasm.scm
 
 NOCOMP_SOURCES = 				\
+  hoot/exceptions.scm				\
+  hoot/match.scm				\
   hoot/prelude.scm				\
   hoot/generate-char-prelude.scm
 
