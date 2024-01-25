@@ -3532,8 +3532,7 @@
              `((call $fixnum? (local.get $a))
                ,(arith-cond
                  ;; Adapted from the `quo' fixnum fast path in (hoot compile).
-                 ;; TODO: implement for b = -1
-                 '((call $fixnum? (local.get $b))
+                 `((call $fixnum? (local.get $b))
                    (local.set $a-i32 (call $fixnum->i32
                                            (ref.cast i31 (local.get $a))))
                    (local.set $b-i32 (call $fixnum->i32
@@ -3542,9 +3541,22 @@
                        (then
                         (call $die0 (string.const "$quo"))
                         (unreachable)))
-                   (i32.div_s (local.get $a-i32) (local.get $b-i32))
-                   (i32.const 1) (i32.shl)
-                   (ref.i31))
+                   (local.set $a-i32
+                              (i32.div_s (local.get $a-i32)
+                                         (local.get $b-i32)))
+                   ;; Dividing -2^29 (the most negative fixnum) by -1
+                   ;; returns 2^29, which is one greater than the most
+                   ;; positive fixnum (because two's complement is
+                   ;; asymmetrical.)  In this case we need to return a
+                   ;; bignum.
+                   (if (ref eq)
+                       (i32.eq (local.get $a-i32) (i32.const ,(ash 1 29)))
+                       (then
+                        (call $i32->bignum (i32.const ,(ash 1 29))))
+                       (else
+                        (ref.i31
+                         (i32.shl (local.get $a-i32)
+                                  (i32.const 1))))))
                  '((ref.test $bignum (local.get $b))
                    (return (call $normalize-bignum
                                  (call $bignum-quo*

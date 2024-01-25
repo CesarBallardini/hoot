@@ -70,6 +70,8 @@
 (test-call "0" (lambda (a b c) (quotient a (+ b c))) -10 536870911 1)
 (test-call "0" (lambda (a b c) (quotient a (+ b c))) -10 -536870911 -1)
 
+(test-call "536870912" (lambda (a b) (quotient a b)) (ash -1 29) -1)
+
 (test-call "1"
            (lambda (a b c d) (quotient (+ a b) (+ c d)))
            536870911 2 536870911 1)

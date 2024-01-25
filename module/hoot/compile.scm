@@ -1163,7 +1163,7 @@
                 (ref.i31))
               '((call $quo))
               #:fast-checks '(((local.get $i1) (i32.eqz))
-                              ((local.get $i1) (i32.const -1) (i32.eq)))))
+                              ((local.get $i1) (i32.const -2) (i32.eq)))))
             (('rem #f x y)
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
