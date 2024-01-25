@@ -265,6 +265,11 @@ tail position."
   ;; unit are fresh.  This also allows expansion to happen in parallel.
   (define namespace (gensym "%library-group"))
 
+  (define (host-modname? modname)
+    (match modname
+      (() #f)
+      ((head . tail)
+       (not (eq? namespace head)))))
   (define (annotate-modname modname)
     (if (equal? modname primitives)
         modname
@@ -432,6 +437,13 @@ lexical definitions.  Append those @code{<binding>} nodes to
               (($ <expand-time-value>)
                (error "reference to expansion-time value in generated code"
                       src modname name))))
+           (($ <module-ref> src (? host-modname? mod) name #f)
+            ;; A primitive reference introduced by a primitive syntax
+            ;; expander.
+            (match (primitive-for-variable
+                    (module-variable (resolve-module mod) name))
+              (#f (error "can't find name for primitive reference" mod name))
+              (name (make-primitive-ref src name))))
            (($ <module-ref> src mod name public?)
             (let ((defs (lookup-module-definitions (strip-modname mod))))
               (match (lookup-definition defs name public?)

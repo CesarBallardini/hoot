@@ -1,5 +1,5 @@
 ;;; WebAssembly compiler
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
@@ -45,6 +45,7 @@
                           target-symbol-hash
                           target-keyword-hash))
   #:use-module (rnrs bytevectors)
+  #:use-module (hoot library-group)
   #:use-module (hoot inline-wasm)
   #:use-module (hoot stdlib)
   #:use-module (wasm assemble)
@@ -2664,9 +2665,13 @@
   (unless (eq? from 'scheme)
     (error "Only the Scheme language front-end is currently supported"))
   (with-hoot-target
+   (define tree-il
+     (expand-library-group
+      `(library-group
+        (import (hoot primitives))
+        ,(wrap-with-prelude exp #:import-abi? import-abi?))))
    (define cps
-     (%compile (wrap-with-prelude exp #:import-abi? import-abi?)
-               #:env env #:from from #:to 'cps
+     (%compile tree-il #:env env #:from 'tree-il #:to 'cps
                #:optimization-level optimization-level
                #:warning-level warning-level))
    (high-level-cps->wasm cps
@@ -2707,7 +2712,7 @@
              #:warning-level warning-level
              #:dump-cps? dump-cps?
              #:dump-wasm? dump-wasm?
-             #:emit-names emit-names?
+             #:emit-names? emit-names?
              #:opts opts)))
 
 (define* (compile-file input-file #:key
