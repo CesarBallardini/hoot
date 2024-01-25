@@ -40,8 +40,6 @@
 (define (1+ x) (%+ x 1))
 (define (1- x) (%- x 1))
 
-(define (ash x y) (%ash x y))
-
 (define (fold f seed l)
   (let lp ((seed seed) (l l))
     (match l
@@ -53,27 +51,6 @@
     (match l
       (() seed)
       ((x . l) (f x (lp l))))))
-
-(define-syntax-rule (define-associative-eta-expansion f %f)
-  (begin
-    (define (%generic . args)
-      (let lp ((seed (%f)) (args args))
-        (match args
-          (() seed)
-          ((x . args) (lp (%f x seed) args)))))
-    (define-syntax f
-      (lambda (stx)
-        (syntax-case stx ()
-          ((_ . x) #'(%f . x))
-          (id (identifier? #'id) #'%generic))))))
-
-(define-associative-eta-expansion logand %logand)
-(define-associative-eta-expansion logior %logior)
-(define-associative-eta-expansion logxor %logxor)
-
-(define (lognot x) (%lognot x))
-(define (logtest j k) (%logtest j k))
-(define (logbit? idx k) (%logbit? idx k))
 
 (define (keyword? x) (%keyword? x))
 (define (symbol->keyword sym) (%symbol->keyword sym))
@@ -594,6 +571,14 @@
                       (local.get $start)
                       (i32.sub (local.get $end) (local.get $start))))
    to at from start end))
+
+(define-syntax-rule (define-associative-eta-expansion f %f)
+  (define f
+    (case-lambda
+     (() (%f))
+     ((x) (%f x))
+     ((x y) (%f x y))
+     ((x y . z) (apply f (%f x y) z)))))
 
 (define-associative-eta-expansion * %*)
 (define-associative-eta-expansion + %+)

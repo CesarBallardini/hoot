@@ -2670,11 +2670,13 @@
       `(library-group
         (include "hoot/exceptions")
         (include "hoot/match")
+        (include "hoot/bitwise")
         (include "hoot/cxr")
         (import (hoot primitives)
           (prefix (hoot exceptions) %)
           (hoot match)
-          (hoot cxr))
+          (hoot cxr)
+          (hoot bitwise))
         ,(wrap-with-prelude exp #:import-abi? import-abi?))))
    (define cps
      (%compile tree-il #:env env #:from 'tree-il #:to 'cps
