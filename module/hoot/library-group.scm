@@ -548,7 +548,13 @@ splatting into a @code{letrec*}."
          ((include filename)
           (symbolic-match? include)
           (call-with-include-port
-           #'filename
+           (datum->syntax
+            #f
+            (canonicalize-path
+             (or (%search-load-path (syntax->datum #'filename))
+                 (syntax-violation 'include
+                                   "file not found in path"
+                                   #'form #'filename))))
            (lambda (p)
              (library-group->reversed-bindings
               (append (let lp ()
