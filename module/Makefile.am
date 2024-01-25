@@ -33,6 +33,7 @@ SOURCES = 					\
   scripts/compile-wasm.scm
 
 NOCOMP_SOURCES = 				\
+  hoot/cxr.scm					\
   hoot/exceptions.scm				\
   hoot/match.scm				\
   hoot/prelude.scm				\
