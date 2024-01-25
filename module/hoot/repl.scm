@@ -211,10 +211,17 @@
                  (('if _ type . _)
                   `(if ,(block-type-repr type) ...))
                  (_ instr))))
+    (define (abbrev x)
+      (match x
+        ((? wasm-null?) 'null)
+        ((? wasm-struct?) 'struct)
+        ((? wasm-array?) 'array)
+        ((? wasm-func?) 'func)
+        (_ x)))
     (format #t "⌄ instr:  ~a\n" instr)
     (format #t "  loc:    ~a @ ~a\n" instance (reverse path))
-    (format #t "  stack:  ~s\n" (wasm-stack-items stack))
-    (format #t "  locals: ~a\n" (vector->list locals))))
+    (format #t "  stack:  ~s\n" (map abbrev (wasm-stack-items stack)))
+    (format #t "  locals: ~a\n" (map abbrev (vector->list locals)))))
 
 (define (->wasm x)
   (match x
