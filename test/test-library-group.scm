@@ -27,7 +27,7 @@
 (test-begin "test-library-group")
 
 (define-syntax-rule (test-library-group exp expanded)
-  (test-equal 'exp (tree-il->scheme (pk (expand-library-group 'exp))) 'expanded))
+  (test-equal 'exp 'expanded (tree-il->scheme (pk (expand-library-group 'exp)))))
 
 (define-syntax-rule (test-invalid-library-group exp)
   (test-assert 'exp
@@ -173,5 +173,19 @@
    (define ten 10)
    (define _ (if #f #f)) ;; The ctplus10 binding, not residualized.
    52))
+
+(test-library-group
+ (library-group
+  (library (inc)
+    (export inc)
+    (import (hoot primitives))
+    (define-syntax-rule (1+ x)
+      (%+ x 1))
+    (define (inc x) (1+ x)))
+  (import (inc))
+  (inc 42))
+ ;; A very silly tree-il->scheme rendering, but it is correct.
+ (let inc ((x 42))
+   (+ x 1)))
 
 (test-end* "test-library-group")
