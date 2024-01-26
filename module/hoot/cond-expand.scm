@@ -45,7 +45,7 @@
           (id
            (identifier? #'id)
            (let ((req (syntax->datum #'id)))
-             (let lp ((features (features)))
+             (let lp ((features (%cons (target-runtime) (features))))
                (if (%eq? features '())
                    #f
                    (or (%eq? req (%car features))

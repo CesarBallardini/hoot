@@ -1,5 +1,5 @@
 ;;; Hoot primitives
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -52,6 +52,7 @@
                  gensym
                  string-utf8-length))
   #:use-module ((system syntax internal) #:select (syntax-local-binding))
+  #:use-module ((system base target) #:select (target-runtime))
   ;; A bug in Guile: the public interface of (guile) uses (ice-9 ports),
   ;; which should re-export all its bindings, but #:select doesn't work
   ;; on interfaces that use interfaces.  For now, import the-eof-object
@@ -213,6 +214,7 @@
    identifier? generate-temporaries free-identifier=? bound-identifier=?
    with-syntax identifier-syntax syntax-local-binding
    syntax-violation procedure-property
+   target-runtime
    gensym
    lambda* case-lambda* define*
 
