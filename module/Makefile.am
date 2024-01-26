@@ -34,6 +34,7 @@ SOURCES = 					\
 
 NOCOMP_SOURCES = 				\
   hoot/bitwise.scm				\
+  hoot/cond-expand.scm				\
   hoot/cxr.scm					\
   hoot/exceptions.scm				\
   hoot/match.scm				\
