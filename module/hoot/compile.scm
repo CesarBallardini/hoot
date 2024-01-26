@@ -1269,7 +1269,7 @@
               x scm-block-type
               (if (< y 31)
                    `((local.get $i0)
-                     (i32.const ,(1+ y))
+                     (i32.const ,y)
                      (i32.shr_s)
                      (i32.const -2)
                      (i32.and)

@@ -716,7 +716,7 @@
   ;; FIXME: There's a compiler bug that makes this procedure return
   ;; junk when this exact-integer? check is enabled.
   ;;
-  ;; (check-type n exact-integer? 'exact-integer-sqrt)
+  (check-type n exact-integer? 'exact-integer-sqrt)
   (assert (>= n 0) 'exact-integer-sqrt)
   (let loop ((x n) (y (quotient (+ n 1) 2)))
     (if (< y x)
