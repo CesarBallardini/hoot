@@ -334,10 +334,6 @@
 
           map for-each
 
-          environment
-          interaction-environment
-          eval
-          load
           command-line
           get-environment-variable
           get-environment-variables
@@ -3156,15 +3152,6 @@
             ((y . l2)
              (f x y)
              (lp l1 l2)))))))))
-
-(define (environment . import-specs)
-  (raise (%make-unimplemented-error 'environment)))
-(define (interaction-environment)
-  (raise (%make-unimplemented-error 'interaction-environment)))
-(define (eval exp env)
-  (raise (%make-unimplemented-error 'eval)))
-(define* (load filename #:optional env)
-  (raise (%make-unimplemented-error 'load)))
 
 (define (command-line) '())
 (define (get-environment-variable name) #f)

@@ -43,6 +43,9 @@ NOCOMP_SOURCES = 				\
   hoot/r7rs-char.scm				\
   hoot/r7rs-complex.scm				\
   hoot/r7rs-cxr.scm				\
+  hoot/r7rs-eval.scm				\
+  hoot/r7rs-load.scm				\
+  hoot/r7rs-repl.scm				\
   hoot/generate-char-prelude.scm
 
 GENERATED_NOCOMP_SOURCES = 			\
