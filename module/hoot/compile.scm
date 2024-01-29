@@ -2619,29 +2619,29 @@
                   (opts '()))
   (unless (eq? from 'scheme)
     (error "Only the Scheme language front-end is currently supported"))
+  (define tree-il
+    (expand-library-group
+     `(library-group
+       (library (hoot features)
+         (export features)
+         (import (only (hoot primitives) define quote))
+         (define (features) ',(hoot-features #:import-abi? import-abi?)))
+       (include "hoot/cond-expand")
+       (include "hoot/exceptions")
+       (include "hoot/match")
+       (include "hoot/bitwise")
+       (include "hoot/cxr")
+       (include "hoot/prelude")
+       (import (hoot primitives)
+         (hoot features)
+         (hoot cond-expand)
+         (prefix (hoot exceptions) %)
+         (hoot match)
+         (hoot cxr)
+         (hoot bitwise)
+         (hoot prelude))
+       (let () ,exp))))
   (with-hoot-target
-   (define tree-il
-     (expand-library-group
-      `(library-group
-        (library (hoot features)
-          (export features)
-          (import (only (hoot primitives) define quote))
-          (define (features) ',(hoot-features #:import-abi? import-abi?)))
-        (include "hoot/cond-expand")
-        (include "hoot/exceptions")
-        (include "hoot/match")
-        (include "hoot/bitwise")
-        (include "hoot/cxr")
-        (import (hoot primitives)
-          (hoot features)
-          (hoot cond-expand)
-          (prefix (hoot exceptions) %)
-          (hoot match)
-          (hoot cxr)
-          (hoot bitwise))
-        (let ()
-          (include-from-path "hoot/prelude")
-          (let () ,exp)))))
    (define cps
      (%compile tree-il #:env env #:from 'tree-il #:to 'cps
                #:optimization-level optimization-level

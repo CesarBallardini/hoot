@@ -22,6 +22,458 @@
 ;;;
 ;;; Code:
 
+(library (hoot prelude)
+  (export raise
+          raise-continuable
+          raise-exception
+
+          1+
+          1-
+          fold
+          fold-right
+          keyword?
+          symbol->keyword
+          keyword->symbol
+          error
+
+          assert
+          check-size
+          check-index
+          check-range
+          check-type
+
+          bitvector?
+          make-bitvector
+          bitvector-length
+          bitvector-ref
+          bitvector-set-bit!
+
+          cons*
+          make-fluid
+          fluid-ref
+          fluid-set!
+          with-fluid*
+          with-dynamic-state
+          with-fluids
+          make-parameter
+          parameterize
+          make-atomic-box
+          atomic-box-ref
+          atomic-box-set!
+          atomic-box-swap!
+          atomic-box-compare-and-swap!
+          list
+          call-with-prompt
+          make-prompt-tag
+          default-prompt-tag
+          %backtrace
+
+          call-with-current-continuation
+          call/cc
+          %
+
+          default-prompt-handler
+          dynamic-wind
+          call-with-values
+
+          pair?
+          cons
+          car
+          cdr
+          set-car!
+          set-cdr!
+          %debug
+          pk
+          length
+          list-ref
+          list-set!
+          list-tail
+          list?
+          make-list
+          null?
+          reverse
+          append
+
+          list-copy
+          memq assq
+          memv assv
+          member assoc
+
+          make-bytevector
+          bytevector-length
+          bytevector-u8-ref
+          bytevector-u8-set!
+          bytevector-s8-ref
+          bytevector-s8-set!
+          bytevector-u16-native-ref
+          bytevector-u16-native-set!
+          bytevector-s16-native-ref
+          bytevector-s16-native-set!
+          bytevector-u32-native-ref
+          bytevector-u32-native-set!
+          bytevector-s32-native-ref
+          bytevector-s32-native-set!
+          bytevector-u64-native-ref
+          bytevector-u64-native-set!
+          bytevector-s64-native-ref
+          bytevector-s64-native-set!
+          bytevector-ieee-single-native-ref
+          bytevector-ieee-single-native-set!
+          bytevector-ieee-double-native-ref
+          bytevector-ieee-double-native-set!
+          bytevector?
+          bytevector
+          bytevector-concatenate
+          bytevector-concatenate-reverse
+          bytevector-append
+          bytevector-copy
+          bytevector-copy!
+
+          * + - /
+          < <= = >= >
+
+          abs
+          floor
+          ceiling
+          round
+          truncate
+          number?
+          complex?
+          real?
+          rational?
+          integer?
+          exact-integer?
+          exact?
+          inexact?
+
+          finite?
+          infinite?
+          nan?
+          inexact
+          exact
+          quotient
+          remainder
+          modulo
+          even?
+          odd?
+          numerator
+          denominator
+          exact-integer-sqrt
+          floor/
+
+          floor-quotient
+          floor-remainder
+          truncate/
+          truncate-quotient
+          truncate-remainder
+          gcd lcm
+
+          max min
+
+          negative?
+          positive?
+          zero?
+          sin
+          cos
+          tan
+          asin
+          acos
+
+          atan
+          sqrt
+          log
+          exp
+          number->string
+          string->number
+
+          rationalize
+          square
+          expt
+
+          ;; (scheme complex)
+          make-rectangular
+          make-polar
+          magnitude
+          angle
+          real-part
+          imag-part
+
+          char->integer
+          integer->char
+          char?
+          char<?
+          char<=?
+          char=?
+          char>=?
+          char>?
+          make-box
+          box-ref
+          box-set!
+          not
+          and-map
+          boolean?
+          boolean=?
+
+          ;; R7RS strings
+          string?
+          mutable-string?
+          string-length
+          string-ref
+          string-set!
+          string
+          make-string
+          string-append
+          string-copy
+          substring
+          string-copy!
+          string-fill!
+          string-for-each
+
+          string-map
+          string<?
+          string<=?
+          string=?
+          string>=?
+          string>?
+          list->string
+          string->list
+          string->vector
+          vector->string
+          string-utf8-length
+          string->utf8
+          utf8->string
+
+          symbol?
+          string->symbol
+          symbol->string
+          symbol=?
+
+          vector
+          make-vector
+          vector?
+          vector-length
+          vector-ref
+          vector-set!
+          vector-copy
+          vector-copy!
+          vector-fill!
+          vector->list
+          list->vector
+          vector-concatenate
+          vector-append
+          vector-for-each
+          vector-map
+
+          port-filename
+          port-line
+          port-column
+          get-output-bytevector
+          open-output-bytevector
+          open-input-bytevector
+
+          open-input-string
+          open-output-string
+          get-output-string
+
+          ;; R7RS ports
+          eof-object?
+          eof-object
+          port?
+          input-port?
+          output-port?
+          binary-port?
+          textual-port?
+          input-port-open?
+          output-port-open?
+          close-input-port
+          close-output-port
+          close-port
+          call-with-port
+          seek
+          flush-input-port
+          flush-output-port
+          u8-ready?
+          peek-u8
+          read-u8
+          read-bytevector
+          read-bytevector!
+          char-ready?
+          peek-char
+          read-char
+          read-string
+          read-line
+          write-u8
+          write-bytevector
+          write-char
+          newline
+          write-string
+
+          ;; (scheme file); perhaps drop?
+          open-binary-input-file
+          open-binary-output-file
+          call-with-input-file
+          call-with-output-file
+          delete-file
+          file-exists?
+          open-input-file
+          open-output-file
+          with-input-from-file
+          with-output-to-file
+
+          record-type-parents
+          define-record-type
+          record?
+          write-record
+          eq?
+          eqv?
+          equal?
+          procedure?
+
+          map for-each
+
+          environment
+          interaction-environment
+          eval
+          load
+          command-line
+          get-environment-variable
+          get-environment-variables
+          emergency-exit
+          exit
+          display
+          write
+          write-shared
+          write-simple
+          jiffies-per-second
+          current-jiffy
+          current-second
+          standard-input-port
+          standard-output-port
+          standard-error-port
+
+          ;; FFI
+          external?
+          external-null?
+          external-non-null?
+          procedure->external
+          define-foreign
+
+          current-input-port
+          current-output-port
+          current-error-port
+
+          promise? make-promise force delay-force delay
+
+          &exception simple-exception?
+
+          &compound-exception make-compound-exception compound-exception?
+          compound-exception-components
+
+          simple-exceptions make-exception exception?
+
+          &message make-exception-with-message exception-with-message? exception-message
+
+          &warning make-warning warning?
+
+          &serious make-serious-exception serious-exception?
+
+          &error make-error error?
+
+          &violation make-violation violation?
+
+          &assertion make-assertion-violation assertion-violation?
+
+          &arity-violation make-arity-violation arity-violation?
+
+          &implementation-restriction make-implementation-restriction-violation
+          implementation-restriction-violation?
+
+          &failed-type-check make-failed-type-check failed-type-check?
+          failed-type-check-predicate
+
+          &non-continuable make-non-continuable-violation non-continuable-violation?
+
+          &irritants make-exception-with-irritants exception-with-irritants?
+          exception-irritants
+
+          &origin make-exception-with-origin exception-with-origin? exception-origin
+
+          &lexical make-lexical-violation lexical-violation?
+
+          &i/o make-i/o-error i/o-error?
+
+          &i/o-line-and-column make-i/o-line-and-column-error i/o-line-and-column-error?
+          i/o-error-line i/o-error-column
+
+          &i/o-filename make-i/o-filename-error i/o-filename-error? i/o-error-filename
+
+          &i/o-not-seekable make-i/o-not-seekable-error i/o-not-seekable-error?
+
+          &i/o-port make-i/o-port-error i/o-port-error? i/o-error-port
+
+          ;; R7RS.
+          error-object? error-object-message error-object-irritants
+
+          read-error?
+
+          file-error?
+
+          guard
+
+          read
+          format-exception
+
+          ;; (rnrs hashtables (6))
+          ;; Constructors
+          make-eq-hashtable
+          make-eqv-hashtable
+          make-hashtable
+
+          ;; Procedures
+          hashtable?
+          hashtable-size
+          hashtable-ref
+          hashtable-set!
+          hashtable-delete!
+          hashtable-contains?
+          hashtable-update!
+          hashtable-copy
+          hashtable-clear!
+          hashtable-keys
+          hashtable-entries
+
+          ;; Inspection
+          ;; TODO: non-eq hashtables
+          hashtable-equivalence-function
+
+          ;; TODO: non-eq hashtables
+          hashtable-hash-function
+
+          ;; Hash functions
+          equal-hash
+          string-hash
+          string-ci-hash
+          symbol-hash
+
+          ;; Hoot extensions
+          hashtable-for-each
+
+          ;; Weak key hashtables
+          make-weak-key-hashtable
+          weak-key-hashtable?
+          weak-key-hashtable-ref
+          weak-key-hashtable-set!
+          weak-key-hashtable-delete!
+
+          with-exception-handler)
+  (import (hoot primitives)
+          (hoot features)
+          (hoot cond-expand)
+          (prefix (hoot exceptions) %)
+          (hoot match)
+          (hoot cxr)
+          (hoot bitwise))
+
 (define (raise exn) (%raise-exception exn))
 (define (raise-continuable exn)
   ((%inline-wasm '(func (result (ref eq))
@@ -253,6 +705,7 @@
   (list stem))
 
 (cond-expand
+ (guile-vm)
  (hoot-main
   (define default-prompt-tag (make-parameter (make-prompt-tag "%")))
   (%inline-wasm
@@ -2431,7 +2884,9 @@
 
 (define-syntax-rule (%make-vtable nfields printer name constructor properties
                                   parents mutable-fields compare)
-  (%inline-wasm
+  ((cond-expand
+    (guile-vm vector)
+    (else %inline-wasm))
    '(func (param $nfields (ref eq))
           (param $printer (ref eq))
           (param $name (ref eq))
@@ -3064,6 +3519,7 @@
                 pname ...))))))))
 
 (cond-expand
+ (guile-vm)
  (hoot-main
   (define current-input-port
     (make-parameter (standard-input-port)
@@ -4104,6 +4560,7 @@ object @var{exception}."
    table key))
 
 (cond-expand
+ (guile-vm)
  (hoot-main
   (define %exception-handler (make-fluid #f))
   (define (fluid-ref* fluid depth)
@@ -4251,11 +4708,14 @@ object @var{exception}."
      '(func (result (ref eq))
             (global.get $with-exception-handler))))))
 
-(%inline-wasm
- '(func (param $append (ref $proc))
-        (global.set $append-primitive (local.get $append)))
- (lambda (x z)
-   (let lp ((x x))
-     (if (null? x)
-         z
-         (cons (car x) (lp (cdr x)))))))
+(cond-expand
+ (guile-vm)
+ (hoot
+  (%inline-wasm
+   '(func (param $append (ref $proc))
+          (global.set $append-primitive (local.get $append)))
+   (lambda (x z)
+     (let lp ((x x))
+       (if (null? x)
+           z
+           (cons (car x) (lp (cdr x))))))))))
