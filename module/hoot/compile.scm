@@ -2646,6 +2646,7 @@
        (include "hoot/r7rs-repl")
        (include "hoot/r7rs-time")
        (include "hoot/r7rs-write")
+       (include "hoot/r7rs-r5rs")
        (include "hoot/error-handling")
        (import (hoot primitives)
          (hoot features)
