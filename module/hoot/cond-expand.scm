@@ -25,7 +25,7 @@
   (define-syntax cond-expand
     (lambda (x)
       (define (has-req? req)
-        (syntax-case req (and or not library)
+        (syntax-case req (and or)
           ((and req ...)
            (let lp ((reqs #'(req ...)))
              (or (%eq? reqs '())
@@ -38,8 +38,10 @@
                  (or (has-req? (%car reqs))
                      (lp (%cdr reqs))))))
           ((not req)
+           (%eq? (syntax->datum #'not) 'not)
            (if (has-req? #'req) #f #t))
           ((library lib-name)
+           (%eq? (syntax->datum #'library) 'library)
            ;; FIXME: No libraries, for the time being.
            #f)
           (id
