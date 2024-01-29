@@ -311,18 +311,6 @@
           newline
           write-string
 
-          ;; (scheme file); perhaps drop?
-          open-binary-input-file
-          open-binary-output-file
-          call-with-input-file
-          call-with-output-file
-          delete-file
-          file-exists?
-          open-input-file
-          open-output-file
-          with-input-from-file
-          with-output-to-file
-
           record-type-parents
           define-record-type
           record?
@@ -2759,38 +2747,6 @@
 (define* (write-string str #:optional (port (current-output-port)))
   ;; FIXME: Could avoid the double-copy and encode directly to buffer.
   (write-bytevector (string->utf8 str) port))
-
-;; (scheme file); perhaps drop?
-(define (open-binary-input-file filename)
-  (raise (%make-unimplemented-error 'open-binary-input-file)))
-(define (open-binary-output-file filename)
-  (raise (%make-unimplemented-error 'open-binary-output-file)))
-(define (call-with-input-file filename proc)
-  (raise (%make-unimplemented-error 'call-with-input-file)))
-(define (call-with-output-file filename proc)
-  (raise (%make-unimplemented-error 'call-with-output-file)))
-(define (delete-file filename)
-  (raise (%make-unimplemented-error 'delete-file)))
-(define (file-exists? filename)
-  (raise (%make-unimplemented-error 'file-exists?)))
-(define (open-input-file filename)
-  (raise (%make-unimplemented-error 'open-input-file)))
-(define (open-output-file filename)
-  (raise (%make-unimplemented-error 'open-output-file)))
-(define (with-input-from-file filename thunk)
-  (let ((p (open-input-file filename)))
-    (parameterize ((current-input-port p))
-      (call-with-values thunk
-        (lambda vals
-          (close-port p)
-          (apply values vals))))))
-(define (with-output-to-file filename thunk)
-  (let ((p (open-output-file filename)))
-    (parameterize ((current-output-port p))
-      (call-with-values thunk
-        (lambda vals
-          (close-port p)
-          (apply values vals))))))
 
 (define-syntax-rule (%make-vtable nfields printer name constructor properties
                                   parents mutable-fields compare)
