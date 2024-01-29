@@ -2638,6 +2638,7 @@
        (include "hoot/r7rs-cxr")
        (include "hoot/r7rs-read")
        (include "hoot/r7rs-eval")
+       (include "hoot/r7rs-inexact")
        (include "hoot/r7rs-file")
        (include "hoot/r7rs-load")
        (include "hoot/r7rs-repl")
@@ -2649,12 +2650,18 @@
          (hoot bitwise)
          (except (hoot prelude)
                  make-rectangular real-part imag-part
-                 make-polar angle magnitude)
+                 make-polar angle magnitude
+                 sin cos tan
+                 asin acos atan
+                 log exp
+                 infinite? finite? nan?
+                 sqrt)
          (scheme char)
          (scheme complex)
          (scheme cxr)
          (scheme eval)
          (scheme file)
+         (scheme inexact)
          (scheme load)
          (scheme repl)
          (scheme read))
