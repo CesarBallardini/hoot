@@ -48,6 +48,7 @@ NOCOMP_SOURCES = 				\
   hoot/r7rs-inexact.scm				\
   hoot/r7rs-lazy.scm				\
   hoot/r7rs-load.scm				\
+  hoot/r7rs-process-context.scm			\
   hoot/r7rs-repl.scm				\
   hoot/generate-char-prelude.scm
 

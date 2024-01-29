@@ -322,11 +322,6 @@
 
           map for-each
 
-          command-line
-          get-environment-variable
-          get-environment-variables
-          emergency-exit
-          exit
           display
           write
           write-shared
@@ -3106,14 +3101,6 @@
             ((y . l2)
              (f x y)
              (lp l1 l2)))))))))
-
-(define (command-line) '())
-(define (get-environment-variable name) #f)
-(define (get-environment-variables) '())
-(define* (emergency-exit #:optional status)
-  (raise (%make-unimplemented-error 'emergency-exit)))
-(define* (exit #:optional status)
-  (raise (%make-unimplemented-error 'exit)))
 
 (define* (%write-datum port x #:optional quote-strings?)
   (define (recur x) (%write-datum port x quote-strings?))

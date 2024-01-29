@@ -2642,6 +2642,7 @@
        (include "hoot/r7rs-file")
        (include "hoot/r7rs-lazy")
        (include "hoot/r7rs-load")
+       (include "hoot/r7rs-process-context")
        (include "hoot/r7rs-repl")
        (import (hoot primitives)
          (hoot features)
@@ -2665,8 +2666,9 @@
          (scheme inexact)
          (scheme lazy)
          (scheme load)
+         (scheme read)
          (scheme repl)
-         (scheme read))
+         (scheme process-context))
        (let () ,exp))))
   (with-hoot-target
    (define cps
