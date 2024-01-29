@@ -66,6 +66,8 @@
           call-with-prompt
           make-prompt-tag
           default-prompt-tag
+          with-exception-handler
+          guard
           %backtrace
 
           call-with-current-continuation
@@ -322,10 +324,6 @@
 
           map for-each
 
-          display
-          write
-          write-shared
-          write-simple
           standard-input-port
           standard-output-port
           standard-error-port
@@ -395,10 +393,6 @@
 
           file-error?
 
-          guard
-
-          format-exception
-
           ;; (rnrs hashtables (6))
           ;; Constructors
           make-eq-hashtable
@@ -439,9 +433,7 @@
           weak-key-hashtable?
           weak-key-hashtable-ref
           weak-key-hashtable-set!
-          weak-key-hashtable-delete!
-
-          with-exception-handler)
+          weak-key-hashtable-delete!)
   (import (hoot primitives)
           (hoot features)
           (hoot cond-expand)
@@ -678,6 +670,45 @@
 (define-primcall call-with-prompt %call-with-prompt tag body handler)
 (define* (make-prompt-tag #:optional (stem "prompt"))
   (list stem))
+
+;; FIXME: use keyword for #:unwind?
+(define* (with-exception-handler handler thunk #:optional keyword (unwind? #f))
+  ((%inline-wasm
+    '(func (result (ref eq))
+           (global.get $with-exception-handler)))
+   handler thunk (or keyword #:unwind?) unwind?))
+;; Snarfed from Guile's (ice-9 exceptions).  Deviates a bit from R7RS.
+(define-syntax guard
+  (lambda (stx)
+    (define (dispatch tag exn clauses)
+      (define (build-clause test handler clauses)
+        #`(let ((t #,test))
+            (if t
+                (abort-to-prompt #,tag #,handler t)
+                #,(dispatch tag exn clauses))))
+      (syntax-case clauses (=> else)
+        (() #`(raise-continuable #,exn))
+        (((test => f) . clauses)
+         (build-clause #'test #'(lambda (res) (f res)) #'clauses))
+        (((else e e* ...) . clauses)
+         (build-clause #'#t #'(lambda (res) e e* ...) #'clauses))
+        (((test) . clauses)
+         (build-clause #'test #'(lambda (res) res) #'clauses))
+        (((test e* ...) . clauses)
+         (build-clause #'test #'(lambda (res) e* ...) #'clauses))))
+    (syntax-case stx ()
+      ((guard (exn clause clause* ...) body body* ...)
+       (identifier? #'exn)
+       #`(let ((tag (make-prompt-tag)))
+           (call-with-prompt
+            tag
+            (lambda ()
+              (with-exception-handler
+               (lambda (exn)
+                 #,(dispatch #'tag #'exn #'(clause clause* ...)))
+               (lambda () body body* ...)))
+            (lambda (_ h v)
+              (h v))))))))
 
 (cond-expand
  (guile-vm)
@@ -3099,114 +3130,6 @@
              (f x y)
              (lp l1 l2)))))))))
 
-(define* (%write-datum port x #:optional quote-strings?)
-  (define (recur x) (%write-datum port x quote-strings?))
-  (cond
-   ((eq? x #f)         (write-string "#f" port))
-   ((eq? x #t)         (write-string "#t" port))
-   ((eq? x #nil)       (write-string "#nil" port))
-   ((eq? x '())        (write-string "()" port))
-   ((eq? x (if #f #f)) (write-string "#<unspecified>" port))
-   ((eof-object? x)    (write-string "#<eof>" port))
-   ((number? x)        (write-string (number->string x) port))
-   ((char? x)
-    (case x
-      ((#\alarm)     (write-string "#\\alarm" port))
-      ((#\backspace) (write-string "#\\backspace" port))
-      ((#\delete)    (write-string "#\\delete" port))
-      ((#\escape)    (write-string "#\\escape" port))
-      ((#\newline)   (write-string "#\\newline" port))
-      ((#\null)      (write-string "#\\null" port))
-      ((#\return)    (write-string "#\\return" port))
-      ((#\space)     (write-string "#\\space" port))
-      ((#\tab)       (write-string "#\\tab" port))
-      ((#\a #\b #\c #\d #\e #\f #\g #\h #\i #\j #\k #\l #\m
-        #\n #\o #\p #\q #\r #\s #\t #\u #\v #\w #\x #\y #\z
-        #\A #\B #\C #\D #\E #\F #\G #\H #\I #\J #\K #\L #\M
-        #\N #\O #\P #\Q #\R #\S #\T #\U #\V #\W #\X #\Y #\Z
-        #\0 #\1 #\2 #\3 #\4 #\5 #\6 #\7 #\8 #\9
-        #\` #\~ #\! #\@ #\# #\$ #\% #\^ #\& #\* #\( #\) #\- #\_ #\= #\+
-        #\[ #\] #\{ #\} #\\ #\| #\; #\: #\' #\" #\< #\> #\, #\. #\/ #\?)
-       (write-char #\# port)
-       (write-char #\\ port)
-       (write-char x port))
-      (else
-       (write-char #\# port)
-       (write-char #\\ port)
-       (write-char #\x port)
-       (write-string (number->string (char->integer x) 16) port))))
-   ((pair? x)
-    (write-char #\( port)
-    (recur (car x))
-    (let lp ((tail (cdr x)))
-      (cond
-       ((null? tail)
-        (write-char #\) port))
-       ((pair? tail)
-        (write-char #\space port)
-        (recur (car tail))
-        (lp (cdr tail)))
-       (else
-        (write-string " . " port)
-        (recur tail)
-        (write-char #\) port)))))
-   ((string? x)
-    (cond
-     (quote-strings?
-      (write-char #\" port)
-      (string-for-each (lambda (ch)
-                         (case ch
-                           ((#\newline)
-                            (write-char #\\ port)
-                            (write-char #\n port))
-                           ((#\\ #\")
-                            (write-char #\\ port)
-                            (write-char ch port))
-                           (else
-                            (write-char ch port))))
-                       x)
-      (write-char #\" port))
-     (else
-      (write-string x port))))
-   ((symbol? x)
-    (%write-datum port (symbol->string x) #f))
-   ((vector? x)
-    (write-char #\# port)
-    (recur (vector->list x)))
-   ((bytevector? x)
-    (write-string "#vu8(" port)
-    (let lp ((i 0))
-      (when (< i (bytevector-length x))
-        (unless (zero? i)
-          (write-char #\space port))
-        (write-string (number->string (bytevector-u8-ref x i)) port)
-        (lp (1+ i))))
-    (write-char #\) port))
-   ((bitvector? x)
-    (write-string "#*" port)
-    (let lp ((i 0))
-      (when (< i (bitvector-length x))
-        (write-char (if (bitvector-ref x i) #\1 #\0) port)
-        (lp (1+ i)))))
-   ((procedure? x)
-    (write-string "#<procedure>" port))
-   ((keyword? x)
-    (write-string "#:" port)
-    (write-string (symbol->string (keyword->symbol x)) port))
-   ((record? x)
-    (write-record x port write))
-   (else
-    (recur "unhandled object :("))))
-
-(define* (display datum #:optional (port (current-output-port)))
-  (%write-datum port datum #f))
-(define* (write datum #:optional (port (current-output-port)))
-  (%write-datum port datum #t))
-(define* (write-shared datum #:optional (port (current-output-port)))
-  (raise (%make-unimplemented-error 'write-shared)))
-(define* (write-simple datum #:optional (port (current-output-port)))
-  (write datum port))
-
 (define (standard-input-port)
   (%make-soft-port "stdin"
                    (lambda ()
@@ -3525,57 +3448,6 @@ object @var{exception}."
 (define error-object-irritants exception-irritants)
 (define read-error? lexical-violation?)
 (define file-error? i/o-error?)
-;; Snarfed from Guile's (ice-9 exceptions).  Deviates a bit from R7RS.
-(define-syntax guard
-  (lambda (stx)
-    (define (dispatch tag exn clauses)
-      (define (build-clause test handler clauses)
-        #`(let ((t #,test))
-            (if t
-                (abort-to-prompt #,tag #,handler t)
-                #,(dispatch tag exn clauses))))
-      (syntax-case clauses (=> else)
-        (() #`(raise-continuable #,exn))
-        (((test => f) . clauses)
-         (build-clause #'test #'(lambda (res) (f res)) #'clauses))
-        (((else e e* ...) . clauses)
-         (build-clause #'#t #'(lambda (res) e e* ...) #'clauses))
-        (((test) . clauses)
-         (build-clause #'test #'(lambda (res) res) #'clauses))
-        (((test e* ...) . clauses)
-         (build-clause #'test #'(lambda (res) e* ...) #'clauses))))
-    (syntax-case stx ()
-      ((guard (exn clause clause* ...) body body* ...)
-       (identifier? #'exn)
-       #`(let ((tag (make-prompt-tag)))
-           (call-with-prompt
-               tag
-             (lambda ()
-               (with-exception-handler
-                   (lambda (exn)
-                     #,(dispatch #'tag #'exn #'(clause clause* ...)))
-                 (lambda () body body* ...)))
-             (lambda (_ h v)
-               (h v))))))))
-
-(define (format-exception exception port)
-  (display "Scheme error:\n")
-  (match (simple-exceptions exception)
-    (() (display "Empty exception object" port))
-    (components
-     (let loop ((i 1) (components components))
-       (define (format-numbered-exception exception)
-         (display "  " port)
-         (display i port)
-         (display ". " port)
-         (write exception port))
-       (match components
-         ((component)
-          (format-numbered-exception component))
-         ((component . rest)
-          (format-numbered-exception component)
-          (newline port)
-          (loop (+ i 1) rest)))))))
 
 ;;;; (rnrs hashtables (6))
 ;;; Constructors
@@ -3839,68 +3711,7 @@ object @var{exception}."
 (cond-expand
  (guile-vm)
  (hoot-main
-  (define %exception-handler (make-fluid #f))
-  (define (fluid-ref* fluid depth)
-    (%inline-wasm
-     '(func (param $fluid (ref $fluid)) (param $depth i32)
-            (result (ref eq))
-            (call $fluid-ref* (local.get $fluid) (local.get $depth)))
-     fluid depth))
-  ;; FIXME: Use #:key instead
-  (define* (with-exception-handler handler thunk
-                                   #:optional keyword (unwind? #f))
-    #;
-    (unless (procedure? handler)
-      (error "not a procedure" handler))
-    (cond
-     (unwind?
-      (let ((tag (make-prompt-tag "exception handler")))
-        (call-with-prompt
-         tag
-         (lambda ()
-           (with-fluids ((%exception-handler (cons #t tag)))
-             (thunk)))
-         (lambda (k exn)
-           (handler exn)))))
-     (else
-      (let ((running? (make-fluid #f)))
-        (with-fluids ((%exception-handler (cons running? handler)))
-          (thunk))))))
-
   (let ()
-    ;; FIXME: Use #:key instead
-    (define* (raise-exception exn #:optional keyword continuable?)
-      (let lp ((depth 0))
-        ;; FIXME: fluid-ref* takes time proportional to depth, which
-        ;; makes this loop quadratic.
-        (match (fluid-ref* %exception-handler depth)
-          (#f
-           ;; No exception handlers bound; fall back.
-           (let ((port (current-error-port)))
-             (format-exception exn port)
-             (newline port)
-             (flush-output-port port))
-           (%inline-wasm
-            '(func (param $exn (ref eq))
-                   (call $die (string.const "uncaught exception")
-                         (local.get $exn))
-                   (unreachable))
-            exn))
-          ((#t . prompt-tag)
-           (abort-to-prompt prompt-tag exn)
-           (raise (make-non-continuable-violation)))
-          ((running? . handler)
-           (if (fluid-ref running?)
-               (begin
-                 (lp (1+ depth)))
-               (with-fluids ((running? #t))
-                 (cond
-                  (continuable?
-                   (handler exn))
-                  (else
-                   (handler exn)
-                   (raise (make-non-continuable-violation))))))))))
-
     (define (make-with-irritants exn message origin irritants)
       (make-exception exn
                       (make-exception-with-message message)
@@ -3963,9 +3774,6 @@ object @var{exception}."
     (define-syntax-rule (initialize-proc-globals (global proc) ...)
       (initialize-globals (global (ref $proc) proc) ...))
     (initialize-proc-globals
-     ($with-exception-handler with-exception-handler)
-     ($raise-exception raise-exception)
-
      ($make-size-error make-size-error)
      ($make-index-error make-index-error)
      ($make-range-error make-range-error)
@@ -3979,11 +3787,7 @@ object @var{exception}."
      ($make-runtime-error-with-message+irritants make-runtime-error-with-message+irritants)
      ($make-match-error make-match-error)
      ($make-arity-error make-arity-error))))
- (hoot-aux
-  (define with-exception-handler
-    (%inline-wasm
-     '(func (result (ref eq))
-            (global.get $with-exception-handler))))))
+ (else))
 
 (cond-expand
  (guile-vm)

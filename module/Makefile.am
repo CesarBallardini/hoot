@@ -36,6 +36,7 @@ NOCOMP_SOURCES = 				\
   hoot/bitwise.scm				\
   hoot/cond-expand.scm				\
   hoot/exceptions.scm				\
+  hoot/error-handling.scm			\
   hoot/match.scm				\
   hoot/prelude.scm				\
   hoot/r7rs-base.scm				\
@@ -51,6 +52,7 @@ NOCOMP_SOURCES = 				\
   hoot/r7rs-process-context.scm			\
   hoot/r7rs-repl.scm				\
   hoot/r7rs-time.scm				\
+  hoot/r7rs-write.scm				\
   hoot/generate-char-prelude.scm
 
 GENERATED_NOCOMP_SOURCES = 			\
