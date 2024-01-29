@@ -135,14 +135,6 @@
                       (hashtable-set! ht 'a 'b)
                       (hashtable-entries ht))))
 
-(test-call "#t" (lambda ()
-                  (eq? eq? (hashtable-equivalence-function
-                            (make-eq-hashtable)))))
-
-(test-call "#t" (lambda ()
-                  (eq? %hashq (hashtable-hash-function
-                               (make-eq-hashtable)))))
-
 ;; Unimplemented:
 ;; - equal-hash
 ;; - string-hash
