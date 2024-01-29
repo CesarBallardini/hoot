@@ -23,7 +23,7 @@
              (gnu packages version-control))
 
 (define guile-next-next
-  (let ((commit "d7cf5bf373392a18e9a4de06f751eae3d66ce1af")
+  (let ((commit "49f24d2bf569821d110d8e603467eb3892a29862")
         (revision "1"))
     (package
      (inherit guile-next)
@@ -36,7 +36,7 @@
              (commit commit)))
        (file-name (git-file-name "guile" version))
        (sha256
-        (base32 "05irlc0q7jlx5n5c7xm3cd35azgwyngkdzf46ngs1alnlxibc6kh")))))))
+        (base32 "0jiickc0sy2a5w7310daysq9804i76b6lcpmcfnk17hz2fd3mq34")))))))
 
 (define gn
   (let ((commit "991530ce394efb58fcd848195469022fa17ae126")
