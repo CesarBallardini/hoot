@@ -2609,7 +2609,8 @@
     (scheme process-context)
     (scheme time)
     (scheme write)
-    (hoot error-handling)))
+    (hoot error-handling)
+    (hoot ffi)))
 
 (define* (compile expr #:key
                   (imports %default-program-imports)
@@ -2650,6 +2651,7 @@
        (include "hoot/r7rs-write")
        (include "hoot/r7rs-r5rs")
        (include "hoot/error-handling")
+       (include "hoot/ffi")
        (import . ,imports)
        ,expr)))
   (with-hoot-target
