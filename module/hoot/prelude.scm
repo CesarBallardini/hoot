@@ -349,8 +349,6 @@
           current-output-port
           current-error-port
 
-          promise? make-promise force delay-force delay
-
           &exception simple-exception?
 
           &compound-exception make-compound-exception compound-exception?
@@ -3413,33 +3411,6 @@
   (define current-error-port
     (%inline-wasm
      '(func (result (ref eq)) (global.get $current-error-port))))))
-
-;; promises
-(define-record-type <promise>
-  #:opaque? #t
-  (%%make-promise value)
-  promise?
-  (value %promise-value %set-promise-value!))
-(define (%make-promise eager? val)
-  (%%make-promise (cons eager? val)))
-(define (make-promise x)
-  (if (promise? x) x (%make-promise #t x)))
-(define (force promise)
-  (match (%promise-value promise)
-    ((#t . val) val)
-    ((#f . thunk)
-     (let ((promise* (thunk)))
-       (match (%promise-value promise)
-         ((and value (#f . _))
-          (match (%promise-value promise*)
-            ((eager? . data)
-             (set-car! value eager?)
-             (set-cdr! value data)
-             (%set-promise-value! promise* value)
-             (force promise))))
-         ((#t . val) val))))))
-(define-syntax-rule (delay-force expr) (%make-promise #f (lambda () expr)))
-(define-syntax-rule (delay expr) (delay-force (%make-promise #t expr)))
 
 (define-record-type &exception
   #:extensible? #t
