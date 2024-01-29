@@ -2632,6 +2632,7 @@
        (include "hoot/bitwise")
        (include "hoot/prelude")
        (include "hoot/r7rs-base")
+       (include "hoot/r7rs-case-lambda")
        (include "hoot/r7rs-cxr")
        (import (hoot primitives)
          (hoot features)
