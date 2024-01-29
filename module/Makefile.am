@@ -40,6 +40,7 @@ NOCOMP_SOURCES = 				\
   hoot/prelude.scm				\
   hoot/r7rs-base.scm				\
   hoot/r7rs-case-lambda.scm			\
+  hoot/r7rs-char.scm				\
   hoot/r7rs-cxr.scm				\
   hoot/generate-char-prelude.scm
 

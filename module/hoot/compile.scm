@@ -2633,7 +2633,9 @@
        (include "hoot/prelude")
        (include "hoot/r7rs-base")
        (include "hoot/r7rs-case-lambda")
+       (include "hoot/r7rs-char")
        (include "hoot/r7rs-cxr")
+       (include "hoot/r7rs-read")
        (import (hoot primitives)
          (hoot features)
          (hoot cond-expand)
@@ -2641,7 +2643,9 @@
          (hoot match)
          (hoot bitwise)
          (hoot prelude)
-         (scheme cxr))
+         (scheme char)
+         (scheme cxr)
+         (scheme read))
        (let () ,exp))))
   (with-hoot-target
    (define cps
