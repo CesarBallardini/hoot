@@ -2644,6 +2644,7 @@
        (include "hoot/r7rs-load")
        (include "hoot/r7rs-process-context")
        (include "hoot/r7rs-repl")
+       (include "hoot/r7rs-time")
        (import (hoot primitives)
          (hoot features)
          (hoot cond-expand)
@@ -2668,7 +2669,8 @@
          (scheme load)
          (scheme read)
          (scheme repl)
-         (scheme process-context))
+         (scheme process-context)
+         (scheme time))
        (let () ,exp))))
   (with-hoot-target
    (define cps

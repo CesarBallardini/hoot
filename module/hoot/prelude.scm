@@ -326,9 +326,6 @@
           write
           write-shared
           write-simple
-          jiffies-per-second
-          current-jiffy
-          current-second
           standard-input-port
           standard-output-port
           standard-error-port
@@ -3210,29 +3207,15 @@
 (define* (write-simple datum #:optional (port (current-output-port)))
   (write datum port))
 
-(define (jiffies-per-second)
-  (%inline-wasm
-   '(func (result i64)
-          (i64.extend_i32_u (call $jiffies-per-second)))))
-
-(define (current-jiffy)
-  (%inline-wasm
-   '(func (result i64)
-          (i64.trunc_f64_u (call $current-jiffy)))))
-
-(define (current-second)
-  (%inline-wasm
-   '(func (result f64) (call $current-second))))
-
 (define (standard-input-port)
-    (%make-soft-port "stdin"
-                     (lambda ()
-                       (%inline-wasm
-                        '(func (result (ref eq))
-                               (struct.new $string
-                                           (i32.const 0)
-                                           (call $read-stdin)))))
-                     #f #f #f))
+  (%make-soft-port "stdin"
+                   (lambda ()
+                     (%inline-wasm
+                      '(func (result (ref eq))
+                             (struct.new $string
+                                         (i32.const 0)
+                                         (call $read-stdin)))))
+                   #f #f #f))
 (define (standard-output-port)
   (%make-soft-port "stdout"
                    #f
