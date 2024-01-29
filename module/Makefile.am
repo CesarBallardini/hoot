@@ -35,10 +35,11 @@ SOURCES = 					\
 NOCOMP_SOURCES = 				\
   hoot/bitwise.scm				\
   hoot/cond-expand.scm				\
-  hoot/cxr.scm					\
   hoot/exceptions.scm				\
   hoot/match.scm				\
   hoot/prelude.scm				\
+  hoot/r7rs-base.scm				\
+  hoot/r7rs-cxr.scm				\
   hoot/generate-char-prelude.scm
 
 GENERATED_NOCOMP_SOURCES = 			\

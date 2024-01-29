@@ -471,7 +471,6 @@
           (hoot cond-expand)
           (prefix (hoot exceptions) %)
           (hoot match)
-          (hoot cxr)
           (hoot bitwise))
 
 (define (raise exn) (%raise-exception exn))
