@@ -2570,29 +2570,10 @@
         (dump-wasm wasm))
       wasm)))
 
-(define eval-syntax-expanders-when (make-parameter '(compile load eval)))
-
-(define (install-extended-scheme->tree-il-compiler!)
-  (let ((scheme (lookup-language 'scheme)))
-    ;; Replace the Scheme expander with one that parameterizes over
-    ;; eval-syntax-expanders-when.
-    (define (compile-tree-il x e opts)
-      (save-module-excursion
-       (lambda ()
-         (set-current-module e)
-         (let* ((x (macroexpand x 'c (eval-syntax-expanders-when)))
-                (cenv (current-module)))
-           (values x cenv cenv)))))
-
-    (set! (language-compilers scheme)
-          (acons 'tree-il compile-tree-il
-                 (alist-delete 'tree-il (language-compilers scheme))))))
-
 (define-syntax-rule (with-hoot-target . body)
   (with-target "wasm32-unknown-hoot"
     (lambda ()
-      (parameterize ((target-runtime 'hoot)
-                     (eval-syntax-expanders-when '(compile)))
+      (parameterize ((target-runtime 'hoot))
         . body))))
 
 (define* (hoot-features #:key (import-abi? #f))
@@ -2600,25 +2581,46 @@
                          wasm hoot hoot-1.0)))
     (cons (if import-abi? 'hoot-aux 'hoot-main) features)))
 
-(define (default-hoot-environment)
-  (let ((m (default-environment 'scheme)))
-    (purify-module! m)
-    (module-use! m (resolve-interface '(hoot primitives)))
-    m))
+(define %default-program-imports
+  '((hoot primitives)
+    (hoot features)
+    (hoot cond-expand)
+    (prefix (hoot exceptions) %)
+    (hoot match)
+    (hoot bitwise)
+    (except (hoot prelude)
+            make-rectangular real-part imag-part
+            make-polar angle magnitude
+            sin cos tan
+            asin acos atan
+            log exp
+            infinite? finite? nan?
+            sqrt)
+    (scheme char)
+    (scheme complex)
+    (scheme cxr)
+    (scheme eval)
+    (scheme file)
+    (scheme inexact)
+    (scheme lazy)
+    (scheme load)
+    (scheme read)
+    (scheme repl)
+    (scheme process-context)
+    (scheme time)
+    (scheme write)
+    (hoot error-handling)))
 
-(define* (compile exp #:key
+(define* (compile expr #:key
+                  (imports %default-program-imports)
                   (import-abi? #f)
                   (export-abi? #t)
-                  (from (current-language))
-                  (env (default-hoot-environment))
                   (optimization-level (default-optimization-level))
                   (warning-level (default-warning-level))
                   (dump-cps? #f)
                   (dump-wasm? #f)
                   (emit-names? #f)
                   (opts '()))
-  (unless (eq? from 'scheme)
-    (error "Only the Scheme language front-end is currently supported"))
   (define tree-il
     (expand-library-group
      `(library-group
@@ -2648,44 +2650,16 @@
        (include "hoot/r7rs-write")
        (include "hoot/r7rs-r5rs")
        (include "hoot/error-handling")
-       (import (hoot primitives)
-         (hoot features)
-         (hoot cond-expand)
-         (prefix (hoot exceptions) %)
-         (hoot match)
-         (hoot bitwise)
-         (except (hoot prelude)
-                 make-rectangular real-part imag-part
-                 make-polar angle magnitude
-                 sin cos tan
-                 asin acos atan
-                 log exp
-                 infinite? finite? nan?
-                 sqrt)
-         (scheme char)
-         (scheme complex)
-         (scheme cxr)
-         (scheme eval)
-         (scheme file)
-         (scheme inexact)
-         (scheme lazy)
-         (scheme load)
-         (scheme read)
-         (scheme repl)
-         (scheme process-context)
-         (scheme time)
-         (scheme write)
-         (hoot error-handling))
-       (let () ,exp))))
+       (import . ,imports)
+       ,expr)))
   (with-hoot-target
    (define cps
-     (%compile tree-il #:env env #:from 'tree-il #:to 'cps
+     (%compile tree-il #:env #f #:from 'tree-il #:to 'cps
                #:optimization-level optimization-level
                #:warning-level warning-level))
    (high-level-cps->wasm cps
                          #:import-abi? import-abi?
                          #:export-abi? export-abi?
-                         #:env env
                          #:optimization-level optimization-level
                          #:warning-level warning-level
                          #:dump-cps? dump-cps?
@@ -2696,39 +2670,38 @@
 (define* (read-and-compile port #:key
                            (import-abi? #f)
                            (export-abi? #t)
-                           (from (current-language))
-                           (env (default-hoot-environment))
                            (optimization-level (default-optimization-level))
                            (warning-level (default-warning-level))
                            (dump-cps? #f)
                            (dump-wasm? #f)
                            (emit-names? #f)
                            (opts '()))
-  (unless (eq? from 'scheme)
-    (error "Only the Scheme language front-end is currently supported"))
-  (let ((read (language-reader (lookup-language 'scheme))))
-    (compile (let lp ()
-               (let ((expr (read port env)))
-                 (if (eof-object? expr)
-                     '()
-                     (cons expr (lp)))))
-             #:import-abi? import-abi?
-             #:export-abi? export-abi?
-             #:from from
-             #:env env
-             #:optimization-level optimization-level
-             #:warning-level warning-level
-             #:dump-cps? dump-cps?
-             #:dump-wasm? dump-wasm?
-             #:emit-names? emit-names?
-             #:opts opts)))
+  (define (read-input)
+    (match (let lp ()
+             (let ((expr (read-syntax port)))
+               (if (eof-object? expr)
+                   '()
+                   (cons expr (lp)))))
+      (() (error "program is empty"))
+      ((('import . imports) . exprs) (values imports exprs))
+      (exprs (values %default-program-imports exprs))))
+  (call-with-values (lambda () (read-input))
+    (lambda (imports exprs)
+      (compile `(begin . ,exprs)
+               #:imports imports
+               #:import-abi? import-abi?
+               #:export-abi? export-abi?
+               #:optimization-level optimization-level
+               #:warning-level warning-level
+               #:dump-cps? dump-cps?
+               #:dump-wasm? dump-wasm?
+               #:emit-names? emit-names?
+               #:opts opts))))
 
 (define* (compile-file input-file #:key
                        (output-file (error "missing output file"))
                        (import-abi? #f)
                        (export-abi? #t)
-                       (from (current-language))
-                       (env (default-hoot-environment))
                        (optimization-level (default-optimization-level))
                        (warning-level (default-warning-level))
                        (dump-cps? #f)
@@ -2741,8 +2714,6 @@
       (let ((wasm (read-and-compile in
                                     #:import-abi? import-abi?
                                     #:export-abi? export-abi?
-                                    #:from from
-                                    #:env env
                                     #:optimization-level optimization-level
                                     #:warning-level warning-level
                                     #:dump-cps? dump-cps?
@@ -2754,5 +2725,4 @@
             (lambda (out)
               (put-bytevector out bytes))))))))
 
-(install-extended-scheme->tree-il-compiler!)
 (install-inline-wasm!)
