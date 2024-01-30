@@ -23,6 +23,13 @@ test:
   script:
     - make check -j$(nproc)
 
+distcheck:
+  stage: test
+  tags:
+    - saas-linux-medium-amd64
+  script:
+    - make distcheck -j$(nproc)
+
 size-metrics:
   stage: test
   tags:
