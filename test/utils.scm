@@ -30,6 +30,7 @@
   #:use-module (srfi srfi-64)
   #:export (d8
             srcdir
+            builddir
             use-d8?
             use-hoot-vm?
             scope-file
@@ -40,6 +41,7 @@
 
 (define d8 (or (getenv "D8") "d8"))
 (define srcdir (or (getenv "SRCDIR") (getcwd)))
+(define builddir (or (getenv "BUILDDIR") (getcwd)))
 (define test-hosts (string-split (or (getenv "WASM_HOST") "d8,hoot") #\,))
 (define use-d8? (member "d8" test-hosts))
 (define use-hoot-vm? (member "hoot" test-hosts))
@@ -79,13 +81,13 @@
   (call-with-compiled-wasm-file
    wasm
    (lambda (wasm-file-name)
-     (run-d8 (scope-file "test/load-wasm-and-print.js") "--" srcdir wasm-file-name))))
+     (run-d8 (scope-file "test/load-wasm-and-print.js") "--" srcdir builddir wasm-file-name))))
 
 (define (compile-call/d8 proc . args)
   (let lp ((modules (cons proc args)) (files '()) (first? #t))
     (match modules
       (()
-       (apply run-d8 (scope-file "test/test-call.js") "--" srcdir (reverse files)))
+       (apply run-d8 (scope-file "test/test-call.js") "--" srcdir builddir (reverse files)))
       ((module . rest)
        (call-with-compiled-wasm-file
         module

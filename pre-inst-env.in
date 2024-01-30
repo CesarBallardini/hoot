@@ -8,6 +8,7 @@ export GUILE_LOAD_PATH="$abs_top_builddir/module:$abs_top_srcdir/module${GUILE_L
 
 export HOOT_DATADIR="$abs_top_builddir"
 export SRCDIR="$abs_top_srcdir"
+export BUILDDIR="$abs_top_builddir"
 export D8="@D8@"
 
 exec "$@"
