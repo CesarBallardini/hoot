@@ -37,8 +37,8 @@ if (args[0] == '--') {
     args.shift();
 }
 
-if (args.length < 2) {
-    logErr('usage: test-call.js SRCDIR PROC.WASM ARG.WASM...');
+if (args.length < 3) {
+    logErr('usage: test-call.js SRCDIR BUILDDIR PROC.WASM ARG.WASM...');
     _exit(1);
 }
 
@@ -62,7 +62,9 @@ async function runTest(call) {
 }
 
 var srcdir = args[0];
-os.chdir(srcdir);
-load('js-runtime/reflect.js');
+var builddir = args[1];
+os.chdir(builddir);
+load(`${srcdir}/js-runtime/reflect.js`);
+args.shift();
 args.shift();
 waitFor(runTest(args));

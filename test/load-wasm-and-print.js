@@ -37,8 +37,8 @@ if (args[0] == '--') {
     args.shift();
 }
 
-if (args.length != 2) {
-    logErr('usage: load-wasm-and-print.js SRCDIR FOO.WASM');
+if (args.length != 3) {
+    logErr('usage: load-wasm-and-print.js SRCDIR BUILDDIR FOO.WASM');
     _exit(1);
 }
 
@@ -53,6 +53,7 @@ async function runTest(wasmFile) {
 }
 
 var srcdir = args[0];
-os.chdir(srcdir);
-load('js-runtime/reflect.js');
-waitFor(runTest(args[1]));
+var builddir = args[1];
+os.chdir(builddir);
+load(`${srcdir}/js-runtime/reflect.js`);
+waitFor(runTest(args[2]));

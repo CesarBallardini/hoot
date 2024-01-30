@@ -1,16 +1,16 @@
 V8_FEATURES=--experimental-wasm-stringref
 
 SUBDIRS = module
-WASMOBJECTS = $(WATS:%.wat=%.wasm)
-CLEANFILES = $(WASMOBJECTS)
-nobase_noinst_DATA = $(WASMOBJECTS)
 
-WATS = 						\
-  examples/basic-types.wat			\
+SOURCES = 					\
   js-runtime/reflect.wat			\
   js-runtime/wtf8.wat
-
+WASMOBJECTS = $(SOURCES:%.wat=%.wasm)
+EXTRA_WAT = examples/basic-types.wat
+EXTRA_WASMOBJECTS = $(EXTRA_WAT:%.wat=%.wasm)
+CLEANFILES = $(WASMOBJECTS) $(EXTRA_WASMOBJECTS)
 SUFFIXES = .wat .wasm
+
 # The mkdir is necessary for 'make distcheck' since it's building in a
 # different directory than the project root.
 .wat.wasm:
@@ -22,6 +22,7 @@ $(top_builddir)/js-runtime/reflect.wasm: js-runtime/reflect.wat module/hoot/stdl
 	  $(top_builddir)/pre-inst-env $(GUILD) assemble-wasm \
 	    --stdlib="((@ (hoot stdlib) compute-stdlib) #t)" -o "$@" "$<"
 
+check_DATA = examples/basic-types.wasm
 TEST_EXTENSIONS = .js .scm
 SCM_LOG_COMPILER = $(top_builddir)/pre-inst-env $(GUILE)
 AM_SCM_LOG_FLAGS = --no-auto-compile -L $(top_srcdir)
@@ -86,13 +87,13 @@ html-local:
 
 jsruntimedir = $(pkgdatadir)/js-runtime
 dist_jsruntime_DATA = 				\
-  js-runtime/reflect.js				\
-  js-runtime/reflect.wasm			\
-  js-runtime/wtf8.wasm
+  js-runtime/reflect.js
+jsruntime_DATA = $(WASMOBJECTS)
 
 EXTRA_DIST = 					\
-  $(WATS)					\
+  $(SOURCES)					\
   $(TESTS)					\
+  $(EXTRA_WAT)					\
   bin/eval.scm					\
   bin/call.scm					\
   bin/compile.scm				\

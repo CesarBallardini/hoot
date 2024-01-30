@@ -10,8 +10,7 @@ if (typeof scriptArgs !== 'undefined') {
 
 srcdir = args[0] || '.';
 builddir = args[1] || '.';
-os.chdir(srcdir);
-load('examples/test-lib.js');
+load(`${srcdir}/examples/test-lib.js`);
 
 let scm = load_wasm(`${builddir}/examples/basic-types.wasm`);
 

@@ -117,7 +117,6 @@ prompts}, @ref{Prompts,,,Guile Reference}}.
 Missing R7RS-small features include:
 
 @enumerate
-@item Libraries (@code{define-library}, @code{import}, etc.)
 @item Complex numbers (constants are supported, math procedures are not)
 @item Environments and evaluation (@code{environment}, @code{eval}, etc.)
 @end enumerate
@@ -528,15 +527,21 @@ interface to the Wasm compiler backend.
 
 @deffn {Procedure} compile exp [#:import-abi? #f] [#:export-abi? #t] @
                    [#:from (current-language)] @
-                   [#:env (default-hoot-environment)] @
+                   [#:imports %default-program-imports] @
                    [#:optimization-level (default-optimization-level)] @
                    [#:warning-level (default-warning-level)] @
                    [#:dump-cps? #f] [#:dump-wasm? #f] [#:emit-names? #f] @
                    [#:opts '()]
 
 Compile the Scheme expression @var{exp} to Wasm and return a Wasm
-module.  When @var{import-abi?} is @code{#t}, the Wasm module will be
-built such that it needs to import its ABI from another module.  When
+module.
+
+The environment in which @var{exp} is evaluated is defined by
+@var{imports}, a list of module names such as @code{(scheme time)} or
+@code{(hoot ffi)}.
+
+When @var{import-abi?} is @code{#t}, the Wasm module will be built
+such that it needs to import its ABI from another module.  When
 @var{export-abi?} is @code{#t}, the Wasm module will be built such
 that it exports its ABI functions.  A typical use of these flags is to
 export the ABI from one ``main'' module and then import that ABI into
@@ -552,25 +557,30 @@ about invoking Guile's compiler.
 
 @deffn {Procedure} read-and-compile port [#:import-abi? #f] [#:export-abi? #t] @
                    [#:from (current-language)] @
-                   [#:env (default-hoot-environment)] @
                    [#:optimization-level (default-optimization-level)] @
                    [#:warning-level (default-warning-level)] @
                    [#:dump-cps? #f] [#:dump-wasm? #f] [#:emit-names? #f] @
                    [#:opts '()]
 
-Like @code{compile}, but read the Scheme expression from @var{port}.
+Like @code{compile}, but read Scheme expressions from @var{port}.
+
+If the first expression is an @code{import} form, then only the
+bindings from those modules will be imported into the compilation
+unit.  If the @code{import} form is omitted, a default set of modules
+will be imported.  It is highly recommended to be explicit and use
+@code{import}.
+
 @end deffn
 
 @deffn {Procedure} compile-file input-file [#:import-abi? #f] @
                    [#:export-abi? #t] @
                    [#:from (current-language)] @
-                   [#:env (default-hoot-environment)] @
                    [#:optimization-level (default-optimization-level)] @
                    [#:warning-level (default-warning-level)] @
                    [#:dump-cps? #f] [#:dump-wasm? #f] [#:emit-names? #f] @
                    [#:opts '()]
 
-Like @code{compile}, but read the Scheme expression from
+Like @code{read-and-compile}, but read the Scheme expression from
 @var{input-file}.
 @end deffn
 
@@ -1285,8 +1295,8 @@ There are many mutable hashtable APIs amongst all the various Scheme
 implementations, standards, and SRFIs.  From our point of view, there
 is no clear ``best'' hashtable API that has emerged, but we think the
 R6RS interface is OK.  Guile's own hashtable API has design issues
-that are best left in the past.  So, the Hoot hashtable API is
-R6RS-like.
+that are best left in the past.  So, the @code{(hoot hashtables)}
+module is R6RS-like.
 
 Currently, this interface supports keys hashed by object identity
 (@code{eq?}) only.  The object equivalence (@code{eqv?}) and deep
@@ -1381,8 +1391,8 @@ host.  They must be given capabilities by the host in order to
 interact with the outside world.  Modules request capabilities by
 declaring imports, which the host then fills out with concrete
 implementations at instantiation time.  Hoot provides a foreign
-function interface (FFI) to embed these import declarations within
-Scheme code.
+function interface (FFI) in the @code{(hoot ffi)} module to embed
+these import declarations within Scheme code.
 
 The @code{define-foreign} form declares an import with a given type
 signature (Wasm is statically typed) and defines a procedure for

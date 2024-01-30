@@ -39,11 +39,14 @@ NOCOMP_SOURCES = 				\
   hoot/error-handling.scm			\
   hoot/match.scm				\
   hoot/prelude.scm				\
+  hoot/ffi.scm					\
+  hoot/hashtables.scm				\
   hoot/r7rs-base.scm				\
   hoot/r7rs-case-lambda.scm			\
   hoot/r7rs-char.scm				\
   hoot/r7rs-complex.scm				\
   hoot/r7rs-cxr.scm				\
+  hoot/r7rs-read.scm				\
   hoot/r7rs-eval.scm				\
   hoot/r7rs-file.scm				\
   hoot/r7rs-inexact.scm				\
