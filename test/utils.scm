@@ -33,11 +33,13 @@
             builddir
             use-d8?
             use-hoot-vm?
+            unwind-protect
             scope-file
             call-with-compiled-wasm-file
             compile-call*
             test-compilation
             test-call
+            test-call/hoot-vm
             test-end*
             with-imports
             with-additional-imports))
@@ -158,11 +160,21 @@
     (compare-results (and use-hoot-vm? (apply compile-call/hoot proc* args*))
                      (and use-d8? (apply compile-call/d8 proc* args*)))))
 
+(define (compile-call*/hoot-vm proc . args)
+  (apply compile-call/hoot
+         (compile/cache proc)
+         (map (lambda (exp)
+                (compile/cache exp #:import-abi? #t #:export-abi? #f))
+              args)))
+
 (define-syntax-rule (test-compilation expr repr)
   (test-equal repr repr (compile-value* 'expr)))
 
 (define-syntax-rule (test-call repr proc arg ...)
   (test-equal repr repr (compile-call* 'proc 'arg ...)))
+
+(define-syntax-rule (test-call/hoot-vm repr proc arg ...)
+  (test-equal repr repr (compile-call*/hoot-vm `proc `arg ...)))
 
 (define-syntax-rule (test-end* name)
   (begin

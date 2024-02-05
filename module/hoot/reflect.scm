@@ -637,7 +637,41 @@
       ("write_stderr" . ,(lambda (str)
                            (put-string (current-error-port) str)
                            (force-output (current-error-port))))
-      ("read_stdin" . ,(lambda () ""))))))
+      ("read_stdin" . ,(lambda () ""))
+      ("file_exists" . ,file-exists?)
+      ("open_input_file" . ,(lambda (filename)
+                              (list (open-input-file filename)
+                                    (make-bytevector 1024))))
+      ("open_output_file" . ,(lambda (filename)
+                              (list (open-output-file filename)
+                                    (make-bytevector 1024))))
+      ("close_file" . ,(match-lambda
+                         ((port _) (close-port port))))
+      ("read_file" . ,(lambda (handle count)
+                        (match handle
+                          ((port bv)
+                           (match (get-bytevector-n! port bv 0 count)
+                             ((? eof-object?) 0)
+                             (n n))))))
+      ("write_file" . ,(lambda (handle count)
+                         (match handle
+                           ((port bv)
+                            (put-bytevector port bv 0 count)
+                            count))))
+      ("seek_file" . ,(lambda (handle offset whence)
+                        (match handle
+                          ((port _)
+                           (seek port offset whence)))))
+      ("file_random_access" . ,(lambda (handle) #t))
+      ("file_buffer_size" . ,(match-lambda
+                               ((_ bv) (bytevector-length bv))))
+      ("file_buffer_ref" . ,(lambda (handle i)
+                              (match handle
+                                ((_ bv) (bytevector-u8-ref bv i)))))
+      ("file_buffer_set" . ,(lambda (handle i x)
+                              (match handle
+                                ((_ bv) (bytevector-u8-set! bv i x)))))
+      ("delete_file" . ,delete-file)))))
 
 (define (make-abi-imports instance)
   `(("abi" . ,(map (lambda (name)

@@ -110,5 +110,6 @@ EXTRA_DIST = 					\
   test/load-wasm-and-print-primitive.js		\
   test/test-call.js				\
   test/utils.scm				\
+  test/fixtures/hello				\
   doc/build-html.scm				\
   doc/hoot.css
