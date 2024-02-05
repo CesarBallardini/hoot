@@ -277,6 +277,11 @@
           (hoot write)
           (hoot vectors))
 
+  (define (caar x) (car (car x)))
+  (define (cadr x) (car (cdr x)))
+  (define (cdar x) (cdr (car x)))
+  (define (cddr x) (cdr (cdr x)))
+
   (define* (string->vector str #:optional (start 0)
                            (end (string-length string)))
     (list->vector (string->list str start end)))
