@@ -2108,7 +2108,7 @@
   (check-type port output-port? 'get-output-bytevector)
   (define accum (%port-private-data port))
   (flush-output-port port)
-  (let ((flattened (bytevector-concatenate (box-ref accum))))
+  (let ((flattened (bytevector-concatenate (reverse (box-ref accum)))))
     (box-set! accum (if clear-buffer?
                         '()
                         (list flattened)))

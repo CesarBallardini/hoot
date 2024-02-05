@@ -120,6 +120,37 @@
                              (f (read-line p)))
                         (vector a b c d e f))))
 
+;; Apologies for the wall of text, but this tests that input that
+;; exceeds the default buffer size (1024) comes through correctly.
+(test-call "\"This paper would not have happened if Sussman had not been forced to\\nthink about lambda calculus by having to teach 6.031, not would it\\nhave happened had not Steele been forced to understand PLASMA by\\nmorbid curiosity.\\n\\nThis work developed out of an initial attempt to understand the\\nactorness of actors.  Steele though he understood it, but couldn't\\nexplain it; Sussamn suggested the experimental approach of actually\\nbuilding an \\\"ACTORS interpreter\\\".  This interpreter attempted to\\nintermix the user of actors and LISP lambda expressions in a clean\\nmanner.  When it was completed, we discovered that the \\\"actors\\\" and\\nthe lambda expressions were identical in implementation.  Once we had\\ndiscovered this, all the rest fell into place, and it was only natural\\nto begin thinking about actors in terms of lambda calculus.  The\\noriginal interpreter was call-by-name for various reasons having to do\\nwith 6.031; we subsequently experimentally discovered how call-by-name\\nscrews iteration, and rewrote it to use call-by-value.  Note well that\\nwe did not bring forth a a clean implementation in one brilliant flash\\nof understanding; we used an experimental and highly empirical\\napproach to bootstrap our knowledge.\""
+           (lambda ()
+             (let ((p (open-input-string
+                       "This paper would not have happened if Sussman had not been forced to
+think about lambda calculus by having to teach 6.031, not would it
+have happened had not Steele been forced to understand PLASMA by
+morbid curiosity.
+
+This work developed out of an initial attempt to understand the
+actorness of actors.  Steele though he understood it, but couldn't
+explain it; Sussamn suggested the experimental approach of actually
+building an \"ACTORS interpreter\".  This interpreter attempted to
+intermix the user of actors and LISP lambda expressions in a clean
+manner.  When it was completed, we discovered that the \"actors\" and
+the lambda expressions were identical in implementation.  Once we had
+discovered this, all the rest fell into place, and it was only natural
+to begin thinking about actors in terms of lambda calculus.  The
+original interpreter was call-by-name for various reasons having to do
+with 6.031; we subsequently experimentally discovered how call-by-name
+screws iteration, and rewrote it to use call-by-value.  Note well that
+we did not bring forth a a clean implementation in one brilliant flash
+of understanding; we used an experimental and highly empirical
+approach to bootstrap our knowledge.")))
+               (list->string
+                (let lp ((char (read-char p)))
+                  (if (eof-object? char)
+                      '()
+                      (cons char (lp (read-char p)))))))))
+
 (test-call "#f"
            (lambda (str)
              (let ((port (open-input-string str)))
