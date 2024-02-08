@@ -3487,8 +3487,8 @@
                                         (call $bignum->f64 (ref.cast $bignum (local.get $a)))
                                         (call $flonum->f64 (ref.cast $flonum (local.get $b)))))))
                  '((ref.test $fraction (local.get $b))
-                   (return (call $div-fixnum-fracnum
-                                 (ref.cast i31 (local.get $a))
+                   (return (call $div-bignum-fracnum
+                                 (ref.cast $bignum (local.get $a))
                                  (ref.cast $fraction (local.get $b)))))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
