@@ -27,7 +27,6 @@
   (define (vector-ref v n) (%vector-ref v n))
   (define (null? x) (%null? x))
   (define (eq? x y) (%eq? x y))
-  (define (1+ x) (%+ x 1))
   (define (vector? x) (%vector? x))
   (define (pair? x) (%pair? x))
   (define (car x) (%car x))
@@ -37,7 +36,7 @@
   (define (length x)
     (if (null? x)
         0
-        (1+ (length (cdr x)))))
+        (%+ (length (cdr x)) 1)))
 
   (define-syntax-rule (simple-match e cs ...)
     (let ((v e)) (simple-match-1 v cs ...)))
@@ -54,7 +53,7 @@
       ((_ v idx () kt kf) kt)
       ((_ v idx (x . y) kt kf)
        (simple-match-pat (vector-ref v idx) x
-                         (simple-match-patv v (1+ idx) y kt kf)
+                         (simple-match-patv v (%+ idx 1) y kt kf)
                          kf))))
 
   (define-syntax simple-match-pat
