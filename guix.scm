@@ -268,6 +268,51 @@
       (description "You should have had a V8.")
       (license license:bsd-3))))
 
+(define node
+  (let ((commit "36dcd399c05fe4f25c759e5c54aac9c10d2b98f8")
+        (revision "1"))
+    (package
+      (name "node")
+      (version (git-version "22.0.0" revision commit))
+      (source (origin
+                (method git-fetch)
+                (uri (git-reference
+                      (url "https://github.com/nodejs/node.git")
+                      (commit commit)))
+                (file-name (git-file-name name version))
+                (sha256
+                 (base32 "0h7j13j4nb8c3k54b0nhffy6hn8wqjfkh0608qxww85fh4n23xss"))))
+      (build-system gnu-build-system)
+      (arguments
+       `(#:tests? #f
+         #:phases
+         (modify-phases %standard-phases
+           (replace 'configure
+             (lambda* (#:key outputs inputs native-inputs #:allow-other-keys)
+               (let ((prefix (assoc-ref outputs "out")))
+                 (setenv "CC_host" "gcc")
+                 (setenv "CXX_host" "g++")
+                 (setenv "CC" ,(cc-for-target))
+                 (setenv "CXX" ,(cxx-for-target))
+                 (invoke (search-input-file (or native-inputs inputs)
+                                            "/bin/python3")
+                         "configure"
+                         (string-append "--prefix=" prefix))))))))
+      (native-inputs (list ninja python))
+      (native-search-paths
+       (list (search-path-specification
+              (variable "NODE_PATH")
+              (files '("lib/node_modules")))))
+      (synopsis "Evented I/O for V8 JavaScript")
+      (description
+       "Node.js is a platform built on Chrome's JavaScript runtime
+for easily building fast, scalable network applications.  Node.js uses an
+event-driven, non-blocking I/O model that makes it lightweight and efficient,
+perfect for data-intensive real-time applications that run across distributed
+devices.")
+      (home-page "https://nodejs.org/")
+      (license license:expat))))
+
 (package
   (name "guile-hoot")
   (version "0.3.0-git")
