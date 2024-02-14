@@ -122,12 +122,7 @@
                    ((string-prefix? "no-" arg)
                     (return-option (substring arg 3) #f))
                    (else
-                    (return-option arg #t)))))
-	(option '(#\f "from") #t #f
-		(lambda (opt name arg result)
-                  (if (assoc-ref result 'from)
-                      (fail "`--from' option cannot be specified more than once")
-                      (alist-cons 'from (string->symbol arg) result))))))
+                    (return-option arg #t)))))))
 
 (define (parse-args args)
   "Parse argument list @var{args} and return an alist with all the relevant
@@ -203,7 +198,6 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
                                    (('optimizations . opts) opts)
                                    (_ '())))
                                options)))
-         (from            (or (assoc-ref options 'from) 'scheme))
          (input-files     (assoc-ref options 'input-files))
 	 (output-file     (assoc-ref options 'output-file))
 	 (load-path       (assoc-ref options 'load-path)))
@@ -231,8 +225,6 @@ Compile the Guile source file FILE into a WebAssembly module file.
                        CPS code, before generating WebAssembly
   --dump-wasm          print a debugging representation of the generated
                        WebAssembly code
-
-  -f, --from=LANG      specify a source language other than `scheme'
 
 Report bugs to <~A>.~%"
               %guile-bug-report-address)
@@ -262,7 +254,6 @@ Report bugs to <~A>.~%"
        (with-fluids ((*current-warning-prefix* ""))
          (compile-file input-file
                        #:output-file output-file
-                       #:from from
                        #:warning-level warning-level
                        #:optimization-level optimization-level
                        #:dump-cps? dump-cps?
