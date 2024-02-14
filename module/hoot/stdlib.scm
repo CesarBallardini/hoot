@@ -3146,8 +3146,8 @@
            (call $normalize-fraction/gcd
                  (struct.new $fraction
                              (i32.const 0)
-                             (call $mul (local.get $b) (struct.get $fraction $denom (local.get $a)))
-                             (struct.get $fraction $num (local.get $a)))))
+                             (struct.get $fraction $num (local.get $a))
+                             (call $mul (local.get $b) (struct.get $fraction $denom (local.get $a))))))
 
      (func $div-fracnum-fracnum (param $a (ref $fraction)) (param $b (ref $fraction)) (result (ref eq))
            (call $normalize-fraction/gcd
@@ -3487,8 +3487,8 @@
                                         (call $bignum->f64 (ref.cast $bignum (local.get $a)))
                                         (call $flonum->f64 (ref.cast $flonum (local.get $b)))))))
                  '((ref.test $fraction (local.get $b))
-                   (return (call $div-fixnum-fracnum
-                                 (ref.cast i31 (local.get $a))
+                   (return (call $div-bignum-fracnum
+                                 (ref.cast $bignum (local.get $a))
                                  (ref.cast $fraction (local.get $b)))))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond

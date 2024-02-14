@@ -61,6 +61,8 @@
            1 3 536870911 1)
 (test-call "-1/6" (lambda (a b c d) (- (/ a b) (/ c d))) 1 2 2 3)
 (test-call "-1/2" (lambda (a b) (/ a b)) 1 -2)
+(test-call "2147483648" (lambda (a b) (/ a b)) (ash 1 29) 1/4)
+(test-call "1/2147483648" (lambda (a b) (/ a b)) 1/4 (ash 1 29))
 
 (test-call "#t" (lambda (a b c) (< a (/ b c))) 0 1 2)
 
