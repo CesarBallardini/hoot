@@ -68,4 +68,9 @@
                             (string-fill! a #\! 1 5)
                             a)))
 
+(test-equal "passing big strings to the host"
+  (string-append "\"" (make-string 200001 #\W) "\"")
+  (compile-call* '(lambda (str) (string-upcase str))
+                 (make-string 200001 #\w)))
+
 (test-end* "test-strings")

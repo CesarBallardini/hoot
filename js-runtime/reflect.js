@@ -352,7 +352,22 @@ function wtf8_to_string(wtf8) {
     let iter = as_iter(wtf8);
     for (let cp = iter_next(iter); cp != -1; cp = iter_next(iter))
         codepoints.push(cp);
-    return String.fromCodePoint(...codepoints);
+
+    // Passing too many codepoints can overflow the stack.
+    let maxcp = 100000;
+    if (codepoints.length <= maxcp) {
+        return String.fromCodePoint(...codepoints);
+    }
+
+    // For converting large strings, concatenate several smaller
+    // strings.
+    let substrings = [];
+    let end = 0;
+    for (let start = 0; start != codepoints.length; start = end) {
+        end = Math.min(start + maxcp, codepoints.length);
+        substrings.push(String.fromCodePoint(...codepoints.slice(start, end)));
+    }
+    return substrings.join('');
 }
 
 function string_to_wtf8(str) {

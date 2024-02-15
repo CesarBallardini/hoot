@@ -35,6 +35,7 @@
             use-hoot-vm?
             scope-file
             call-with-compiled-wasm-file
+            compile-call*
             test-compilation
             test-call
             test-end*))
