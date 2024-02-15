@@ -739,7 +739,7 @@
       (#f (raise (make-type-error port 'write-u8 'output-port?)))
       ((and buf #(dst cur end))
        (when (and (eq? cur end) (%port-r/w-random-access? port))
-         (flush-input-port port))
+         (flush-output-port port))
        (cond
         ((= end (bytevector-length dst))
          ;; Multiple threads racing; race to flush, then retry.
@@ -757,10 +757,10 @@
     (check-type port port? 'write-u8)
     (let ((count (- end start)))
       (match (%port-write-buffer port)
-        (#f (raise (make-type-error port 'write-u8 'output-port?)))
+        (#f (raise (make-type-error port 'write-bytevector 'output-port?)))
         ((and buf #(dst cur end))
          (when (and (eq? cur end) (%port-r/w-random-access? port))
-           (flush-input-port port))
+           (flush-output-port port))
          (let ((size (bytevector-length dst))
                (buffered (- end cur)))
            (cond
