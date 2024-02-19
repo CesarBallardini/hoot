@@ -39,6 +39,7 @@ NOCOMP_SOURCES = 				\
   hoot/cond-expand.scm				\
   hoot/errors.scm				\
   hoot/error-handling.scm			\
+  hoot/exceptions.scm				\
   hoot/match.scm				\
   hoot/prelude.scm				\
   hoot/ffi.scm					\
