@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -26,142 +26,165 @@
 (test-call "10" (lambda (bv) (bytevector-length bv))
            #vu8(0 1 2 3 4 5 6 7 8 9))
 
-(test-call "8" (lambda (bv) (bytevector-u8-ref bv 8))
-           #vu8(0 #xff 2 #xfd 4 #xfb 6 #xf9 8 #xf7))
-(test-call "8" (lambda (bv) (bytevector-s8-ref bv 8))
-           #vu8(0 #xff 2 #xfd 4 #xfb 6 #xf9 8 #xf7))
-(test-call "-9" (lambda (bv) (bytevector-s8-ref bv 9))
-           #vu8(0 #xff 2 #xfd 4 #xfb 6 #xf9 8 #xf7))
-(test-call "247" (lambda (bv) (bytevector-u8-ref bv 9))
-           #vu8(0 #xff 2 #xfd 4 #xfb 6 #xf9 8 #xf7))
+(with-additional-imports
+ ((only (hoot bytevectors)
+        bytevector-s8-ref bytevector-s8-set!))
+ (test-call "8" (lambda (bv) (bytevector-u8-ref bv 8))
+            #vu8(0 #xff 2 #xfd 4 #xfb 6 #xf9 8 #xf7))
+ (test-call "8" (lambda (bv) (bytevector-s8-ref bv 8))
+            #vu8(0 #xff 2 #xfd 4 #xfb 6 #xf9 8 #xf7))
+ (test-call "-9" (lambda (bv) (bytevector-s8-ref bv 9))
+            #vu8(0 #xff 2 #xfd 4 #xfb 6 #xf9 8 #xf7))
+ (test-call "247" (lambda (bv) (bytevector-u8-ref bv 9))
+            #vu8(0 #xff 2 #xfd 4 #xfb 6 #xf9 8 #xf7)))
 
-(test-call "65280" (lambda (bv) (bytevector-u16-native-ref bv 0))
-           #vu8(#x00 #xff #xff #x00))
-(test-call "65535" (lambda (bv) (bytevector-u16-native-ref bv 1))
-           #vu8(#x00 #xff #xff #x00))
-(test-call "255" (lambda (bv) (bytevector-u16-native-ref bv 2))
-           #vu8(#x00 #xff #xff #x00))
-(test-call "-256" (lambda (bv) (bytevector-s16-native-ref bv 0))
-           #vu8(#x00 #xff #xff #x00))
-(test-call "-1" (lambda (bv) (bytevector-s16-native-ref bv 1))
-           #vu8(#x00 #xff #xff #x00))
-(test-call "255" (lambda (bv) (bytevector-s16-native-ref bv 2))
-           #vu8(#x00 #xff #xff #x00))
+(with-additional-imports
+ ((only (hoot bytevectors)
+        bytevector-u16-native-ref bytevector-u16-native-set!
+        bytevector-s16-native-ref bytevector-s16-native-set!))
+ (test-call "65280" (lambda (bv) (bytevector-u16-native-ref bv 0))
+            #vu8(#x00 #xff #xff #x00))
+ (test-call "65535" (lambda (bv) (bytevector-u16-native-ref bv 1))
+            #vu8(#x00 #xff #xff #x00))
+ (test-call "255" (lambda (bv) (bytevector-u16-native-ref bv 2))
+            #vu8(#x00 #xff #xff #x00))
+ (test-call "-256" (lambda (bv) (bytevector-s16-native-ref bv 0))
+            #vu8(#x00 #xff #xff #x00))
+ (test-call "-1" (lambda (bv) (bytevector-s16-native-ref bv 1))
+            #vu8(#x00 #xff #xff #x00))
+ (test-call "255" (lambda (bv) (bytevector-s16-native-ref bv 2))
+            #vu8(#x00 #xff #xff #x00)))
 
-(test-call "50463231" (lambda (bv) (bytevector-u32-native-ref bv 0))
-           #vu8(#xff #x01 #x02 #x03 #x04 #xff))
-(test-call "67305985" (lambda (bv) (bytevector-u32-native-ref bv 1))
-           #vu8(#xff #x01 #x02 #x03 #x04 #xff))
-;; FIXME: Enable once we have bignums.
-;; (test-call "4278452994" (lambda (bv) (bytevector-u32-native-ref bv 2))
-;;            #vu8(#xff #x01 #x02 #x03 #x04 #xff))
-(test-call "50463231" (lambda (bv) (bytevector-s32-native-ref bv 0))
-           #vu8(#xff #x01 #x02 #x03 #x04 #xff))
-(test-call "67305985" (lambda (bv) (bytevector-s32-native-ref bv 1))
-           #vu8(#xff #x01 #x02 #x03 #x04 #xff))
-(test-call "-16514302" (lambda (bv) (bytevector-s32-native-ref bv 2))
-           #vu8(#xff #x01 #x02 #x03 #x04 #xff))
+(with-additional-imports
+ ((only (hoot bytevectors)
+        bytevector-u32-native-ref bytevector-u32-native-set!
+        bytevector-s32-native-ref bytevector-s32-native-set!))
+ 
+ (test-call "50463231" (lambda (bv) (bytevector-u32-native-ref bv 0))
+            #vu8(#xff #x01 #x02 #x03 #x04 #xff))
+ (test-call "67305985" (lambda (bv) (bytevector-u32-native-ref bv 1))
+            #vu8(#xff #x01 #x02 #x03 #x04 #xff))
+ ;; FIXME: Enable once we have bignums.
+ ;; (test-call "4278452994" (lambda (bv) (bytevector-u32-native-ref bv 2))
+ ;;            #vu8(#xff #x01 #x02 #x03 #x04 #xff))
+ (test-call "50463231" (lambda (bv) (bytevector-s32-native-ref bv 0))
+            #vu8(#xff #x01 #x02 #x03 #x04 #xff))
+ (test-call "67305985" (lambda (bv) (bytevector-s32-native-ref bv 1))
+            #vu8(#xff #x01 #x02 #x03 #x04 #xff))
+ (test-call "-16514302" (lambda (bv) (bytevector-s32-native-ref bv 2))
+            #vu8(#xff #x01 #x02 #x03 #x04 #xff)))
 
-(test-call "511" (lambda (bv) (bytevector-u64-native-ref bv 0))
-           #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
-(test-call "1" (lambda (bv) (bytevector-u64-native-ref bv 1))
-           #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
-;; FIXME: Enable once we have bignums.
-;; (test-call "72057594037927936"
-;;            (lambda (bv) (bytevector-u64-native-ref bv 2))
-;;            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
-;; (test-call "18374967954648334336"
-;;            (lambda (bv) (bytevector-u64-native-ref bv 3))
-;;            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
-(test-call "511" (lambda (bv) (bytevector-s64-native-ref bv 0))
-           #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
-(test-call "1" (lambda (bv) (bytevector-s64-native-ref bv 1))
-           #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
-;; FIXME: Enable once we have bignums.
-;; (test-call "72057594037927936"
-;;            (lambda (bv) (bytevector-s64-native-ref bv 2))
-;;            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
-;; (test-call "-71776119061217280"
-;;            (lambda (bv) (bytevector-s64-native-ref bv 3))
-;;            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
-(test-call "-65025" (lambda (bv) (bytevector-s64-native-ref bv 0))
-           #vu8(#xff 1 #xff #xff #xff #xff #xff #xff))
+(with-additional-imports
+ ((only (hoot bytevectors)
+        bytevector-u64-native-ref bytevector-u64-native-set!
+        bytevector-s64-native-ref bytevector-s64-native-set!))
+ 
+ (test-call "511" (lambda (bv) (bytevector-u64-native-ref bv 0))
+            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
+ (test-call "1" (lambda (bv) (bytevector-u64-native-ref bv 1))
+            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
+ ;; FIXME: Enable once we have bignums.
+ ;; (test-call "72057594037927936"
+ ;;            (lambda (bv) (bytevector-u64-native-ref bv 2))
+ ;;            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
+ ;; (test-call "18374967954648334336"
+ ;;            (lambda (bv) (bytevector-u64-native-ref bv 3))
+ ;;            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
+ (test-call "511" (lambda (bv) (bytevector-s64-native-ref bv 0))
+            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
+ (test-call "1" (lambda (bv) (bytevector-s64-native-ref bv 1))
+            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
+ ;; FIXME: Enable once we have bignums.
+ ;; (test-call "72057594037927936"
+ ;;            (lambda (bv) (bytevector-s64-native-ref bv 2))
+ ;;            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
+ ;; (test-call "-71776119061217280"
+ ;;            (lambda (bv) (bytevector-s64-native-ref bv 3))
+ ;;            #vu8(#xff 1 0 0 0 0 0 0 0 1 #xff))
+ (test-call "-65025" (lambda (bv) (bytevector-s64-native-ref bv 0))
+            #vu8(#xff 1 #xff #xff #xff #xff #xff #xff)))
 
-(test-call "42.69" (lambda (bv)
-                     (bytevector-ieee-double-native-ref bv 0))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "42.689998626708984"
-           (lambda (bv)
-             (bytevector-ieee-single-native-ref bv 0))
-           #vu8(143 194 42 66))
+(with-additional-imports
+ ((only (hoot bytevectors)
+        bytevector-ieee-single-native-ref
+        bytevector-ieee-single-native-set!
+        bytevector-ieee-double-native-ref
+        bytevector-ieee-double-native-set!))
+ (test-call "42.69" (lambda (bv)
+                      (bytevector-ieee-double-native-ref bv 0))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "42.689998626708984"
+            (lambda (bv)
+              (bytevector-ieee-single-native-ref bv 0))
+            #vu8(143 194 42 66))
 
-(test-call "85.38"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (+ f64 f64)))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "43.69"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (+ f64 1.0)))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "41.69"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (- f64 1.0)))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "64.035"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (* f64 1.5)))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "21.345"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (/ f64 2.0)))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "-57.31"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (- f64 100.0)))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "57.31"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (abs (- f64 100.0))))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "6.5337584895678535"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (sqrt (abs f64))))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "42.0"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (floor f64)))
-           #vu8(184 30 133 235 81 88 69 64))
-(test-call "43.0"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (ceiling f64)))
-           #vu8(184 30 133 235 81 88 69 64))
+ (test-call "85.38"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (+ f64 f64)))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "43.69"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (+ f64 1.0)))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "41.69"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (- f64 1.0)))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "64.035"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (* f64 1.5)))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "21.345"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (/ f64 2.0)))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "-57.31"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (- f64 100.0)))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "57.31"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (abs (- f64 100.0))))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "6.5337584895678535"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (sqrt (abs f64))))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "42.0"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (floor f64)))
+            #vu8(184 30 133 235 81 88 69 64))
+ (test-call "43.0"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (ceiling f64)))
+            #vu8(184 30 133 235 81 88 69 64))
 
-(test-call "(-0.9614691168217643 0.2749129633138033 -3.497358237429792)"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (list (sin f64)
-                     (cos f64)
-                     (tan f64))))
-           #vu8(184 30 133 235 81 88 69 64))
+ (test-call "(-0.9614691168217643 0.2749129633138033 -3.497358237429792)"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (list (sin f64)
+                      (cos f64)
+                      (tan f64))))
+            #vu8(184 30 133 235 81 88 69 64))
 
-;; Not testing fasin, facos for now because apparently Guile doesn't emit those!
+ ;; Not testing fasin, facos for now because apparently Guile doesn't emit those!
 
-(test-call "(1.5473759202633208 0.7853981633974483)"
-           (lambda (bv)
-             (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-               (list (atan f64)
-                     (atan f64 f64))))
-           #vu8(184 30 133 235 81 88 69 64))
+ (test-call "(1.5473759202633208 0.7853981633974483)"
+            (lambda (bv)
+              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                (list (atan f64)
+                      (atan f64 f64))))
+            #vu8(184 30 133 235 81 88 69 64)))
 
 (test-call "#vu8(0 0 0 0 0)"
            (lambda () (make-bytevector 5)))
