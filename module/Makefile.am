@@ -57,6 +57,7 @@ NOCOMP_SOURCES = 				\
   hoot/r7rs-repl.scm				\
   hoot/r7rs-time.scm				\
   hoot/r7rs-write.scm				\
+  hoot/syntax-primitives.scm			\
   hoot/generate-char-prelude.scm
 
 GENERATED_NOCOMP_SOURCES = 			\

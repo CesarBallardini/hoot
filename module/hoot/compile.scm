@@ -2582,10 +2582,9 @@
     (cons (if import-abi? 'hoot-aux 'hoot-main) features)))
 
 (define %default-program-imports
-  '((hoot primitives)
+  '((hoot syntax-primitives)
     (hoot features)
     (hoot cond-expand)
-    (prefix (hoot exceptions) %)
     (hoot match)
     (hoot bitwise)
     (except (hoot prelude)
@@ -2596,6 +2595,9 @@
             log exp
             infinite? finite? nan?
             sqrt)
+    (only (hoot primitives)
+          %inline-wasm %wasm-export
+          apply values abort-to-prompt)
     (scheme char)
     (scheme complex)
     (scheme cxr)
@@ -2626,6 +2628,7 @@
   (define tree-il
     (expand-library-group
      `(library-group
+       (include "hoot/syntax-primitives")
        (library (hoot features)
          (export features)
          (import (only (hoot primitives) define quote))
