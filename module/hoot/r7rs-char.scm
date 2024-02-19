@@ -48,17 +48,7 @@
     (only (hoot prelude) 1+ check-type)
     (scheme base)
     (hoot bitwise)
-    (hoot bitvectors))
-
-  ;; generated (scheme char) procedures:
-  ;;   char-upcase
-  ;;   char-downcase
-  ;;   char-upper-case?
-  ;;   char-lower-case?
-  ;;   char-alphabetic?
-  ;;   char-numeric?
-  ;;   char-whitespace?
-  (include-from-path "hoot/char-prelude")
+    (hoot char))
 
   (define (char-foldcase char)
     (if (or (eqv? char #\460) (eqv? char #\461))
@@ -109,24 +99,6 @@
     (apply char>?
            (char-foldcase ch1) (char-foldcase ch2) (map char-foldcase ch*)))
 
-  (define (string-upcase str)
-    (check-type str string? 'string-upcase)
-    (%inline-wasm
-     '(func (param $str (ref string))
-            (result (ref eq))
-            (struct.new $string
-                        (i32.const 0)
-                        (call $string-upcase (local.get $str))))
-     str))
-  (define (string-downcase str)
-    (check-type str string? 'string-downcase)
-    (%inline-wasm
-     '(func (param $str (ref string))
-            (result (ref eq))
-            (struct.new $string
-                        (i32.const 0)
-                        (call $string-downcase (local.get $str))))
-     str))
   (define (string-foldcase str)
     (string-downcase (string-upcase str)))
 

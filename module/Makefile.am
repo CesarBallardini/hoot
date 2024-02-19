@@ -36,6 +36,7 @@ NOCOMP_SOURCES = 				\
   hoot/bitwise.scm				\
   hoot/bitvectors.scm				\
   hoot/bytevectors.scm				\
+  hoot/char.scm					\
   hoot/cond-expand.scm				\
   hoot/equal.scm				\
   hoot/errors.scm				\
@@ -46,6 +47,7 @@ NOCOMP_SOURCES = 				\
   hoot/lists.scm				\
   hoot/ffi.scm					\
   hoot/hashtables.scm				\
+  hoot/read.scm					\
   hoot/records.scm				\
   hoot/r7rs-base.scm				\
   hoot/r7rs-case-lambda.scm			\
