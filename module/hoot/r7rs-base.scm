@@ -260,6 +260,7 @@
   (import (hoot primitives)
           (hoot features)
           (hoot cond-expand)
+          (hoot bytevectors)
           (hoot prelude)
           (hoot exceptions))
 
