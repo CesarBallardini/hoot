@@ -2583,21 +2583,10 @@
 
 (define %default-program-imports
   '((hoot syntax-primitives)
-    (hoot features)
-    (hoot cond-expand)
     (hoot match)
     (hoot bitwise)
-    (except (hoot prelude)
-            make-rectangular real-part imag-part
-            make-polar angle magnitude
-            sin cos tan
-            asin acos atan
-            log exp
-            infinite? finite? nan?
-            sqrt)
-    (only (hoot primitives)
-          %inline-wasm %wasm-export
-          apply values abort-to-prompt)
+    (scheme base)
+    (scheme case-lambda)
     (scheme char)
     (scheme complex)
     (scheme cxr)
@@ -2611,6 +2600,154 @@
     (scheme process-context)
     (scheme time)
     (scheme write)
+    (only (hoot primitives)
+          %inline-wasm %wasm-export
+          abort-to-prompt)
+    (only (hoot prelude)
+          1+ 1-
+
+          raise-exception
+
+          fold fold-right
+
+          keyword?
+          symbol->keyword
+          keyword->symbol
+
+          assert
+          check-size
+          check-index
+          check-range
+          check-type
+
+          bitvector?
+          make-bitvector
+          bitvector-length
+          bitvector-ref
+          bitvector-set-bit!
+
+          cons*
+
+          make-fluid
+          fluid-ref
+          fluid-set!
+          with-fluid*
+          with-dynamic-state
+          with-fluids
+
+          make-atomic-box
+          atomic-box-ref
+          atomic-box-set!
+          atomic-box-swap!
+          atomic-box-compare-and-swap!
+
+          call-with-prompt
+          make-prompt-tag
+          default-prompt-tag
+
+          %backtrace
+          %
+          default-prompt-handler
+
+          %debug pk
+
+          bytevector-s8-ref
+          bytevector-s8-set!
+          bytevector-u16-native-ref
+          bytevector-u16-native-set!
+          bytevector-s16-native-ref
+          bytevector-s16-native-set!
+          bytevector-u32-native-ref
+          bytevector-u32-native-set!
+          bytevector-s32-native-ref
+          bytevector-s32-native-set!
+          bytevector-u64-native-ref
+          bytevector-u64-native-set!
+          bytevector-s64-native-ref
+          bytevector-s64-native-set!
+          bytevector-ieee-single-native-ref
+          bytevector-ieee-single-native-set!
+          bytevector-ieee-double-native-ref
+          bytevector-ieee-double-native-set!
+
+          bytevector-concatenate
+          bytevector-concatenate-reverse
+
+          make-box
+          box-ref
+          box-set!
+          box?
+
+          and-map
+
+          mutable-string?
+          string-utf8-length
+
+          vector-concatenate
+
+          %port-fold-case?
+          %set-port-fold-case?!
+
+          port-filename
+          port-line
+          port-column
+
+          flush-input-port
+
+          record-type-parents
+          record?
+          write-record
+
+          standard-input-port
+          standard-output-port
+          standard-error-port
+
+          &exception simple-exception?
+
+          &compound-exception make-compound-exception compound-exception?
+          compound-exception-components
+
+          simple-exceptions make-exception exception?
+
+          &message make-exception-with-message exception-with-message? exception-message
+
+          &warning make-warning warning?
+
+          &serious make-serious-exception serious-exception?
+
+          &error make-error error?
+
+          &violation make-violation violation?
+
+          &assertion make-assertion-violation assertion-violation?
+
+          &arity-violation make-arity-violation arity-violation?
+
+          &implementation-restriction make-implementation-restriction-violation
+          implementation-restriction-violation?
+
+          &failed-type-check make-failed-type-check failed-type-check?
+          failed-type-check-predicate
+
+          &non-continuable make-non-continuable-violation non-continuable-violation?
+
+          &irritants make-exception-with-irritants exception-with-irritants?
+          exception-irritants
+
+          &origin make-exception-with-origin exception-with-origin? exception-origin
+
+          &lexical make-lexical-violation lexical-violation?
+
+          &i/o make-i/o-error i/o-error?
+
+          &i/o-line-and-column make-i/o-line-and-column-error i/o-line-and-column-error?
+          i/o-error-line i/o-error-column
+
+          &i/o-filename make-i/o-filename-error i/o-filename-error? i/o-error-filename
+
+          &i/o-not-seekable make-i/o-not-seekable-error i/o-not-seekable-error?
+
+          &i/o-port make-i/o-port-error i/o-port-error? i/o-error-port)
     (hoot error-handling)
     (hoot ffi)
     (hoot hashtables)))

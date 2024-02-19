@@ -15,25 +15,12 @@
 
 ;;; Commentary:
 ;;;
-;;; Primitive syntax and syntax helpers.
+;;; Extra syntax primitives, beyond what is in R7RS.
 ;;;
 ;;; Code:
 
 (library (hoot syntax-primitives)
   (export _
-          ... => else
-          lambda case-lambda
-          define define-values let let* letrec letrec* let-values let*-values
-          or and
-          begin 
-          if cond case when unless
-          do
-          set!
-          quote quasiquote unquote unquote-splicing
-          include include-ci
-          define-syntax let-syntax letrec-syntax
-          syntax-rules syntax-error
-
           include-from-path
           define-syntax-rule
           syntax-case syntax quasisyntax unsyntax unsyntax-splicing

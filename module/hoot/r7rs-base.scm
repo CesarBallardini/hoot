@@ -86,8 +86,7 @@
           define-values
           denominator
           do
-          dynamic-wind74
-          Revised7 Scheme
+          dynamic-wind
           else
           eof-object?
           equal?
