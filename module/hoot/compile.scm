@@ -2705,6 +2705,8 @@
        (include "hoot/bitvectors")
        (include "hoot/bytevectors")
        (include "hoot/prelude")
+       (include "hoot/equal")
+       (include "hoot/lists")
        (include "hoot/records")
        (include "hoot/exceptions")
        (include "hoot/r7rs-base")

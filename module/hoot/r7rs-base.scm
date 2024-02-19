@@ -263,7 +263,9 @@
           (hoot bytevectors)
           (hoot prelude)
           (hoot records)
-          (hoot exceptions))
+          (hoot exceptions)
+          (hoot equal)
+          (hoot lists))
 
   ;; R7RS.
   (define (error-object? x)

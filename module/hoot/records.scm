@@ -27,6 +27,7 @@
   (import (hoot primitives)
     (hoot cond-expand)
     (hoot prelude)
+    (hoot lists)
     (hoot errors)
     (hoot match)
     (hoot bitwise))

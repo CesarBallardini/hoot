@@ -37,11 +37,13 @@ NOCOMP_SOURCES = 				\
   hoot/bitvectors.scm				\
   hoot/bytevectors.scm				\
   hoot/cond-expand.scm				\
+  hoot/equal.scm				\
   hoot/errors.scm				\
   hoot/error-handling.scm			\
   hoot/exceptions.scm				\
   hoot/match.scm				\
   hoot/prelude.scm				\
+  hoot/lists.scm				\
   hoot/ffi.scm					\
   hoot/hashtables.scm				\
   hoot/records.scm				\

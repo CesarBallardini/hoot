@@ -72,6 +72,7 @@
           dynamic-wind
           call-with-values
 
+          null?
           pair?
           cons
           car
@@ -80,20 +81,6 @@
           set-cdr!
           %debug
           pk
-          length
-          list-ref
-          list-set!
-          list-tail
-          list?
-          make-list
-          null?
-          reverse
-          append
-
-          list-copy
-          memq assq
-          memv assv
-          member assoc
 
           * + - /
           < <= = >= >
@@ -279,7 +266,6 @@
 
           eq?
           eqv?
-          equal?
           procedure?
 
           map for-each
@@ -623,6 +609,8 @@
               (let ((p producer) (c consumer))
                 (%call-with-values p (lambda args (apply c args)))))))))
 
+(define (null? x) (%null? x))
+
 (define (pair? p) (%pair? p))
 (define (cons x y) (%cons x y))
 (define (car x) (%car x))
@@ -645,76 +633,14 @@
      message val))))
 
 (define* (pk v . v*)
-  (match (reverse (cons v v*))
-    ((val . vals)
-     (for-each (lambda (v) (%debug "pk_" v)) (reverse vals))
-     (%debug "pkv" val)
-     val)))
-
-(define (length l)
-  (let lp ((len 0) (l l))
-    (if (%null? l) len (lp (%+ len 1) (%cdr l)))))
-
-(define (list-ref l n)
-  (let lp ((l l) (n n))
-    (if (zero? n)
-        (car l)
-        (lp (cdr l) (1- n)))))
-(define (list-set! l n x)
-  (let lp ((l l) (n n))
-    (if (zero? n)
-        (set-car! l x)
-        (lp (cdr l) (1- n)))))
-(define (list-tail l n)
-  (let lp ((l l) (n n))
-    (if (zero? n)
-        l
-        (lp (cdr l) (1- n)))))
-(define (list? l)
-  (let lp ((l l))
-    (match l
-      (() #t)
-      ((_ . l) (lp l))
-      (_ #f))))
-(define (make-list n init)
-  (let lp ((n n) (out '()))
-    (if (zero? n)
-        out
-        (lp (1- n) (cons init out)))))
-(define (null? x) (%null? x))
-
-(define (reverse l)
-  (let lp ((out '()) (l l))
-    (match l
-      (() out)
-      ((head . tail) (lp (cons head out) tail)))))
-(define append
-  (case-lambda
-   (() '())
-   ((x) x)
-   ((x y) (%append x y))
-   ((x y . z) (%append x (apply append y z)))))
-(define (list-copy l)
-  (append l '()))
-
-(define-syntax-rule (define-member+assoc member assoc compare optarg ...)
-  (begin
-    (define* (member v l optarg ...)
-      (let lp ((l l))
-        (cond
-         ((null? l) #f)
-         ((compare v (car l)) l)
-         (else (lp (cdr l))))))
-    (define* (assoc v l optarg ...)
-      (let lp ((l l))
-        (and (not (null? l))
-             (let ((head (car l)))
-               (if (compare v (car head))
-                   head
-                   (lp (cdr l)))))))))
-(define-member+assoc memq assq eq?)
-(define-member+assoc memv assv eqv?)
-(define-member+assoc member assoc compare #:optional (compare equal?))
+  (let lp ((v v) (v* v*))
+    (match v*
+      (()
+       (%debug "pkv" v)
+       v)
+      ((v* . v**)
+       (%debug "pk_" v)
+       (lp v* v**)))))
 
 (define-syntax-rule (define-associative-eta-expansion f %f)
   (define f
@@ -1701,6 +1627,9 @@
         (cons (vector-ref v i) (lp (1+ i)))
         '())))
 (define (list->vector elts)
+  (define (length l)
+    (let lp ((len 0) (l l))
+      (if (null? l) len (lp (1+ len) (cdr l)))))
   (let* ((len (length elts))
          (v (make-vector len #f)))
     (let lp ((i 0) (elts elts))
@@ -1842,7 +1771,7 @@
   (check-type port output-port? 'get-output-bytevector)
   (define accum (%port-private-data port))
   (flush-output-port port)
-  (let ((flattened (bytevector-concatenate (reverse (box-ref accum)))))
+  (let ((flattened (bytevector-concatenate-reverse (box-ref accum))))
     (box-set! accum (if clear-buffer?
                         '()
                         (list flattened)))
@@ -2033,7 +1962,7 @@
 (define (seek port offset whence)
   (check-type port port? 'seek)
   (check-type offset exact-integer? 'seek)
-  (assert (memq whence '(cur start end)) 'seek)
+  (assert (case whence ((cur start end) #t) (else #f)) 'seek)
   (define (buffered-bytes buf)
     (define (port-buffer-cur buf) (vector-ref buf 1))
     (define (port-buffer-end buf) (vector-ref buf 2))
@@ -2456,58 +2385,6 @@
 
 (define (eq? x y) (%eq? x y))
 (define (eqv? x y) (%eqv? x y))
-
-(define (record? x) (%struct? x))
-
-(define (equal? x y)
-  (cond
-   ((eqv? x y) #t)
-   ((pair? x)
-    (and (pair? y)
-         (equal? (car x) (car y))
-         (equal? (cdr x) (cdr y))))
-   ((vector? x)
-    (and (vector? y)
-         (let ((length (vector-length x)))
-           (and (= length (vector-length y))
-                (let lp ((i 0))
-                  (if (= i length)
-                      #t
-                      (and (equal? (vector-ref x i) (vector-ref y i))
-                           (lp (+ i 1)))))))))
-   ((string? x)
-    (and (string? y)
-         (string=? x y)))
-   ((bytevector? x)
-    (and (bytevector? y)
-         (let ((length (bytevector-length x)))
-           (and (= length (bytevector-length y))
-                (let lp ((i 0))
-                  (if (= i length)
-                      #t
-                      (and (eqv? (bytevector-u8-ref x i)
-                                 (bytevector-u8-ref y i))
-                           (lp (+ i 1)))))))))
-   ((bitvector? x)
-    (and (bitvector? y)
-         (let ((length (bitvector-length x)))
-           (and (= length (bitvector-length y))
-                (let lp ((i 0))
-                  (if (= i length)
-                      #t
-                      (and (eqv? (bitvector-ref x i)
-                                 (bitvector-ref y i))
-                           (lp (+ i 1)))))))))
-   ((record? x)
-    (define (record-type-compare vtable)
-      (%struct-ref vtable 7))
-    (and (record? y)
-         (let ((vtable (%struct-vtable x)))
-           (and (eq? vtable (%struct-vtable y))
-                (match (record-type-compare vtable)
-                  (#f #f)
-                  (compare (compare x y equal?)))))))
-   (else #f)))
 
 (define (procedure? x) (%procedure? x))
 

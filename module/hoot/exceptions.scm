@@ -74,6 +74,7 @@
     (hoot cond-expand)
     (hoot errors)
     (hoot prelude)
+    (hoot lists)
     (hoot records)
     (hoot match)
     (only (hoot primitives)
