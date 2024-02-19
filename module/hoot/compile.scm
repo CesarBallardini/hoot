@@ -2774,6 +2774,7 @@
        (include "hoot/exceptions")
        (include "hoot/match")
        (include "hoot/bitwise")
+       (include "hoot/bitvectors")
        (include "hoot/prelude")
        (include "hoot/r7rs-base")
        (include "hoot/r7rs-case-lambda")

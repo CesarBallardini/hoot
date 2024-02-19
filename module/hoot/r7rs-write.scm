@@ -24,8 +24,8 @@
   (import (scheme base)
     (only (hoot primitives) define*)
     (hoot exceptions)
+    (hoot bitvectors)
     (only (hoot prelude)
-          bitvector? bitvector-length bitvector-ref
           keyword? keyword->symbol
           record? write-record
           1+))

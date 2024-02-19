@@ -45,9 +45,10 @@
   (import (only (hoot primitives)
                 include-from-path
                 %inline-wasm)
-    (only (hoot prelude) bitvector-ref 1+ check-type)
+    (only (hoot prelude) 1+ check-type)
     (scheme base)
-    (hoot bitwise))
+    (hoot bitwise)
+    (hoot bitvectors))
 
   ;; generated (scheme char) procedures:
   ;;   char-upcase

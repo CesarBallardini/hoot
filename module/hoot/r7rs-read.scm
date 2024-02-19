@@ -25,6 +25,7 @@
     (scheme char)
     (only (hoot primitives) define* define-syntax-rule)
     (hoot match)
+    (hoot bitvectors)
     (only (hoot prelude)
           %port-fold-case? %set-port-fold-case?!
           port-filename port-line port-column
@@ -35,8 +36,6 @@
           make-exception-with-irritants
           make-i/o-filename-error
           make-i/o-line-and-column-error
-          make-bitvector
-          bitvector-set-bit!
           symbol->keyword
           1+ 1-))
 
