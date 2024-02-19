@@ -31,7 +31,7 @@
                   (%- -)
                   (%exact-integer? exact-integer?)
                   (%raise-exception raise))
-    (hoot exceptions)
+    (hoot errors)
     (hoot match)
     (hoot bitwise))
 

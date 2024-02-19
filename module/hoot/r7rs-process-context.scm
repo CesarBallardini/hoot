@@ -26,7 +26,7 @@
           emergency-exit
           exit)
   (import (scheme base)
-    (only (hoot exceptions) make-unimplemented-error)
+    (only (hoot errors) make-unimplemented-error)
     (only (hoot primitives) define*))
 
   (define (command-line) '())

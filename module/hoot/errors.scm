@@ -1,4 +1,4 @@
-;;; Exception constructors
+;;; Error constructors
 ;;; Copyright (C) 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,11 +15,11 @@
 
 ;;; Commentary:
 ;;;
-;;; Constructors for common exceptions.
+;;; Exception constructors for common errors.
 ;;;
 ;;; Code:
 
-(library (hoot exceptions)
+(library (hoot errors)
   (export make-size-error
           make-index-error
           make-range-error
@@ -35,33 +35,33 @@
           make-arity-error)
   (import (hoot primitives))
 
-  (define-syntax-rule (define-exception-constructor (name arg ...) global)
+  (define-syntax-rule (define-error-constructor (name arg ...) global)
     (define (name arg ...)
       ((%inline-wasm '(func (result (ref eq)) (global.get global))) arg ...)))
 
-  (define-exception-constructor (make-size-error val max who)
+  (define-error-constructor (make-size-error val max who)
     $make-size-error)
-  (define-exception-constructor (make-index-error val size who)
+  (define-error-constructor (make-index-error val size who)
     $make-index-error)
-  (define-exception-constructor (make-range-error val min max who)
+  (define-error-constructor (make-range-error val min max who)
     $make-range-error)
-  (define-exception-constructor (make-start-offset-error val size who)
+  (define-error-constructor (make-start-offset-error val size who)
     $make-start-offset-error)
-  (define-exception-constructor (make-end-offset-error val size who)
+  (define-error-constructor (make-end-offset-error val size who)
     $make-end-offset-error)
-  (define-exception-constructor (make-type-error val who what)
+  (define-error-constructor (make-type-error val who what)
     $make-type-error)
-  (define-exception-constructor (make-unimplemented-error who)
+  (define-error-constructor (make-unimplemented-error who)
     $make-unimplemented-error)
-  (define-exception-constructor (make-assertion-error expr who)
+  (define-error-constructor (make-assertion-error expr who)
     $make-assertion-error)
-  (define-exception-constructor (make-not-seekable-error port who)
+  (define-error-constructor (make-not-seekable-error port who)
     $make-not-seekable-error)
-  (define-exception-constructor (make-runtime-error-with-message msg)
+  (define-error-constructor (make-runtime-error-with-message msg)
     $make-runtime-error-with-message)
-  (define-exception-constructor (make-runtime-error-with-message+irritants msg irritants)
+  (define-error-constructor (make-runtime-error-with-message+irritants msg irritants)
     $make-runtime-error-with-message+irritants)
-  (define-exception-constructor (make-match-error v)
+  (define-error-constructor (make-match-error v)
     $make-match-error)
-  (define-exception-constructor (make-arity-error v who)
+  (define-error-constructor (make-arity-error v who)
     $make-arity-error))

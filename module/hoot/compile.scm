@@ -2771,7 +2771,7 @@
          (import (only (hoot primitives) define quote))
          (define (features) ',(hoot-features #:import-abi? import-abi?)))
        (include "hoot/cond-expand")
-       (include "hoot/exceptions")
+       (include "hoot/errors")
        (include "hoot/match")
        (include "hoot/bitwise")
        (include "hoot/bitvectors")

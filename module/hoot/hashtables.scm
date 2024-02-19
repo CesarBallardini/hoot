@@ -45,7 +45,7 @@
           weak-key-hashtable-delete!)
   (import (hoot primitives)
           (hoot prelude)
-          (hoot exceptions))
+          (hoot errors))
 
   (define* (make-eq-hashtable)
     (%inline-wasm

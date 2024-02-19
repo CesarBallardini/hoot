@@ -23,7 +23,7 @@
   (export display write write-shared write-simple)
   (import (scheme base)
     (only (hoot primitives) define*)
-    (hoot exceptions)
+    (hoot errors)
     (hoot bitvectors)
     (only (hoot prelude)
           keyword? keyword->symbol

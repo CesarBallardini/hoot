@@ -31,7 +31,7 @@
           with-input-from-file
           with-output-to-file)
   (import (scheme base)
-    (only (hoot exceptions) make-unimplemented-error))
+    (only (hoot errors) make-unimplemented-error))
 
   (define (open-binary-input-file filename)
     (raise (make-unimplemented-error 'open-binary-input-file)))

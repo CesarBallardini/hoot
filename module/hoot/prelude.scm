@@ -382,7 +382,7 @@
   (import (hoot primitives)
           (hoot features)
           (hoot cond-expand)
-          (prefix (hoot exceptions) %)
+          (prefix (hoot errors) %)
           (hoot match)
           (hoot bitwise)
           (hoot bitvectors))

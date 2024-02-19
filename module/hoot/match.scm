@@ -22,7 +22,7 @@
 (library (hoot match)
   (export match)
   (import (hoot primitives)
-          (hoot exceptions))
+          (hoot errors))
 
   (define (raise exn) (%raise-exception exn))
   (define (vector-ref v n) (%vector-ref v n))
