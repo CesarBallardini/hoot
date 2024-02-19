@@ -262,6 +262,7 @@
           (hoot cond-expand)
           (hoot bytevectors)
           (hoot prelude)
+          (hoot records)
           (hoot exceptions))
 
   ;; R7RS.

@@ -25,9 +25,10 @@
     (only (hoot primitives) define*)
     (hoot errors)
     (hoot bitvectors)
+    (only (hoot records)
+          record? write-record)
     (only (hoot prelude)
           keyword? keyword->symbol
-          record? write-record
           1+))
 
   (define* (%write-datum port x #:optional quote-strings?)

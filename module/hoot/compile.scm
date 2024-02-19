@@ -2673,10 +2673,6 @@
 
           flush-input-port
 
-          record-type-parents
-          record?
-          write-record
-
           standard-input-port
           standard-output-port
           standard-error-port)
@@ -2709,6 +2705,7 @@
        (include "hoot/bitvectors")
        (include "hoot/bytevectors")
        (include "hoot/prelude")
+       (include "hoot/records")
        (include "hoot/exceptions")
        (include "hoot/r7rs-base")
        (include "hoot/r7rs-case-lambda")

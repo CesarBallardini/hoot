@@ -74,6 +74,7 @@
     (hoot cond-expand)
     (hoot errors)
     (hoot prelude)
+    (hoot records)
     (hoot match)
     (only (hoot primitives)
           cond else define if let and or lambda begin quote define-syntax ...

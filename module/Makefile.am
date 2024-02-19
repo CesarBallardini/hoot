@@ -44,6 +44,7 @@ NOCOMP_SOURCES = 				\
   hoot/prelude.scm				\
   hoot/ffi.scm					\
   hoot/hashtables.scm				\
+  hoot/records.scm				\
   hoot/r7rs-base.scm				\
   hoot/r7rs-case-lambda.scm			\
   hoot/r7rs-char.scm				\
