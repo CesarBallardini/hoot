@@ -26,16 +26,10 @@
     (only (hoot primitives) define* define-syntax-rule)
     (hoot match)
     (hoot bitvectors)
+    (hoot exceptions)
     (only (hoot prelude)
           %port-fold-case? %set-port-fold-case?!
           port-filename port-line port-column
-          make-exception
-          make-lexical-violation
-          make-exception-with-origin
-          make-exception-with-message
-          make-exception-with-irritants
-          make-i/o-filename-error
-          make-i/o-line-and-column-error
           symbol->keyword
           1+ 1-))
 

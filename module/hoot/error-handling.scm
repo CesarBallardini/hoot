@@ -27,12 +27,9 @@
           abort-to-prompt
           syntax-case syntax quasisyntax unsyntax identifier?
           %inline-wasm)
+    (hoot exceptions)
     (only (hoot prelude)
           call-with-prompt make-prompt-tag
-          simple-exceptions
-          make-non-continuable-violation
-          make-failed-type-check
-          make-implementation-restriction-violation
           1+
           make-fluid with-fluids fluid-ref)
     (hoot match)

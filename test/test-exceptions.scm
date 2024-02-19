@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -57,17 +57,19 @@
                    (lambda () (error "what"))
                    #:unwind? #t)))
 
-(test-call "#(#t \"hey\" (ho))"
-           (lambda (message irritants)
-             (let ((exn (make-compound-exception
-                         (list
-                          (make-exception-with-message message)
-                          (make-exception-with-irritants irritants)))))
-               (vector (error-object? exn)
-                       (error-object-message exn)
-                       (error-object-irritants exn))))
-           "hey"
-           '(ho))
+(with-additional-imports
+ ((hoot exceptions))
+ (test-call "#(#t \"hey\" (ho))"
+            (lambda (message irritants)
+              (let ((exn (make-compound-exception
+                          (list
+                           (make-exception-with-message message)
+                           (make-exception-with-irritants irritants)))))
+                (vector (error-object? exn)
+                        (error-object-message exn)
+                        (error-object-irritants exn))))
+            "hey"
+            '(ho)))
 
 (test-call "42"
            (lambda ()

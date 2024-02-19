@@ -260,4 +260,14 @@
   (import (hoot primitives)
           (hoot features)
           (hoot cond-expand)
-          (hoot prelude)))
+          (hoot prelude)
+          (hoot exceptions))
+
+  ;; R7RS.
+  (define (error-object? x)
+    (and (exception-with-message? x)
+         (exception-with-irritants? x)))
+  (define error-object-message exception-message)
+  (define error-object-irritants exception-irritants)
+  (define read-error? lexical-violation?)
+  (define file-error? i/o-error?))

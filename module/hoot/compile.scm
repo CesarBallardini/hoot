@@ -53,7 +53,8 @@
   #:use-module (wasm link)
   #:use-module (wasm lower)
   #:use-module (wasm types)
-  #:export (read-and-compile
+  #:export (%default-program-imports
+            read-and-compile
             compile-file
             compile))
 
@@ -2700,54 +2701,7 @@
 
           standard-input-port
           standard-output-port
-          standard-error-port
-
-          &exception simple-exception?
-
-          &compound-exception make-compound-exception compound-exception?
-          compound-exception-components
-
-          simple-exceptions make-exception exception?
-
-          &message make-exception-with-message exception-with-message? exception-message
-
-          &warning make-warning warning?
-
-          &serious make-serious-exception serious-exception?
-
-          &error make-error error?
-
-          &violation make-violation violation?
-
-          &assertion make-assertion-violation assertion-violation?
-
-          &arity-violation make-arity-violation arity-violation?
-
-          &implementation-restriction make-implementation-restriction-violation
-          implementation-restriction-violation?
-
-          &failed-type-check make-failed-type-check failed-type-check?
-          failed-type-check-predicate
-
-          &non-continuable make-non-continuable-violation non-continuable-violation?
-
-          &irritants make-exception-with-irritants exception-with-irritants?
-          exception-irritants
-
-          &origin make-exception-with-origin exception-with-origin? exception-origin
-
-          &lexical make-lexical-violation lexical-violation?
-
-          &i/o make-i/o-error i/o-error?
-
-          &i/o-line-and-column make-i/o-line-and-column-error i/o-line-and-column-error?
-          i/o-error-line i/o-error-column
-
-          &i/o-filename make-i/o-filename-error i/o-filename-error? i/o-error-filename
-
-          &i/o-not-seekable make-i/o-not-seekable-error i/o-not-seekable-error?
-
-          &i/o-port make-i/o-port-error i/o-port-error? i/o-error-port)
+          standard-error-port)
     (hoot error-handling)
     (hoot ffi)
     (hoot hashtables)))
@@ -2776,6 +2730,7 @@
        (include "hoot/bitwise")
        (include "hoot/bitvectors")
        (include "hoot/prelude")
+       (include "hoot/exceptions")
        (include "hoot/r7rs-base")
        (include "hoot/r7rs-case-lambda")
        (include "hoot/r7rs-char")

@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -38,7 +38,9 @@
             compile-call*
             test-compilation
             test-call
-            test-end*))
+            test-end*
+            with-imports
+            with-additional-imports))
 
 (define d8 (or (getenv "D8") "d8"))
 (define srcdir (or (getenv "SRCDIR") (getcwd)))
@@ -132,12 +134,14 @@
    (use-d8? d8-result)
    (else hoot-result)))
 
+(define %imports (make-parameter %default-program-imports))
+
 (define cache (make-hash-table))
 (define (compile/cache expr . args)
   (cond
    ((hash-ref cache (cons expr args)))
    (else
-    (let ((result (apply compile expr args)))
+    (let ((result (apply compile expr #:imports (%imports) args)))
       (hash-set! cache (cons expr args) result)
       result))))
 
@@ -168,3 +172,11 @@
       (force-output)
       (exit 1))
     (test-end name)))
+
+(define-syntax-rule (with-imports (ispec ...) . body)
+  (parameterize ((%imports '(ispec ...)))
+    . body))
+
+(define-syntax-rule (with-additional-imports (ispec ...) . body)
+  (parameterize ((%imports (cons* 'ispec ... (%imports))))
+    . body))
