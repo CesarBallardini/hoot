@@ -23,6 +23,7 @@
   (export %port-fold-case?
           %set-port-fold-case?!
 
+          make-port
           port-filename
           port-line
           port-column
