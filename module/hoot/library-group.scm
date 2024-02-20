@@ -399,6 +399,21 @@ lexical definitions.  Append those @code{<binding>} nodes to
                          (unless (lookup-definition defs name #f)
                            (error "unbound top-level" src name))
                          (values))
+                        (($ <module-ref> src mod name public?)
+                         (unless (or (host-modname? mod)
+                                     (let ((defs (lookup-module-definitions
+                                                  (strip-modname mod))))
+                                       (lookup-definition defs name public?)))
+                           (error "unbound macro-introduced top-level for module"
+                                  src (strip-modname mod) name))
+                         (values))
+                        (($ <module-set> src mod name public? val)
+                         (unless (let ((defs (lookup-module-definitions
+                                              (strip-modname mod))))
+                                   (lookup-definition defs name public?))
+                           (error "unbound macro-introduced top-level for module"
+                                  src (strip-modname mod) name))
+                         (values))
                         (_ (values)))
                       exp)
 
