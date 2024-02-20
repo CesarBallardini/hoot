@@ -45,6 +45,7 @@
 (test-string->number "42.0" "#i42")
 (test-string->number "255.0" "#i#xff")
 (test-string->number "255.0" "#x#iff")
+(test-string->number "42.0" "42.")
 (test-string->number "0.0+1.0i" "+i")
 (test-string->number "0.0-1.0i" "-i")
 (test-string->number "2.0+1.0i" "2+i")
@@ -52,6 +53,7 @@
 (test-string->number "2" "2@0")
 ;; Some invalid strings
 (test-string->number "#f" "")
+(test-string->number "#f" ".")
 (test-string->number "#f" "foo")
 (test-string->number "#f" "+foo")
 (test-string->number "#f" "-foo")
