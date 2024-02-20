@@ -32,5 +32,17 @@
 (test-call "#t" (lambda (a b) (equal? a b)) #(1 2) #(1 2))
 (test-call "#f" (lambda (a b) (equal? a b)) #() #(1))
 (test-call "#f" (lambda (a b) (equal? a b)) #(1 2) #(2 1))
-
+;; Vectors with cycles
+(test-call "#t" (lambda ()
+                  (let ((x (vector 'a 'b 'c #f))
+                        (y (vector 'a 'b 'c #f)))
+                    (vector-set! x 3 x)
+                    (vector-set! y 3 y)
+                    (equal? x y))))
+(test-call "#f" (lambda ()
+                  (let ((x (vector 'a 'b 'c #f))
+                        (y (vector 'a 'b #f)))
+                    (vector-set! x 3 x)
+                    (vector-set! y 2 y)
+                    (equal? x y))))
 (test-end* "test-vectors")

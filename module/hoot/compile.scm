@@ -173,7 +173,6 @@
      ((hoot char) (<- "hoot/char"))
      ((hoot pairs) (<- "hoot/pairs"))
      ((hoot numbers) (<- "hoot/numbers"))
-     ((hoot equal) (<- "hoot/equal"))
      ((hoot lists) (<- "hoot/lists"))
      ((hoot strings) (<- "hoot/strings"))
      ((hoot vectors) (<- "hoot/vectors"))
@@ -182,6 +181,8 @@
      ((hoot exceptions) (<- "hoot/exceptions"))
      ((hoot read) (<- "hoot/read"))
      ((hoot write) (<- "hoot/write"))
+     ((hoot hashtables) (<- "hoot/hashtables"))
+     ((hoot equal) (<- "hoot/equal"))
      ((hoot assoc) (<- "hoot/assoc"))
      ((hoot error-handling) (<- "hoot/error-handling"))
      ((scheme base) (<- "hoot/r7rs-base"))
@@ -200,8 +201,7 @@
      ((scheme time) (<- "hoot/r7rs-time"))
      ((scheme write) (<- "hoot/r7rs-write"))
      ((scheme r5rs) (<- "hoot/r7rs-r5rs"))
-     ((hoot ffi) (<- "hoot/ffi"))
-     ((hoot hashtables) (<- "hoot/hashtables")))))
+     ((hoot ffi) (<- "hoot/ffi")))))
 
 (define* (compile expr #:key
                   (imports %default-program-imports)
