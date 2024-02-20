@@ -2706,6 +2706,7 @@
        (include "hoot/bytevectors")
        (include "hoot/char")
        (include "hoot/prelude")
+       (include "hoot/numbers")
        (include "hoot/equal")
        (include "hoot/lists")
        (include "hoot/strings")

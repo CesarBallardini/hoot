@@ -43,6 +43,7 @@ NOCOMP_SOURCES = 				\
   hoot/error-handling.scm			\
   hoot/exceptions.scm				\
   hoot/match.scm				\
+  hoot/numbers.scm				\
   hoot/prelude.scm				\
   hoot/ports.scm				\
   hoot/lists.scm				\

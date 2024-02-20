@@ -37,6 +37,7 @@
           vector-map)
   (import (hoot primitives)
     (hoot prelude)
+    (hoot numbers)
     (hoot lists)
     (hoot errors)
     (hoot match))

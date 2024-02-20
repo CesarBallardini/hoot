@@ -269,6 +269,7 @@
           (hoot exceptions)
           (hoot equal)
           (hoot lists)
+          (hoot numbers)
           (hoot strings)
           (hoot write)
           (hoot vectors))

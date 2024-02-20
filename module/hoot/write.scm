@@ -29,6 +29,7 @@
     (hoot bytevectors)
     (hoot char)
     (hoot strings)
+    (hoot numbers)
     (hoot vectors)
     (hoot ports)
     (only (hoot records)

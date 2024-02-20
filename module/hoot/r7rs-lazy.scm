@@ -21,13 +21,7 @@
 
 (library (scheme lazy)
   (export delay force promise? delay-force make-promise)
-  (import (only (hoot prelude)
-                sin cos tan
-                asin acos atan
-                log exp
-                infinite? finite? nan?
-                sqrt)
-    (scheme base)
+  (import (scheme base)
     (hoot match)
     (only (hoot primitives) define-syntax-rule))
 

@@ -32,6 +32,7 @@
           (hoot vectors)
           (hoot exceptions)
           (hoot prelude)
+          (hoot numbers)
           (hoot ports))
 
   (define* (string->number str #:optional (radix 10))

@@ -22,6 +22,6 @@
 (library (scheme complex)
   (export make-rectangular real-part imag-part
           make-polar angle magnitude)
-  (import (only (hoot prelude)
+  (import (only (hoot numbers)
                 make-rectangular real-part imag-part
                 make-polar angle magnitude)))

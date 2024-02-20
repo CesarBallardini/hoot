@@ -25,9 +25,26 @@
           log exp
           infinite? finite? nan?
           sqrt)
-  (import (only (hoot prelude)
-                sin cos tan
-                asin acos atan
-                log exp
-                infinite? finite? nan?
-                sqrt)))
+  (import (rename (hoot numbers)
+                  (infinite? %infinite?)
+                  (finite? %finite?)
+                  (nan? %nan?))
+    (hoot primitives))
+
+  (define (finite? x)
+    (if (real? x)
+        (%finite? x)
+        (and (%finite? (real-part x))
+             (%finite? (imag-part x)))))
+
+  (define (infinite? x)
+    (if (real? x)
+        (%infinite? x)
+        (or (%infinite? (real-part x))
+            (%infinite? (imag-part x)))))
+
+  (define (nan? x)
+    (if (real? x)
+        (%nan? x)
+        (or (%nan? (real-part x))
+            (%nan? (imag-part x))))))
