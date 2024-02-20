@@ -50,7 +50,7 @@
 
 ;; String mutation
 (with-additional-imports
- ((hoot strings))
+ ((only (hoot strings) mutable-string?))
  (test-call "#f" (lambda (a) (mutable-string? a)) "abc")
  (test-call "#t" (lambda () (mutable-string? (make-string 1))))
  (test-call "#t" (lambda () (mutable-string? (string-copy "abc"))))
