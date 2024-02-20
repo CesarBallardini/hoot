@@ -28,6 +28,7 @@
           (hoot char)
           (hoot match)
           (hoot bitvectors)
+          (hoot vectors)
           (hoot exceptions)
           (hoot prelude)
           (hoot ports))

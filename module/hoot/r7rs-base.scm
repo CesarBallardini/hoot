@@ -267,9 +267,15 @@
           (hoot records)
           (hoot exceptions)
           (hoot equal)
-          (hoot lists))
+          (hoot lists)
+          (hoot vectors))
 
-  ;; R7RS.
+  (define* (string->vector str #:optional (start 0)
+                           (end (string-length string)))
+    (list->vector (string->list str start end)))
+  (define* (vector->string v #:optional (start 0) (end (vector-length v)))
+    (list->string (vector->list v start end)))
+
   (define (error-object? x)
     (and (exception-with-message? x)
          (exception-with-irritants? x)))

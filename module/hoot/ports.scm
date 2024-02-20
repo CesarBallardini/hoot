@@ -79,6 +79,7 @@
     (hoot bytevectors)
     (hoot prelude)
     (hoot lists)
+    (hoot vectors)
     (hoot errors)
     (hoot match)
     (hoot bitwise))

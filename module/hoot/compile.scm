@@ -2708,6 +2708,7 @@
        (include "hoot/prelude")
        (include "hoot/equal")
        (include "hoot/lists")
+       (include "hoot/vectors")
        (include "hoot/ports")
        (include "hoot/records")
        (include "hoot/exceptions")
