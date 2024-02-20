@@ -27,6 +27,7 @@
     (hoot bitwise)
     (hoot bitvectors)
     (hoot bytevectors)
+    (hoot char)
     (hoot strings)
     (hoot vectors)
     (hoot ports)

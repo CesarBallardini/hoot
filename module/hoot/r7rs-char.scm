@@ -48,7 +48,9 @@
     (only (hoot prelude) 1+ check-type)
     (scheme base)
     (hoot bitwise)
-    (hoot char))
+    (only (hoot char)
+          char-downcase char-upcase
+          string-downcase string-upcase))
 
   (define (char-foldcase char)
     (if (or (eqv? char #\460) (eqv? char #\461))

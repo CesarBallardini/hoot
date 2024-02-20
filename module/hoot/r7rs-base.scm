@@ -261,6 +261,7 @@
           (hoot features)
           (hoot cond-expand)
           (hoot bytevectors)
+          (hoot char)
           (hoot prelude)
           (hoot ports)
           (only (hoot read) string->number)

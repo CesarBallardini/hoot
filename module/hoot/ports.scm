@@ -77,6 +77,7 @@
   (import (hoot primitives)
     (hoot cond-expand)
     (hoot bytevectors)
+    (hoot char)
     (hoot prelude)
     (hoot lists)
     (hoot strings)

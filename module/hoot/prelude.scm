@@ -149,14 +149,6 @@
           real-part
           imag-part
 
-          char->integer
-          integer->char
-          char?
-          char<?
-          char<=?
-          char=?
-          char>=?
-          char>?
           make-box
           box-ref
           box-set!
@@ -941,15 +933,6 @@
      '(func (param $z (ref $complex)) (result f64)
             (struct.get $complex $imag (local.get $z)))
      z))))
-
-(define (char->integer x) (%char->integer x))
-(define (integer->char x) (%integer->char x))
-(define (char? x) (%char? x))
-(define (char<? . args) (apply < (map char->integer args)))
-(define (char<=? . args) (apply <= (map char->integer args)))
-(define (char=? . args) (apply = (map char->integer args)))
-(define (char>=? . args) (apply >= (map char->integer args)))
-(define (char>? . args) (apply > (map char->integer args)))
 
 (define (make-box init) (%make-box init))
 (define (box-ref box) (%box-ref box))

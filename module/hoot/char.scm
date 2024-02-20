@@ -20,7 +20,16 @@
 ;;; Code:
 
 (library (hoot char)
-  (export char-upcase
+  (export char->integer
+          integer->char
+          char?
+          char<?
+          char<=?
+          char=?
+          char>=?
+          char>?
+
+          char-upcase
           char-downcase
           char-alphabetic?
           char-lower-case?
@@ -31,19 +40,41 @@
           string-upcase
           string-downcase)
   (import (rename (hoot primitives)
-                  (%char->integer char->integer)
-                  (%integer->char integer->char)
                   (%+ +)
                   (%- -)
                   (%error error)
                   (%string? string?)
                   (%vector-ref vector-ref)
-                  (%<= <=)
-                  (%= =)
+                  (%< <) (%<= <=) (%= =) (%>= >=) (%> >)
                   (%raise-exception raise))
     (hoot bitwise)
+    (hoot match)
     (hoot bitvectors)
     (hoot errors))
+
+  (define (char->integer x) (%char->integer x))
+  (define (integer->char x) (%integer->char x))
+  (define (char? x) (%char? x))
+
+  (define-syntax-rule (define-comparison-expansion name cmp)
+    (define name
+      (case-lambda
+       ((a b) (cmp a b))
+       ((a b . c)
+        (let lp ((res (cmp a b)) (a b) (c c))
+          (match c
+            (() res)
+            ((b . c)
+             (lp (and (cmp a b) res) b c))))))))
+  (define-syntax-rule (define-char-comparison-expansion name cmp)
+    (define-comparison-expansion name
+      (lambda (a b) (cmp (char->integer a) (char->integer b)))))
+
+  (define-char-comparison-expansion char<? <)
+  (define-char-comparison-expansion char<=? <=)
+  (define-char-comparison-expansion char=? =)
+  (define-char-comparison-expansion char>=? >=)
+  (define-char-comparison-expansion char>? >)
 
   (define-syntax-rule (check-type x predicate who)
     (unless (predicate x)
