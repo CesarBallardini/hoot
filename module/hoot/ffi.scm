@@ -27,6 +27,7 @@
           procedure->external
           define-foreign)
   (import (hoot primitives)
+          (hoot strings)
           (hoot prelude))
 
   (define (external? obj)

@@ -46,7 +46,9 @@ NOCOMP_SOURCES = 				\
   hoot/prelude.scm				\
   hoot/ports.scm				\
   hoot/lists.scm				\
+  hoot/strings.scm				\
   hoot/vectors.scm				\
+  hoot/write.scm				\
   hoot/ffi.scm					\
   hoot/hashtables.scm				\
   hoot/read.scm					\

@@ -268,6 +268,8 @@
           (hoot exceptions)
           (hoot equal)
           (hoot lists)
+          (hoot strings)
+          (hoot write)
           (hoot vectors))
 
   (define* (string->vector str #:optional (start 0)

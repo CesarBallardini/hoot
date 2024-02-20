@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -49,10 +49,13 @@
 ;;            "ululululul")
 
 ;; String mutation
-(test-call "#f" (lambda (a) (mutable-string? a)) "abc")
-(test-call "#t" (lambda () (mutable-string? (make-string 1))))
-(test-call "#t" (lambda () (mutable-string? (string-copy "abc"))))
-(test-call "#t" (lambda () (mutable-string? (string #\a #\b #\c))))
+(with-additional-imports
+ ((hoot strings))
+ (test-call "#f" (lambda (a) (mutable-string? a)) "abc")
+ (test-call "#t" (lambda () (mutable-string? (make-string 1))))
+ (test-call "#t" (lambda () (mutable-string? (string-copy "abc"))))
+ (test-call "#t" (lambda () (mutable-string? (string #\a #\b #\c)))))
+
 (test-call "\"1@3\"" (lambda (a)
                        (let ((a (string-copy a)))
                          (string-set! a 1 #\@)
