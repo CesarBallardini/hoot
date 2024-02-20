@@ -29,7 +29,8 @@
           (hoot match)
           (hoot bitvectors)
           (hoot exceptions)
-          (hoot prelude))
+          (hoot prelude)
+          (hoot ports))
 
   (define* (string->number str #:optional (radix 10))
     (let ((port (open-input-string str)))

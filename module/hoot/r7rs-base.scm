@@ -262,6 +262,7 @@
           (hoot cond-expand)
           (hoot bytevectors)
           (hoot prelude)
+          (hoot ports)
           (only (hoot read) string->number)
           (hoot records)
           (hoot exceptions)

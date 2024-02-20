@@ -2662,8 +2662,8 @@
           mutable-string?
           string-utf8-length
 
-          vector-concatenate
-
+          vector-concatenate)
+    (only (hoot ports)
           %port-fold-case?
           %set-port-fold-case?!
 
@@ -2708,6 +2708,7 @@
        (include "hoot/prelude")
        (include "hoot/equal")
        (include "hoot/lists")
+       (include "hoot/ports")
        (include "hoot/records")
        (include "hoot/exceptions")
        (include "hoot/read")

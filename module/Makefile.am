@@ -44,6 +44,7 @@ NOCOMP_SOURCES = 				\
   hoot/exceptions.scm				\
   hoot/match.scm				\
   hoot/prelude.scm				\
+  hoot/ports.scm				\
   hoot/lists.scm				\
   hoot/ffi.scm					\
   hoot/hashtables.scm				\
