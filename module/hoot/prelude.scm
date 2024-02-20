@@ -51,11 +51,6 @@
           with-fluids
           make-parameter
           parameterize
-          make-atomic-box
-          atomic-box-ref
-          atomic-box-set!
-          atomic-box-swap!
-          atomic-box-compare-and-swap!
           list
           call-with-prompt
           make-prompt-tag
@@ -85,9 +80,6 @@
           * + - /
           < <= = >= >
 
-          make-box
-          box-ref
-          box-set!
           not
           and-map
           boolean?
@@ -252,12 +244,6 @@
              (with-fluids (((parameter-fluid p) ((parameter-convert p) value))
                            ...)
                body body* ...)))))))
-
-(define (make-atomic-box x) (%make-atomic-box x))
-(define (atomic-box-ref x) (%atomic-box-ref x))
-(define (atomic-box-set! x y) (%atomic-box-set! x y))
-(define (atomic-box-swap! x y) (%atomic-box-swap! x y))
-(define (atomic-box-compare-and-swap! x y z) (%atomic-box-compare-and-swap! x y z))
 
 (define (list . args) args)
 
@@ -516,10 +502,6 @@
 (define-comparison-expansion = %=)
 (define-comparison-expansion >= %>=)
 (define-comparison-expansion > %>)
-
-(define (make-box init) (%make-box init))
-(define (box-ref box) (%box-ref box))
-(define (box-set! box val) (%box-set! box val))
 
 (define (not x) (if x #f #t))
 

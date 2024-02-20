@@ -2586,6 +2586,9 @@
   '((hoot syntax-primitives)
     (hoot match)
     (hoot bitwise)
+    (hoot bitvectors)
+    (hoot boxes)
+    (hoot atomics)
     (scheme base)
     (scheme case-lambda)
     (scheme char)
@@ -2621,12 +2624,6 @@
           check-range
           check-type
 
-          bitvector?
-          make-bitvector
-          bitvector-length
-          bitvector-ref
-          bitvector-set-bit!
-
           cons*
 
           make-fluid
@@ -2635,12 +2632,6 @@
           with-fluid*
           with-dynamic-state
           with-fluids
-
-          make-atomic-box
-          atomic-box-ref
-          atomic-box-set!
-          atomic-box-swap!
-          atomic-box-compare-and-swap!
 
           call-with-prompt
           make-prompt-tag
@@ -2652,17 +2643,7 @@
 
           %debug pk
 
-          make-box
-          box-ref
-          box-set!
-          box?
-
-          and-map
-
-          mutable-string?
-          string-utf8-length
-
-          vector-concatenate)
+          and-map)
     (only (hoot ports)
           %port-fold-case?
           %set-port-fold-case?!
@@ -2701,6 +2682,8 @@
        (include "hoot/cond-expand")
        (include "hoot/errors")
        (include "hoot/match")
+       (include "hoot/atomics")
+       (include "hoot/boxes")
        (include "hoot/bitwise")
        (include "hoot/bitvectors")
        (include "hoot/bytevectors")

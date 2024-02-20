@@ -76,6 +76,7 @@
           current-error-port)
   (import (hoot primitives)
     (hoot cond-expand)
+    (hoot boxes)
     (hoot bytevectors)
     (hoot char)
     (hoot prelude)
