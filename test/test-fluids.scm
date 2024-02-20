@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -23,16 +23,18 @@
 
 (test-begin "test-fluids")
 
-(test-call "(42 (69 100) 42)"
-           (lambda (f)
-             (let* ((fluid (make-fluid 42))
-                    (a (fluid-ref fluid))
-                    (b (with-fluid* fluid 69 (lambda () (f fluid))))
-                    (c (fluid-ref fluid)))
-               (list a b c)))
-           (lambda (fluid)
-             (let ((v (fluid-ref fluid)))
-               (fluid-set! fluid 100)
-               (list v (fluid-ref fluid)))))
+(with-additional-imports
+ ((hoot fluids))
+ (test-call "(42 (69 100) 42)"
+            (lambda (f)
+              (let* ((fluid (make-fluid 42))
+                     (a (fluid-ref fluid))
+                     (b (with-fluid* fluid 69 (lambda () (f fluid))))
+                     (c (fluid-ref fluid)))
+                (list a b c)))
+            (lambda (fluid)
+              (let ((v (fluid-ref fluid)))
+                (fluid-set! fluid 100)
+                (list v (fluid-ref fluid))))))
 
 (test-end* "test-fluids")

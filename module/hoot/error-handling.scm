@@ -28,10 +28,10 @@
           syntax-case syntax quasisyntax unsyntax identifier?
           %inline-wasm)
     (hoot exceptions)
+    (hoot fluids)
     (only (hoot prelude)
           call-with-prompt make-prompt-tag
-          1+
-          make-fluid with-fluids fluid-ref)
+          1+)
     (hoot match)
     (scheme write))
 

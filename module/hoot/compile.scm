@@ -2681,6 +2681,8 @@
          (define (features) ',(hoot-features #:import-abi? import-abi?)))
        (include "hoot/cond-expand")
        (include "hoot/errors")
+       (include "hoot/fluids")
+       (include "hoot/parameters")
        (include "hoot/match")
        (include "hoot/atomics")
        (include "hoot/boxes")

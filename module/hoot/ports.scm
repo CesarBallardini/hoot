@@ -82,6 +82,7 @@
     (hoot prelude)
     (hoot lists)
     (hoot strings)
+    (hoot parameters)
     (hoot numbers)
     (hoot vectors)
     (hoot errors)

@@ -43,14 +43,6 @@
           check-type
 
           cons*
-          make-fluid
-          fluid-ref
-          fluid-set!
-          with-fluid*
-          with-dynamic-state
-          with-fluids
-          make-parameter
-          parameterize
           list
           call-with-prompt
           make-prompt-tag
@@ -102,6 +94,7 @@
           (hoot match)
           (hoot bitwise)
           (hoot bitvectors)
+          (hoot parameters)
           (hoot bytevectors))
 
 (define (raise exn) (%raise-exception exn))
@@ -173,77 +166,6 @@
       ((_ a . b) #'(%cons a (cons* . b)))
       (f (identifier? #'f) #'%generic-cons*))))
 
-(define* (make-fluid #:optional default-value)
-  (%inline-wasm '(func (param $default (ref eq)) (result (ref eq))
-                       (struct.new $fluid (i32.const 0)
-                                   (local.get $default)))
-                default-value))
-(define (fluid-ref x) (%fluid-ref x))
-(define (fluid-set! x y) (%fluid-set! x y))
-(define (with-fluid* fluid val thunk) (%with-fluid* fluid val thunk))
-(define (with-dynamic-state state thunk) (%with-dynamic-state state thunk))
-
-(define-syntax with-fluids
-  (lambda (stx)
-    (define (emit-with-fluids bindings body)
-      (syntax-case bindings ()
-        (()
-         body)
-        (((f v) . bindings)
-         #`(with-fluid* f v
-             (lambda ()
-               #,(emit-with-fluids #'bindings body))))))
-    (syntax-case stx ()
-      ((_ ((fluid val) ...) exp exp* ...)
-       (with-syntax (((fluid-tmp ...) (generate-temporaries #'(fluid ...)))
-                     ((val-tmp ...) (generate-temporaries #'(val ...))))
-         #`(let ((fluid-tmp fluid) ...)
-             (let ((val-tmp val) ...)
-               #,(emit-with-fluids #'((fluid-tmp val-tmp) ...)
-                                   #'(let () exp exp* ...)))))))))
-
-(define* (make-parameter init #:optional (conv (lambda (x) x)))
-  (let ((fluid (make-fluid (conv init))))
-    (%inline-wasm
-     '(func (param $fluid (ref eq))
-            (param $convert (ref eq))
-            (result (ref eq))
-            (struct.new $parameter
-                        (i32.const 0)
-                        (ref.func $parameter)
-                        (ref.cast $fluid (local.get $fluid))
-                        (ref.cast $proc (local.get $convert))))
-     fluid conv)))
-
-(define-syntax parameterize
-  (lambda (x)
-    (syntax-case x ()
-      ((_ ((parameter value) ...) body body* ...)
-       (with-syntax (((p ...) (generate-temporaries #'(parameter ...))))
-         #'(let ((p parameter) ...)
-             (define (parameter? x)
-               (%inline-wasm
-                '(func (param $x (ref eq)) (result (ref eq))
-                       (if (ref eq)
-                           (ref.test $parameter (local.get $x))
-                           (then (ref.i31 (i32.const 17)))
-                           (else (ref.i31 (i32.const 1)))))
-                x))
-             (define (parameter-fluid x)
-               (%inline-wasm
-                '(func (param $param (ref $parameter)) (result (ref eq))
-                       (struct.get $parameter $fluid (local.get $param)))
-                x))
-             (define (parameter-convert x)
-               (%inline-wasm
-                '(func (param $param (ref $parameter)) (result (ref eq))
-                       (struct.get $parameter $convert (local.get $param)))
-                x))
-             (check-type p parameter? 'parameterize)
-             ...
-             (with-fluids (((parameter-fluid p) ((parameter-convert p) value))
-                           ...)
-               body body* ...)))))))
 
 (define (list . args) args)
 

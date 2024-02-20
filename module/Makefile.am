@@ -45,6 +45,8 @@ NOCOMP_SOURCES = 				\
   hoot/match.scm				\
   hoot/atomics.scm				\
   hoot/boxes.scm				\
+  hoot/fluids.scm				\
+  hoot/parameters.scm				\
   hoot/numbers.scm				\
   hoot/prelude.scm				\
   hoot/ports.scm				\
