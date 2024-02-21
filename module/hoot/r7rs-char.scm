@@ -45,12 +45,13 @@
   (import (only (hoot primitives)
                 include-from-path
                 %inline-wasm)
-    (only (hoot prelude) 1+ check-type)
     (scheme base)
     (hoot bitwise)
     (only (hoot char)
           char-downcase char-upcase
           string-downcase string-upcase))
+
+  (define (1+ n) (+ n 1))
 
   (define (char-foldcase char)
     (if (or (eqv? char #\460) (eqv? char #\461))

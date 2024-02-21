@@ -35,16 +35,6 @@
     (hoot match)
     (hoot bitwise))
 
-  (define-syntax-rule (check-size x max who)
-    (unless (and (exact-integer? x) (<= 0 x) (<= x max))
-      (raise (make-size-error x max who))))
-  (define-syntax-rule (check-index x size who)
-    (unless (and (exact-integer? x) (<= 0 x) (< x size))
-      (raise (make-index-error x size who))))
-  (define-syntax-rule (check-type x predicate who)
-    (unless (predicate x)
-      (raise (make-type-error x who 'predicate))))
-
   (define (1- x) (- x 1))
 
   (define (bitvector? x) (%bitvector? x))

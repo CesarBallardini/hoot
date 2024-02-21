@@ -25,10 +25,6 @@
     (hoot fluids)
     (hoot errors))
 
-  (define-syntax-rule (check-type x predicate who)
-    (unless (predicate x)
-      (%raise-exception (make-type-error x who 'predicate))))
-
   (define* (make-parameter init #:optional (conv (lambda (x) x)))
     (let ((fluid (make-fluid (conv init))))
       (%inline-wasm

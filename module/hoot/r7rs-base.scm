@@ -265,6 +265,7 @@
           (hoot parameters)
           (hoot prelude)
           (hoot ports)
+          (only (hoot errors) error)
           (only (hoot read) string->number)
           (hoot records)
           (hoot exceptions)

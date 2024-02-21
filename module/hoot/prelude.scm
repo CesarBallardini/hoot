@@ -34,13 +34,6 @@
           keyword?
           symbol->keyword
           keyword->symbol
-          error
-
-          assert
-          check-size
-          check-index
-          check-range
-          check-type
 
           cons*
           list
@@ -90,7 +83,7 @@
   (import (hoot primitives)
           (hoot features)
           (hoot cond-expand)
-          (prefix (hoot errors) %)
+          (hoot errors)
           (hoot match)
           (hoot bitwise)
           (hoot bitvectors)
@@ -130,29 +123,6 @@
 (define (keyword? x) (%keyword? x))
 (define (symbol->keyword sym) (%symbol->keyword sym))
 (define (keyword->symbol kw) (%keyword->symbol kw))
-
-(define error
-  (case-lambda
-   ((msg)
-    (raise (%make-runtime-error-with-message msg)))
-   ((msg . args)
-    (raise (%make-runtime-error-with-message+irritants msg args)))))
-
-(define-syntax-rule (assert expr who)
-  (unless expr
-    (raise (%make-assertion-error 'expr who))))
-(define-syntax-rule (check-size x max who)
-  (unless (and (%exact-integer? x) (<= 0 x) (<= x max))
-    (raise (%make-size-error x max who))))
-(define-syntax-rule (check-index x size who)
-  (unless (and (%exact-integer? x) (<= 0 x) (< x size))
-    (raise (%make-index-error x size who))))
-(define-syntax-rule (check-range x min max who)
-  (unless (and (%exact-integer? x) (<= min x) (<= x max))
-    (raise (%make-range-error x min max who))))
-(define-syntax-rule (check-type x predicate who)
-  (unless (predicate x)
-    (raise (%make-type-error x who 'predicate))))
 
 (define (%generic-cons* head . tail)
   (if (null? tail)

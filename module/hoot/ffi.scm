@@ -29,6 +29,7 @@
   (import (hoot primitives)
           (hoot numbers)
           (hoot strings)
+          (hoot errors)
           (hoot prelude))
 
   (define (external? obj)

@@ -32,7 +32,14 @@
           make-runtime-error-with-message
           make-runtime-error-with-message+irritants
           make-match-error
-          make-arity-error)
+          make-arity-error
+
+          error
+          assert
+          check-size
+          check-index
+          check-range
+          check-type)
   (import (hoot primitives))
 
   (define-syntax-rule (define-error-constructor (name arg ...) global)
@@ -64,4 +71,29 @@
   (define-error-constructor (make-match-error v)
     $make-match-error)
   (define-error-constructor (make-arity-error v who)
-    $make-arity-error))
+    $make-arity-error)
+
+  (define (raise exn) (%raise-exception exn))
+
+  (define error
+    (case-lambda
+     ((msg)
+      (raise (make-runtime-error-with-message msg)))
+     ((msg . args)
+      (raise (make-runtime-error-with-message+irritants msg args)))))
+
+  (define-syntax-rule (assert expr who)
+    (unless expr
+      (raise (make-assertion-error 'expr who))))
+  (define-syntax-rule (check-size x max who)
+    (unless (and (%exact-integer? x) (%<= 0 x) (%<= x max))
+      (raise (make-size-error x max who))))
+  (define-syntax-rule (check-index x size who)
+    (unless (and (%exact-integer? x) (%<= 0 x) (%< x size))
+      (raise (make-index-error x size who))))
+  (define-syntax-rule (check-range x min max who)
+    (unless (and (%exact-integer? x) (%<= min x) (%<= x max))
+      (raise (make-range-error x min max who))))
+  (define-syntax-rule (check-type x predicate who)
+    (unless (predicate x)
+      (raise (make-type-error x who 'predicate)))))

@@ -55,13 +55,6 @@
     (hoot bytevectors)
     (hoot match))
 
-  (define-syntax-rule (check-range x min max who)
-    (unless (and (%exact-integer? x) (<= min x) (<= x max))
-      (raise (make-range-error x min max who))))
-  (define-syntax-rule (check-type x predicate who)
-    (unless (predicate x)
-      (raise (make-type-error x who 'predicate))))
-
   ;; R7RS strings
   (define (string? x) (%string? x))
 

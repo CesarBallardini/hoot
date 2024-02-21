@@ -31,10 +31,13 @@
     (%%make-promise value)
     promise?
     (value %promise-value %set-promise-value!))
+
   (define (%make-promise eager? val)
     (%%make-promise (cons eager? val)))
+
   (define (make-promise x)
     (if (promise? x) x (%make-promise #t x)))
+
   (define (force promise)
     (match (%promise-value promise)
       ((#t . val) val)
@@ -49,5 +52,9 @@
                (%set-promise-value! promise* value)
                (force promise))))
            ((#t . val) val))))))
-  (define-syntax-rule (delay-force expr) (%make-promise #f (lambda () expr)))
-  (define-syntax-rule (delay expr) (delay-force (%make-promise #t expr))))
+
+  (define-syntax-rule (delay-force expr)
+    (%make-promise #f (lambda () expr)))
+
+  (define-syntax-rule (delay expr)
+    (delay-force (%make-promise #t expr))))

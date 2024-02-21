@@ -42,7 +42,6 @@
   (import (rename (hoot primitives)
                   (%+ +)
                   (%- -)
-                  (%error error)
                   (%string? string?)
                   (%vector-ref vector-ref)
                   (%< <) (%<= <=) (%= =) (%>= >=) (%> >)
@@ -75,10 +74,6 @@
   (define-char-comparison-expansion char=? =)
   (define-char-comparison-expansion char>=? >=)
   (define-char-comparison-expansion char>? >)
-
-  (define-syntax-rule (check-type x predicate who)
-    (unless (predicate x)
-      (raise (make-type-error x who 'predicate))))
 
   ;; generated (scheme char) procedures:
   ;;   char-upcase
