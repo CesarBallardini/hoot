@@ -37,18 +37,10 @@
 
           cons*
           list
-          call-with-prompt
-          make-prompt-tag
-          default-prompt-tag
           with-exception-handler
           guard
           %backtrace
 
-          call-with-current-continuation
-          call/cc
-          %
-
-          default-prompt-handler
           dynamic-wind
           call-with-values
 
@@ -83,6 +75,7 @@
   (import (hoot primitives)
           (hoot features)
           (hoot cond-expand)
+          (hoot control)
           (hoot errors)
           (hoot match)
           (hoot bitwise)
@@ -139,19 +132,6 @@
 
 (define (list . args) args)
 
-(define-syntax-rule (define-primcall f %f arg ...)
-  (begin
-    (define (generic arg ...)
-      (%f arg ...))
-    (define-syntax f
-      (lambda (stx)
-        (syntax-case stx ()
-          ((_ . x) #'(%f . x))
-          (id (identifier? #'id) #'generic))))))
-(define-primcall call-with-prompt %call-with-prompt tag body handler)
-(define* (make-prompt-tag #:optional (stem "prompt"))
-  (list stem))
-
 ;; FIXME: use keyword for #:unwind?
 (define* (with-exception-handler handler thunk #:optional keyword (unwind? #f))
   ((%inline-wasm
@@ -190,19 +170,6 @@
                (lambda () body body* ...)))
             (lambda (_ h v)
               (h v))))))))
-
-(cond-expand
- (guile-vm)
- (hoot-main
-  (define default-prompt-tag (make-parameter (make-prompt-tag "%")))
-  (%inline-wasm
-   '(func (param $default-prompt-tag (ref eq))
-          (global.set $default-prompt-tag (local.get $default-prompt-tag)))
-   default-prompt-tag))
- (hoot-aux
-  (define default-prompt-tag
-    (%inline-wasm
-     '(func (result (ref eq)) (global.get $default-prompt-tag))))))
 
 (define (%backtrace)
   (define (scm-sp)
@@ -258,47 +225,6 @@
     (%debug "ret stack height" ret-sp)
     (%debug "dyn stack height" dyn-sp)
     (%debug "")))
-
-;; This is an implementation of call/cc in terms of delimited
-;; continuations.  It correct except as regards dynamic-wind: capturing
-;; the continuation unwinds all dynamic-winds, then rewinds them; and
-;; invoking the continuation does the same, even if the invoking and
-;; captured continuations overlap.  Oh well; call/cc is strictly less
-;; useful than call-with-prompt anyway.
-(define (call-with-current-continuation proc)
-  (define (unwind-and-call handler)
-    (abort-to-prompt (default-prompt-tag) handler))
-
-  (define (rewind-and-continue captured-continuation)
-    (define-syntax-rule (reinstate expr)
-      (captured-continuation (lambda () expr)))
-    (define (k . args)
-      (define (rewind-and-return-values discarded-continuation)
-        (reinstate (apply values args)))
-      (unwind-and-call rewind-and-return-values))
-    (reinstate (proc k)))
-
-  (let ((thunk (unwind-and-call rewind-and-continue)))
-    (thunk)))
-
-(define call/cc call-with-current-continuation)
-
-(define-syntax %
-  (syntax-rules ()
-    ((_ expr)
-     (call-with-prompt (default-prompt-tag)
-                       (lambda () expr)
-                       default-prompt-handler))
-    ((_ expr handler)
-     (call-with-prompt (default-prompt-tag)
-                       (lambda () expr)
-                       handler))
-    ((_ tag expr handler)
-     (call-with-prompt tag
-                       (lambda () expr)
-                       handler))))
-
-(define (default-prompt-handler k proc) (% (proc k)))
 
 (define (dynamic-wind wind body unwind)
   (%dynamic-wind wind body unwind))

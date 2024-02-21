@@ -2683,6 +2683,7 @@
        (include "hoot/errors")
        (include "hoot/fluids")
        (include "hoot/parameters")
+       (include "hoot/control")
        (include "hoot/match")
        (include "hoot/atomics")
        (include "hoot/boxes")

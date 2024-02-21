@@ -24,16 +24,16 @@
   (import (scheme base)
     (only (hoot primitives)
           define* define-syntax-rule
-          abort-to-prompt
           syntax-case syntax quasisyntax unsyntax identifier?
           %inline-wasm)
     (hoot exceptions)
     (hoot fluids)
-    (only (hoot prelude)
-          call-with-prompt make-prompt-tag
-          1+)
+    (only (hoot control)
+          make-prompt-tag call-with-prompt abort-to-prompt)
     (hoot match)
     (scheme write))
+
+  (define (1+ n) (+ n 1))
 
   (define (format-exception exception port)
     (display "Scheme error:\n")

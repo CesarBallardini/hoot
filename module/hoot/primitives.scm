@@ -326,7 +326,7 @@
 
    ;; guile extensions
    (call-with-prompt . %call-with-prompt)
-   abort-to-prompt
+   (abort-to-prompt . %abort-to-prompt)
    (ash . %ash)
    (logand . %logand)
    (logior . %logior)

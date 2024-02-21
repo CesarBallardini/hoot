@@ -38,6 +38,7 @@ NOCOMP_SOURCES = 				\
   hoot/bytevectors.scm				\
   hoot/char.scm					\
   hoot/cond-expand.scm				\
+  hoot/control.scm				\
   hoot/equal.scm				\
   hoot/errors.scm				\
   hoot/error-handling.scm			\

@@ -23,48 +23,50 @@
 
 (test-begin "test-prompts")
 
-(test-call "42" (lambda (f tag)
-                  (call-with-prompt tag
-                    (lambda () (f))
-                    (lambda (k) #f)))
-                (lambda () 42)
-                "hey")
+(with-additional-imports
+ ((except (hoot control) call-with-current-continuation call/cc))
+ (test-call "42" (lambda (f tag)
+                   (call-with-prompt tag
+                                     (lambda () (f))
+                                     (lambda (k) #f)))
+            (lambda () 42)
+            "hey")
 
-(test-call "69" (lambda (f tag)
-                  (call-with-prompt tag
-                    (lambda () (1+ (f tag)))
-                    (lambda (k v) v)))
-                (lambda (tag) (abort-to-prompt tag 69))
-                "hey")
+ (test-call "69" (lambda (f tag)
+                   (call-with-prompt tag
+                                     (lambda () (1+ (f tag)))
+                                     (lambda (k v) v)))
+            (lambda (tag) (abort-to-prompt tag 69))
+            "hey")
 
-(test-call "69"
-           (lambda (abort-to-prompt tag)
-             (call-with-prompt tag
-                               (lambda ()
-                                 (dynamic-wind values
-                                     (lambda () 42)
-                                     (lambda () (abort-to-prompt tag 69))))
-                               (lambda (k v) v)))
-           abort-to-prompt "hey")
-(test-call "69"
-           (lambda (abort-to-prompt tag)
-             (call-with-prompt tag
-                               (lambda ()
-                                 (dynamic-wind values
-                                     (lambda () (abort-to-prompt tag 42))
-                                     (lambda () (abort-to-prompt tag 69))))
-                               (lambda (k v) v)))
-           abort-to-prompt "hey")
+ (test-call "69"
+            (lambda (abort-to-prompt tag)
+              (call-with-prompt tag
+                                (lambda ()
+                                  (dynamic-wind values
+                                      (lambda () 42)
+                                      (lambda () (abort-to-prompt tag 69))))
+                                (lambda (k v) v)))
+            abort-to-prompt "hey")
+ (test-call "69"
+            (lambda (abort-to-prompt tag)
+              (call-with-prompt tag
+                                (lambda ()
+                                  (dynamic-wind values
+                                      (lambda () (abort-to-prompt tag 42))
+                                      (lambda () (abort-to-prompt tag 69))))
+                                (lambda (k v) v)))
+            abort-to-prompt "hey")
 
-(test-call "69" (lambda (f tag)
-                  (call-with-prompt tag
-                    (lambda () (- (f tag)))
-                    (lambda (k v) (k (- -2 v)))))
-                (lambda (tag) (abort-to-prompt tag 67))
-                "hey")
+ (test-call "69" (lambda (f tag)
+                   (call-with-prompt tag
+                                     (lambda () (- (f tag)))
+                                     (lambda (k v) (k (- -2 v)))))
+            (lambda (tag) (abort-to-prompt tag 67))
+            "hey")
 
-(test-call "4"
-           (lambda ()
-             (% (+ 1 (call/cc (lambda (k) (+ 2 (k 3))))))))
+ (test-call "4"
+            (lambda ()
+              (% (+ 1 (call/cc (lambda (k) (+ 2 (k 3)))))))))
 
 (test-end* "test-prompts")
