@@ -103,15 +103,23 @@
           ;; Decimal point
           ((#\.)
            (read-char port)
-           (let ((x (read-dec-digit)))
-             (and x
-                  (let loop ((i -2) (x (* x (expt 10 -1))))
-                    (let ((y (read-dec-digit)))
-                      (if y
-                          (loop (- i 1) (+ x (* y (expt 10 i))))
-                          (let ((z (+ n x)))
-                            (or (read-decimal z exactness)
-                                (if (eq? exactness 'exact) z (inexact z))))))))))
+           (let ((ch (peek-char port)))
+             ;; '0.' is a valid number, but '.' is not.  'n' being #f
+             ;; signals the latter case.
+             (if (eof-object? ch)
+                 (and n (inexact n))
+                 (let ((n (or n 0))
+                       (x (read-dec-digit)))
+                   (and x
+                        (let loop ((i -2) (x (* x (expt 10 -1))))
+                          (let ((y (read-dec-digit)))
+                            (if y
+                                (loop (- i 1) (+ x (* y (expt 10 i))))
+                                (let ((z (+ n x)))
+                                  (or (read-decimal z exactness)
+                                      (if (eq? exactness 'exact)
+                                          z
+                                          (inexact z))))))))))))
           ;; Exponent
           ((#\e #\E)
            (read-char port)
@@ -165,7 +173,7 @@
                (else #f))))
            ;; Decimal with no leading digits.
            ((eqv? ch #\.)
-            (and (eqv? radix 10) (read-decimal 0 exactness)))
+            (and (eqv? radix 10) (read-decimal #f exactness)))
            (else
             (let ((x (read-unsigned-int radix)))
               (and x
