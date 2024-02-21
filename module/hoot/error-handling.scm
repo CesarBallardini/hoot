@@ -20,20 +20,51 @@
 ;;; Code:
 
 (library (hoot error-handling)
-  (export format-exception)
-  (import (scheme base)
-    (only (hoot primitives)
-          define* define-syntax-rule
-          syntax-case syntax quasisyntax unsyntax identifier?
-          %inline-wasm)
+  (export guard format-exception)
+  (import (hoot primitives)
+    (hoot cond-expand)
+    (hoot prelude)
+    (hoot errors)
     (hoot exceptions)
     (hoot fluids)
     (only (hoot control)
           make-prompt-tag call-with-prompt abort-to-prompt)
     (hoot match)
-    (scheme write))
+    (hoot ports)
+    (hoot write))
 
-  (define (1+ n) (+ n 1))
+  ;; Snarfed from Guile's (ice-9 exceptions).  Deviates a bit from R7RS.
+  (define-syntax guard
+    (lambda (stx)
+      (define (dispatch tag exn clauses)
+        (define (build-clause test handler clauses)
+          #`(let ((t #,test))
+              (if t
+                  (abort-to-prompt #,tag #,handler t)
+                  #,(dispatch tag exn clauses))))
+        (syntax-case clauses (=> else)
+          (() #`(raise-continuable #,exn))
+          (((test => f) . clauses)
+           (build-clause #'test #'(lambda (res) (f res)) #'clauses))
+          (((else e e* ...) . clauses)
+           (build-clause #'#t #'(lambda (res) e e* ...) #'clauses))
+          (((test) . clauses)
+           (build-clause #'test #'(lambda (res) res) #'clauses))
+          (((test e* ...) . clauses)
+           (build-clause #'test #'(lambda (res) e* ...) #'clauses))))
+      (syntax-case stx ()
+        ((guard (exn clause clause* ...) body body* ...)
+         (identifier? #'exn)
+         #`(let ((tag (make-prompt-tag)))
+             (call-with-prompt
+              tag
+              (lambda ()
+                (with-exception-handler
+                 (lambda (exn)
+                   #,(dispatch #'tag #'exn #'(clause clause* ...)))
+                 (lambda () body body* ...)))
+              (lambda (_ h v)
+                (h v))))))))
 
   (define (format-exception exception port)
     (display "Scheme error:\n")

@@ -34,6 +34,11 @@
           make-match-error
           make-arity-error
 
+          raise
+          raise-continuable
+          raise-exception
+          with-exception-handler
+
           error
           assert
           check-size
@@ -74,6 +79,25 @@
     $make-arity-error)
 
   (define (raise exn) (%raise-exception exn))
+  (define (raise-continuable exn)
+    ((%inline-wasm '(func (result (ref eq))
+                          (global.get $raise-exception)))
+     exn #:continuable? #t))
+  (define raise-exception
+    (case-lambda*
+     ((exn) (%raise-exception exn))
+     ;; FIXME: keyword
+     ((exn #:optional continuable-keyword continuable?)
+      (if continuable?
+          (raise-continuable exn)
+          (%raise-exception exn)))))
+
+  ;; FIXME: use keyword for #:unwind?
+  (define* (with-exception-handler handler thunk #:optional keyword (unwind? #f))
+    ((%inline-wasm
+      '(func (result (ref eq))
+             (global.get $with-exception-handler)))
+     handler thunk (or keyword #:unwind?) unwind?))
 
   (define error
     (case-lambda

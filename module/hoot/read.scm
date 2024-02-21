@@ -30,6 +30,7 @@
           (hoot bitvectors)
           (hoot strings)
           (hoot vectors)
+          (hoot errors)
           (hoot exceptions)
           (hoot prelude)
           (hoot numbers)

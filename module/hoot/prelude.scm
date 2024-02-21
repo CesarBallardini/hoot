@@ -23,11 +23,7 @@
 ;;; Code:
 
 (library (hoot prelude)
-  (export raise
-          raise-continuable
-          raise-exception
-
-          1+
+  (export 1+
           1-
           fold
           fold-right
@@ -37,8 +33,6 @@
 
           cons*
           list
-          with-exception-handler
-          guard
           %backtrace
 
           dynamic-wind
@@ -83,20 +77,6 @@
           (hoot parameters)
           (hoot bytevectors))
 
-(define (raise exn) (%raise-exception exn))
-(define (raise-continuable exn)
-  ((%inline-wasm '(func (result (ref eq))
-                        (global.get $raise-exception)))
-   exn #:continuable? #t))
-(define raise-exception
-  (case-lambda*
-   ((exn) (%raise-exception exn))
-   ;; FIXME: keyword
-   ((exn #:optional continuable-keyword continuable?)
-    (if continuable?
-        (raise-continuable exn)
-        (%raise-exception exn)))))
-
 ;; Guile extensions.
 (define (1+ x) (%+ x 1))
 (define (1- x) (%- x 1))
@@ -131,45 +111,6 @@
 
 
 (define (list . args) args)
-
-;; FIXME: use keyword for #:unwind?
-(define* (with-exception-handler handler thunk #:optional keyword (unwind? #f))
-  ((%inline-wasm
-    '(func (result (ref eq))
-           (global.get $with-exception-handler)))
-   handler thunk (or keyword #:unwind?) unwind?))
-;; Snarfed from Guile's (ice-9 exceptions).  Deviates a bit from R7RS.
-(define-syntax guard
-  (lambda (stx)
-    (define (dispatch tag exn clauses)
-      (define (build-clause test handler clauses)
-        #`(let ((t #,test))
-            (if t
-                (abort-to-prompt #,tag #,handler t)
-                #,(dispatch tag exn clauses))))
-      (syntax-case clauses (=> else)
-        (() #`(raise-continuable #,exn))
-        (((test => f) . clauses)
-         (build-clause #'test #'(lambda (res) (f res)) #'clauses))
-        (((else e e* ...) . clauses)
-         (build-clause #'#t #'(lambda (res) e e* ...) #'clauses))
-        (((test) . clauses)
-         (build-clause #'test #'(lambda (res) res) #'clauses))
-        (((test e* ...) . clauses)
-         (build-clause #'test #'(lambda (res) e* ...) #'clauses))))
-    (syntax-case stx ()
-      ((guard (exn clause clause* ...) body body* ...)
-       (identifier? #'exn)
-       #`(let ((tag (make-prompt-tag)))
-           (call-with-prompt
-            tag
-            (lambda ()
-              (with-exception-handler
-               (lambda (exn)
-                 #,(dispatch #'tag #'exn #'(clause clause* ...)))
-               (lambda () body body* ...)))
-            (lambda (_ h v)
-              (h v))))))))
 
 (define (%backtrace)
   (define (scm-sp)

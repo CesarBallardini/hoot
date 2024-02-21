@@ -24,7 +24,6 @@
   (import (hoot primitives)
           (hoot errors))
 
-  (define (raise exn) (%raise-exception exn))
   (define (vector-ref v n) (%vector-ref v n))
   (define (null? x) (%null? x))
   (define (eq? x y) (%eq? x y))

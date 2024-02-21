@@ -2610,36 +2610,15 @@
     (only (hoot prelude)
           1+ 1-
 
-          raise-exception
-
           fold fold-right
 
           keyword?
           symbol->keyword
           keyword->symbol
 
-          assert
-          check-size
-          check-index
-          check-range
-          check-type
-
           cons*
 
-          make-fluid
-          fluid-ref
-          fluid-set!
-          with-fluid*
-          with-dynamic-state
-          with-fluids
-
-          call-with-prompt
-          make-prompt-tag
-          default-prompt-tag
-
           %backtrace
-          %
-          default-prompt-handler
 
           %debug pk
 
@@ -2657,7 +2636,6 @@
           standard-input-port
           standard-output-port
           standard-error-port)
-    (hoot error-handling)
     (hoot ffi)
     (hoot hashtables)))
 
@@ -2702,6 +2680,7 @@
        (include "hoot/exceptions")
        (include "hoot/read")
        (include "hoot/write")
+       (include "hoot/error-handling")
        (include "hoot/r7rs-base")
        (include "hoot/r7rs-case-lambda")
        (include "hoot/r7rs-char")
@@ -2718,7 +2697,6 @@
        (include "hoot/r7rs-time")
        (include "hoot/r7rs-write")
        (include "hoot/r7rs-r5rs")
-       (include "hoot/error-handling")
        (include "hoot/ffi")
        (include "hoot/hashtables")
        (import . ,imports)
