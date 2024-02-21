@@ -49,7 +49,9 @@
     (hoot bitwise)
     (only (hoot char)
           char-downcase char-upcase
-          string-downcase string-upcase))
+          string-downcase string-upcase
+          char-alphabetic? char-lower-case? char-numeric?
+          char-upper-case? char-whitespace?))
 
   (define (1+ n) (+ n 1))
 
