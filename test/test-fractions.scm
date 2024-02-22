@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -47,8 +47,10 @@
 (test-call "7/6" (lambda (a b c d) (+ (/ a b) (/ c d))) 1 2 2 3)
 (test-call "7/6" (lambda (a b c d) (+ (/ a b) (/ c d))) 2 4 4 6)
 ;; Adding fractions whose denominators have a bignum gcd.
-(test-call "65537/281474976710656"
-           (lambda (a b) (+ a b)) (/ 1 (ash 1 32)) (/ 1 (ash 1 48)))
+(with-additional-imports
+ ((hoot bitwise))
+ (test-call "65537/281474976710656"
+            (lambda (a b) (+ a b)) (/ 1 (ash 1 32)) (/ 1 (ash 1 48))))
 
 (test-call "1/2" (lambda (a b c) (- a (/ b c))) 1 1 2)
 (test-call "-1/2" (lambda (a b c) (- (/ a b) c)) 1 2 1)
@@ -61,8 +63,10 @@
            1 3 536870911 1)
 (test-call "-1/6" (lambda (a b c d) (- (/ a b) (/ c d))) 1 2 2 3)
 (test-call "-1/2" (lambda (a b) (/ a b)) 1 -2)
-(test-call "2147483648" (lambda (a b) (/ a b)) (ash 1 29) 1/4)
-(test-call "1/2147483648" (lambda (a b) (/ a b)) 1/4 (ash 1 29))
+(with-additional-imports
+ ((hoot bitwise))
+ (test-call "2147483648" (lambda (a b) (/ a b)) (ash 1 29) 1/4)
+ (test-call "1/2147483648" (lambda (a b) (/ a b)) 1/4 (ash 1 29)))
 
 (test-call "#t" (lambda (a b c) (< a (/ b c))) 0 1 2)
 

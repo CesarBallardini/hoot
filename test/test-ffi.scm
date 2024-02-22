@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
+;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@
              (ice-9 textual-ports)
              (srfi srfi-64)
              (test utils)
+             (hoot compile)
              (hoot reflect)
              (wasm parse))
 
@@ -31,8 +32,10 @@
 
 (define-syntax-rule (test-ffi name expected source imports)
   (test-equal name
-    expected
-    (compile-value 'source imports)))
+              expected
+              (compile-value 'source
+                             #:imports (cons '(hoot ffi) %default-program-imports)
+                             #:wasm-imports imports)))
 
 (test-ffi
  "i32 param and result"

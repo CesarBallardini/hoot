@@ -1,5 +1,5 @@
 ;;; WebAssembly reflection
-;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
+;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
 ;;; Copyright (C) 2023 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -712,8 +712,13 @@
     (call-with-input-file (string-append %hoot-datadir "/js-runtime/reflect.wasm")
       parse-wasm)))
 
-(define* (compile-value exp #:optional (imports '()))
-  (hoot-load (hoot-instantiate (compile exp) imports (force reflect-wasm))))
+(define* (compile-value exp #:key
+                        (imports %default-program-imports)
+                        (wasm-imports '()))
+  (hoot-load
+   (hoot-instantiate (compile exp #:imports imports)
+                     wasm-imports
+                     (force reflect-wasm))))
 
 (define (compile-call proc-exp . arg-exps)
   (let* ((proc-module (hoot-instantiate (compile proc-exp) '() (force reflect-wasm)))

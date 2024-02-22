@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
+;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -34,8 +34,10 @@
 ;; Addition
 (test-call "4.0+2.0i" (lambda (x y) (+ x y)) 1+2i 3)
 (test-call "4.0+2.0i" (lambda (x y) (+ x y)) 3 1+2i)
-(test-call "536870913.0+2.0i" (lambda (x y) (+ x y)) 1+2i (ash 1 29))
-(test-call "536870913.0+2.0i" (lambda (x y) (+ x y)) (ash 1 29) 1+2i)
+(with-additional-imports
+ ((hoot bitwise))
+ (test-call "536870913.0+2.0i" (lambda (x y) (+ x y)) 1+2i (ash 1 29))
+ (test-call "536870913.0+2.0i" (lambda (x y) (+ x y)) (ash 1 29) 1+2i))
 (test-call "4.0+2.0i" (lambda (x y) (+ x y)) 1+2i 3.0)
 (test-call "4.0+2.0i" (lambda (x y) (+ x y)) 3.0 1+2i)
 (test-call "1.25+2.0i" (lambda (x y) (+ x y)) 1+2i 1/4)
@@ -45,8 +47,10 @@
 ;; Subtraction
 (test-call "0.0+2.0i" (lambda (x y) (- x y)) 1+2i 1)
 (test-call "0.0-2.0i" (lambda (x y) (- x y)) 1 1+2i)
-(test-call "-536870911.0+2.0i" (lambda (x y) (- x y)) 1+2i (ash 1 29))
-(test-call "536870911.0-2.0i" (lambda (x y) (- x y)) (ash 1 29) 1+2i)
+(with-additional-imports
+ ((hoot bitwise))
+ (test-call "-536870911.0+2.0i" (lambda (x y) (- x y)) 1+2i (ash 1 29))
+ (test-call "536870911.0-2.0i" (lambda (x y) (- x y)) (ash 1 29) 1+2i))
 (test-call "0.0+2.0i" (lambda (x y) (- x y)) 1+2i 1.0)
 (test-call "0.0-2.0i" (lambda (x y) (- x y)) 1.0 1+2i)
 (test-call "0.75+2.0i" (lambda (x y) (- x y)) 1+2i 1/4)
@@ -56,8 +60,10 @@
 ;; Multiplication
 (test-call "6.0+8.0i" (lambda (x y) (* x y)) 3+4i 2)
 (test-call "6.0+8.0i" (lambda (x y) (* x y)) 2 3+4i)
-(test-call "536870912.0+1073741824.0i" (lambda (x y) (* x y)) 1+2i (ash 1 29))
-(test-call "536870912.0+1073741824.0i" (lambda (x y) (* x y)) (ash 1 29) 1+2i)
+(with-additional-imports
+ ((hoot bitwise))
+ (test-call "536870912.0+1073741824.0i" (lambda (x y) (* x y)) 1+2i (ash 1 29))
+ (test-call "536870912.0+1073741824.0i" (lambda (x y) (* x y)) (ash 1 29) 1+2i))
 (test-call "6.0+8.0i" (lambda (x y) (* x y)) 3+4i 2.0)
 (test-call "6.0+8.0i" (lambda (x y) (* x y)) 2.0 3+4i)
 (test-call "0.25+0.5i" (lambda (x y) (* x y)) 1+2i 1/4)
@@ -67,14 +73,16 @@
 ;; Division
 (test-call "1.5+2.0i" (lambda (x y) (/ x y)) 3+4i 2)
 (test-call "0.24-0.32i" (lambda (x y) (/ x y)) 2 3+4i)
-(test-call "1.0+1.0i"
-           (lambda (x y) (/ x y))
-           (make-rectangular (ash 1 29) (ash 1 29))
-           (ash 1 29))
-(test-call "0.5-0.5i"
-           (lambda (x y) (/ x y))
-           (ash 1 29)
-           (make-rectangular (ash 1 29) (ash 1 29)))
+(with-additional-imports
+ ((hoot bitwise))
+ (test-call "1.0+1.0i"
+            (lambda (x y) (/ x y))
+            (make-rectangular (ash 1 29) (ash 1 29))
+            (ash 1 29))
+ (test-call "0.5-0.5i"
+            (lambda (x y) (/ x y))
+            (ash 1 29)
+            (make-rectangular (ash 1 29) (ash 1 29))))
 (test-call "1.5+2.0i" (lambda (x y) (/ x y)) 3+4i 2.0)
 (test-call "0.24-0.32i" (lambda (x y) (/ x y)) 2.0 3+4i)
 (test-call "4.0+8.0i" (lambda (x y) (/ x y)) 1+2i 1/4)

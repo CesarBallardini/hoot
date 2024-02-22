@@ -2584,10 +2584,6 @@
 
 (define %default-program-imports
   '((hoot match)
-    (hoot bitwise)
-    (hoot bitvectors)
-    (hoot boxes)
-    (hoot atomics)
     (scheme base)
     (scheme case-lambda)
     (scheme char)
@@ -2607,22 +2603,7 @@
     (only (hoot primitives) %inline-wasm %wasm-export)
     (only (hoot numbers) 1+ 1-)
     (only (hoot pairs) cons*)
-    (only (hoot debug) pk)
-    (only (hoot ports)
-          %port-fold-case?
-          %set-port-fold-case?!
-
-          port-filename
-          port-line
-          port-column
-
-          flush-input-port
-
-          standard-input-port
-          standard-output-port
-          standard-error-port)
-    (hoot ffi)
-    (hoot hashtables)))
+    (only (hoot debug) pk)))
 
 (define* (compile expr #:key
                   (imports %default-program-imports)
