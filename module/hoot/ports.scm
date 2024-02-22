@@ -23,6 +23,7 @@
   (export %port-fold-case?
           %set-port-fold-case?!
 
+          make-port
           port-filename
           port-line
           port-column
@@ -384,7 +385,10 @@
     (check-type port port? 'close-port)
     (when (%port-open? port)
       (when (output-port? port) (flush-output-port port))
-      (%set-port-open?! port #f))
+      (%set-port-open?! port #f)
+      (match (%port-close port)
+        (#f #f)
+        (close (close))))
     (values))
   (define (call-with-port port proc)
     (check-type port port? 'call-with-port)
@@ -739,7 +743,7 @@
       (#f (raise (make-type-error port 'write-u8 'output-port?)))
       ((and buf #(dst cur end))
        (when (and (eq? cur end) (%port-r/w-random-access? port))
-         (flush-input-port port))
+         (flush-output-port port))
        (cond
         ((= end (bytevector-length dst))
          ;; Multiple threads racing; race to flush, then retry.
@@ -757,10 +761,10 @@
     (check-type port port? 'write-u8)
     (let ((count (- end start)))
       (match (%port-write-buffer port)
-        (#f (raise (make-type-error port 'write-u8 'output-port?)))
+        (#f (raise (make-type-error port 'write-bytevector 'output-port?)))
         ((and buf #(dst cur end))
          (when (and (eq? cur end) (%port-r/w-random-access? port))
-           (flush-input-port port))
+           (flush-output-port port))
          (let ((size (bytevector-length dst))
                (buffered (- end cur)))
            (cond

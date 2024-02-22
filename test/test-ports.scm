@@ -158,4 +158,63 @@ approach to bootstrap our knowledge.")))
                (input-port-open? port)))
            "foo")
 
+;; We cannot test file ports against d8 because it lacks a sufficient
+;; filesystem API.
+(define input-fixture (string-append srcdir "/test/fixtures/hello"))
+
+(test-call/hoot-vm
+ "(hello and welcome back to scheme)"
+ (lambda ()
+   (call-with-input-file ,input-fixture
+     (lambda (port)
+       (let loop ()
+         (match (read port)
+           ((? eof-object?) '())
+           (x (cons x (loop)))))))))
+
+(with-additional-imports
+ ((only (hoot ports) seek))
+ (test-call/hoot-vm
+  "welcome"
+  (lambda ()
+    (call-with-input-file ,input-fixture
+      (lambda (port)
+        (seek port 10 'cur)
+        (read port))))))
+
+;; Not guaranteed to be a unique name, but 'mkstemp' opens a port
+;; which we don't want since we need Hoot to open the port.
+(let ((tmp "/tmp/tmp-hoot-port-test"))
+  (define-syntax-rule (test-output-file expected expr)
+    (unwind-protect
+     (lambda ()
+       (test-call/hoot-vm expected expr))
+     (lambda ()
+       (false-if-exception
+        (delete-file tmp)))))
+
+  (test-output-file
+   "#t"
+   (lambda ()
+     (call-with-output-file ,tmp (lambda (port) #t))
+     (file-exists? ,tmp)))
+
+  (test-output-file
+   "deleted"
+   (lambda ()
+     (call-with-output-file ,tmp (lambda (port) #t))
+     (and (file-exists? ,tmp)
+          (begin
+            (delete-file ,tmp)
+            (file-exists? ,tmp)
+            'deleted))))
+
+  (test-output-file
+   "HELLO"
+   (lambda ()
+     (call-with-output-file ,tmp
+       (lambda (port)
+         (write 'HELLO port)))
+     (call-with-input-file ,tmp read))))
+
 (test-end* "test-ports")
