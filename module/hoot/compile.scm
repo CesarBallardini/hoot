@@ -2607,8 +2607,8 @@
     (only (hoot primitives)
           %inline-wasm %wasm-export
           abort-to-prompt)
+    (only (hoot numbers) 1+ 1-)
     (only (hoot prelude)
-          1+ 1-
           fold fold-right
           and-map)
     (only (hoot pairs) cons*)

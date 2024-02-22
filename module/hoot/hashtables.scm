@@ -45,6 +45,7 @@
           weak-key-hashtable-delete!)
   (import (hoot primitives)
           (hoot pairs)
+          (hoot numbers)
           (hoot prelude)
           (hoot vectors)
           (hoot errors))

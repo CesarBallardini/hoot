@@ -27,6 +27,7 @@
   (import (hoot primitives)
     (hoot cond-expand)
     (hoot pairs)
+    (hoot numbers)
     (hoot prelude)
     (hoot ports)
     (hoot lists)

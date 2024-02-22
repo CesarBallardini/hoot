@@ -47,13 +47,12 @@
                 %inline-wasm)
     (scheme base)
     (hoot bitwise)
+    (only (hoot numbers) 1+)
     (only (hoot char)
           char-downcase char-upcase
           string-downcase string-upcase
           char-alphabetic? char-lower-case? char-numeric?
           char-upper-case? char-whitespace?))
-
-  (define (1+ n) (+ n 1))
 
   (define (char-foldcase char)
     (if (or (eqv? char #\460) (eqv? char #\461))

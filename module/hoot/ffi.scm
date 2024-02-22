@@ -27,11 +27,11 @@
           procedure->external
           define-foreign)
   (import (hoot primitives)
-          (hoot numbers)
+          (only (hoot prelude) not procedure?)
           (hoot strings)
           (hoot errors)
           (hoot pairs)
-          (hoot prelude))
+          (hoot numbers))
 
   (define (external? obj)
     (%inline-wasm

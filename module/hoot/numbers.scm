@@ -20,8 +20,10 @@
 ;;; Code:
 
 (library (hoot numbers)
-  (export ; * + - /
-          ; < <= = >= >
+  (export + * - /
+          < <= = >= >
+
+          1+ 1-
 
           abs
           floor
@@ -90,6 +92,59 @@
     (hoot errors)
     (hoot match)
     (hoot bitwise))
+
+  (define (1+ x) (%+ x 1))
+  (define (1- x) (%- x 1))
+
+  (define-syntax-rule (define-associative-eta-expansion f %f)
+    (define f
+      (case-lambda
+       (() (%f))
+       ((x) (%f x))
+       ((x y) (%f x y))
+       ((x y . z) (apply f (%f x y) z)))))
+
+  (define-associative-eta-expansion * %*)
+  (define-associative-eta-expansion + %+)
+
+  (define-syntax-rule (define-sub/div-eta-expansion f %f zero)
+    (begin
+      (define %generic
+        (case-lambda
+         ((y) (%f zero y))
+         ((x y) (%f x y))
+         ((x y . z) (apply %generic (%f x y) z))))
+      (define-syntax f
+        (lambda (stx)
+          (syntax-case stx ()
+            ((_ . x) #'(%f . x))
+            (f (identifier? #'f) #'%generic))))))
+
+  (define-sub/div-eta-expansion - %- 0)
+  (define-sub/div-eta-expansion / %/ 1)
+
+  (define-syntax-rule (define-comparison-expansion f %f)
+    (begin
+      (define %generic
+        (case-lambda
+         ((a b) (%f a b))
+         ((a b . c)
+          (let lp ((res (%f a b)) (a b) (c c))
+            (match c
+              (() res)
+              ((b . c)
+               (lp (and (%f a b) res) b c)))))))
+      (define-syntax f
+        (lambda (stx)
+          (syntax-case stx ()
+            ((_ x y . z) #'(%f x y . z))
+            (f (identifier? #'f) #'%generic))))))
+
+  (define-comparison-expansion < %<)
+  (define-comparison-expansion <= %<=)
+  (define-comparison-expansion = %=)
+  (define-comparison-expansion >= %>=)
+  (define-comparison-expansion > %>)
 
   (define (number? x) (%number? x))
   (define (complex? x) (%complex? x))

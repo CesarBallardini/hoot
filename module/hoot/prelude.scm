@@ -23,16 +23,11 @@
 ;;; Code:
 
 (library (hoot prelude)
-  (export 1+
-          1-
-          fold
+  (export fold
           fold-right
 
           dynamic-wind
           call-with-values
-
-          * + - /
-          < <= = >= >
 
           not
           and-map
@@ -47,10 +42,6 @@
           (hoot errors)
           (hoot match)
           (hoot pairs))
-
-;; Guile extensions.
-(define (1+ x) (%+ x 1))
-(define (1- x) (%- x 1))
 
 (define (fold f seed l)
   (let lp ((seed seed) (l l))
@@ -77,54 +68,6 @@
               (let ((p producer) (c consumer))
                 (%call-with-values p (lambda args (apply c args)))))))))
 
-(define-syntax-rule (define-associative-eta-expansion f %f)
-  (define f
-    (case-lambda
-     (() (%f))
-     ((x) (%f x))
-     ((x y) (%f x y))
-     ((x y . z) (apply f (%f x y) z)))))
-
-(define-associative-eta-expansion * %*)
-(define-associative-eta-expansion + %+)
-
-(define-syntax-rule (define-sub/div-eta-expansion f %f zero)
-  (begin
-    (define (%generic y . tail)
-      (if (null? tail)
-          (%f zero y)
-          (let lp ((y y) (tail tail))
-            (let ((y (%f y (car tail)))
-                  (tail (cdr tail)))
-              (if (null? tail)
-                  y
-                  (lp y tail))))))
-    (define-syntax f
-      (lambda (stx)
-        (syntax-case stx ()
-          ((_ . x) #'(%f . x))
-          (f (identifier? #'f) #'%generic))))))
-
-(define-sub/div-eta-expansion - %- 0)
-(define-sub/div-eta-expansion / %/ 1)
-
-(define-syntax-rule (define-comparison-expansion f %f)
-  (begin
-    (define (%generic x y . tail)
-      (and (%f x y)
-           (or (null? tail)
-               (apply %generic y tail))))
-    (define-syntax f
-      (lambda (stx)
-        (syntax-case stx ()
-          ((_ x y . z) #'(%f x y . z))
-          (f (identifier? #'f) #'%generic))))))
-
-(define-comparison-expansion < %<)
-(define-comparison-expansion <= %<=)
-(define-comparison-expansion = %=)
-(define-comparison-expansion >= %>=)
-(define-comparison-expansion > %>)
 
 (define (not x) (if x #f #t))
 
