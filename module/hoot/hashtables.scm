@@ -46,7 +46,7 @@
   (import (hoot primitives)
           (hoot pairs)
           (hoot numbers)
-          (hoot prelude)
+          (hoot eq)
           (hoot procedures)
           (hoot values)
           (hoot vectors)

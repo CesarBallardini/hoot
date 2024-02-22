@@ -47,7 +47,7 @@
           utf8->string)
   (import (hoot primitives)
     (hoot pairs)
-    (hoot prelude)
+    (hoot eq)
     (hoot char)
     (hoot lists)
     (hoot errors)

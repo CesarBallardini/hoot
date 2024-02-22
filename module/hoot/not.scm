@@ -1,4 +1,4 @@
-;;; Hoot standard prelude
+;;; `not`
 ;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;;
@@ -16,17 +16,12 @@
 
 ;;; Commentary:
 ;;;
-;;; This file defines the standard environment available to Hoot
-;;; programs.  It includes all of R7RS's (scheme base) and a limited
-;;; number of extensions.
+;;; Definition of `not`.
 ;;;
 ;;; Code:
 
-(library (hoot prelude)
-  (export not eq? eqv?)
-  (import (only (hoot primitives) %eq? %eqv?)
-    (hoot syntax))
+(library (hoot not)
+  (export not)
+  (import (hoot syntax))
 
-  (define (not x) (if x #f #t))
-  (define (eq? x y) (%eq? x y))
-  (define (eqv? x y) (%eqv? x y)))
+  (define (not x) (if x #f #t)))

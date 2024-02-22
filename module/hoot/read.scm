@@ -33,11 +33,12 @@
           (hoot symbols)
           (hoot values)
           (hoot vectors)
+          (hoot eq)
           (hoot errors)
           (hoot exceptions)
           (hoot pairs)
           (hoot lists)
-          (hoot prelude)
+          (hoot not)
           (hoot numbers)
           (hoot ports))
 

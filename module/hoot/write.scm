@@ -38,7 +38,7 @@
     (only (hoot records)
           record? write-record)
     (hoot pairs)
-    (hoot prelude))
+    (hoot eq))
 
 (define* (number->string n #:optional (radix 10))
   (cond

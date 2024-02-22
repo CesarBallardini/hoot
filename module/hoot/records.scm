@@ -28,7 +28,7 @@
     (hoot cond-expand)
     (hoot pairs)
     (hoot numbers)
-    (hoot prelude)
+    (hoot eq)
     (hoot ports)
     (hoot lists)
     (hoot keywords)

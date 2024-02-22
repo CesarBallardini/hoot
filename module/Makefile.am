@@ -49,11 +49,12 @@ NOCOMP_SOURCES = 				\
   hoot/debug.scm				\
   hoot/dynamic-wind.scm				\
   hoot/pairs.scm				\
+  hoot/eq.scm					\
   hoot/fluids.scm				\
   hoot/keywords.scm				\
   hoot/parameters.scm				\
+  hoot/not.scm					\
   hoot/numbers.scm				\
-  hoot/prelude.scm				\
   hoot/procedures.scm				\
   hoot/ports.scm				\
   hoot/lists.scm				\
