@@ -26,18 +26,13 @@
           make-list
           reverse append list-copy
           map for-each fold
-          acons
-          assq assv assoc
-          memq memv member)
-  (import (rename (hoot primitives)
-                  (%eq? eq?)
-                  (%eqv? eqv?))
-    (hoot cond-expand)
-    (hoot match)
-    (hoot pairs)
-    (hoot numbers)
-    (hoot equal)
-    (hoot values))
+          acons)
+  (import (hoot primitives)
+          (hoot cond-expand)
+          (hoot match)
+          (hoot pairs)
+          (hoot numbers)
+          (hoot values))
 
   (define (not x) (if x #f #t))
 
@@ -135,26 +130,6 @@
               (lp l1 l2)))))))))
 
   (define (acons x y z) (cons (cons x y) z))
-
-  (define-syntax-rule (define-member+assoc member assoc compare optarg ...)
-    (begin
-      (define* (member v l optarg ...)
-        (let lp ((l l))
-          (cond
-           ((null? l) #f)
-           ((compare v (car l)) l)
-           (else (lp (cdr l))))))
-      (define* (assoc v l optarg ...)
-        (let lp ((l l))
-          (and (not (null? l))
-               (let ((head (car l)))
-                 (if (compare v (car head))
-                     head
-                     (lp (cdr l)))))))))
-
-  (define-member+assoc memq assq eq?)
-  (define-member+assoc memv assv eqv?)
-  (define-member+assoc member assoc compare #:optional (compare equal?))
 
   (cond-expand
    (guile-vm)

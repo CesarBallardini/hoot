@@ -34,6 +34,7 @@ SOURCES = 					\
   scripts/compile-wasm.scm
 
 NOCOMP_SOURCES = 				\
+  hoot/assoc.scm				\
   hoot/atomics.scm				\
   hoot/bitvectors.scm				\
   hoot/bitwise.scm				\

@@ -182,6 +182,7 @@
      ((hoot exceptions) (<- "hoot/exceptions"))
      ((hoot read) (<- "hoot/read"))
      ((hoot write) (<- "hoot/write"))
+     ((hoot assoc) (<- "hoot/assoc"))
      ((hoot error-handling) (<- "hoot/error-handling"))
      ((scheme base) (<- "hoot/r7rs-base"))
      ((scheme case-lambda) (<- "hoot/r7rs-case-lambda"))

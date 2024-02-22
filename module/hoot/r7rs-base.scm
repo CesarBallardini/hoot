@@ -279,6 +279,7 @@
           (hoot exceptions)
           (hoot equal)
           (hoot lists)
+          (hoot assoc)
           (hoot numbers)
           (hoot match)
           (hoot strings)
