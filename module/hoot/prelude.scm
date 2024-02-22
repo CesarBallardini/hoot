@@ -47,8 +47,6 @@
 
           not
           and-map
-          boolean?
-          boolean=?
 
           eq?
           eqv?
@@ -170,20 +168,6 @@
   (or (null? l)
       (and (pred (car l))
            (and-map pred (cdr l)))))
-
-(define (boolean? x) (match x ((or #f #t) #t) (_ #f)))
-(define boolean=?
-  (case-lambda
-   ((x y)
-    (check-type x boolean? 'boolean=?)
-    (check-type y boolean? 'boolean=?)
-    (eq? x y))
-   ((x y . z)
-    (let lp ((z z) (res (boolean=? x y)))
-      (match z
-        (() res)
-        ((y . z)
-         (lp z (boolean=? x y))))))))
 
 (define (eq? x y) (%eq? x y))
 (define (eqv? x y) (%eqv? x y))

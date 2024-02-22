@@ -274,13 +274,28 @@
           (hoot equal)
           (hoot lists)
           (hoot numbers)
+          (hoot match)
           (hoot strings)
           (hoot symbols)
           (hoot write)
           (hoot vectors))
 
   ;; Here we should have definitions of procedures that aren't generally
-  ;; useful:  they only exist for conformity with R7RS.
+  ;; useful: they only exist for conformity with R7RS.
+  (define (boolean? x) (match x ((or #f #t) #t) (_ #f)))
+  (define boolean=?
+    (case-lambda
+     ((x y)
+      (check-type x boolean? 'boolean=?)
+      (check-type y boolean? 'boolean=?)
+      (eq? x y))
+     ((x y . z)
+      (let lp ((z z) (res (boolean=? x y)))
+        (match z
+          (() res)
+          ((y . z)
+           (lp z (boolean=? x y))))))))
+
   (define (symbol=? x y . z)
     (check-type x symbol? 'symbol=?)
     (check-type y symbol? 'symbol=?)
