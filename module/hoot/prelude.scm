@@ -26,8 +26,6 @@
   (export fold
           fold-right
 
-          dynamic-wind
-
           not
           and-map
 
@@ -54,9 +52,6 @@
     (match l
       (() seed)
       ((x . l) (f x (lp l))))))
-
-(define (dynamic-wind wind body unwind)
-  (%dynamic-wind wind body unwind))
 
 (define (not x) (if x #f #t))
 

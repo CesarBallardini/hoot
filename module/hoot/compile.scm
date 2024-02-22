@@ -2647,6 +2647,7 @@
          (define (features) ',(hoot-features #:import-abi? import-abi?)))
        (include "hoot/values")
        (include "hoot/cond-expand")
+       (include "hoot/dynamic-wind")
        (include "hoot/errors")
        (include "hoot/fluids")
        (include "hoot/parameters")

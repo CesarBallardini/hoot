@@ -264,6 +264,7 @@
           (hoot bytevectors)
           (hoot char)
           (hoot control)
+          (hoot dynamic-wind)
           (hoot error-handling)
           (hoot parameters)
           (hoot pairs)

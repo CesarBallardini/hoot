@@ -47,6 +47,7 @@ NOCOMP_SOURCES = 				\
   hoot/atomics.scm				\
   hoot/boxes.scm				\
   hoot/debug.scm				\
+  hoot/dynamic-wind.scm				\
   hoot/pairs.scm				\
   hoot/fluids.scm				\
   hoot/keywords.scm				\
