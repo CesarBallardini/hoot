@@ -197,6 +197,11 @@
         (#x01 (make-global-type #t type))
         (byte (error "unexpected byte" byte)))))
 
+  (define (parse-tag-type port)
+    (match (get-u8 port)
+      (#x00 (make-tag-type 'exception (parse-type-use port)))
+      (byte (error "unexpected byte" byte))))
+
   (define (parse-imports port)
     (define (parse-import port)
       (let* ((mod (get-name port))
@@ -206,6 +211,7 @@
           (#x01 (make-import mod name 'table #f (parse-table-type port)))
           (#x02 (make-import mod name 'memory #f (parse-mem-type port)))
           (#x03 (make-import mod name 'global #f (parse-global-type port)))
+          (#x04 (make-import mod name 'tag #f (parse-tag-type port)))
           (byte (error "unexpected byte" byte)))))
     (parse-vec port parse-import))
 
@@ -259,8 +265,9 @@
                       ('end
                        (k `(try #f ,type ,body ,(reverse catches) #f)))
                       ('catch
-                       (let-values (((catch end-tok) (parse-body*)))
-                         (lp (cons catch catches) end-tok)))
+                       (let ((tag-idx (parse-idx)))
+                         (let-values (((catch end-tok) (parse-body*)))
+                           (lp (cons (cons tag-idx catch) catches) end-tok))))
                       ('catch_all
                        (let-values (((catch-all end-tok) (parse-body*)))
                          (unless (eq? end-tok 'end)
@@ -991,7 +998,7 @@
     (parse-vec port parse-memory))
 
   (define (parse-tag port)
-    (make-tag #f (parse-type-use port)))
+    (make-tag #f (parse-tag-type port)))
   (define (parse-tags port)
     (parse-vec port parse-tag))
 
@@ -1013,6 +1020,7 @@
                      (#x01 'table)
                      (#x02 'memory)
                      (#x03 'global)
+                     (#x04 'tag)
                      (byte (error "unexpected byte" byte)))))
         (make-export name type (get-uleb port))))
     (parse-vec port parse-export))
@@ -1195,6 +1203,10 @@
         (match import
           (($ <import> mod name 'func id ($ <type-use> idx #f))
            (make-import mod name 'func id (resolve-type-use idx)))
+          (($ <import> mod name 'tag id
+                       ($ <tag-type> attribute ($ <type-use> idx #f)))
+           (make-import mod name 'tag id
+                        (make-tag-type attribute (resolve-type-use idx))))
           (_ import)))
       (unless (= (length func-decls) (length func-defs))
         (error "should be as many func decls as defs"))
@@ -1217,7 +1229,11 @@
                  start
                  elems
                  data
-                 tags
+                 (map (match-lambda
+                        (($ <tag> #f ($ <tag-type> attribute ($ <type-use> idx #f)))
+                         (let ((type (resolve-type-use idx)))
+                           (make-tag #f (make-tag-type attribute type)))))
+                      tags)
                  strings
                  custom))))
 
