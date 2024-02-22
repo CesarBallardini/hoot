@@ -23,80 +23,11 @@
 ;;; Code:
 
 (library (hoot prelude)
-  (export fold
-          fold-right
+  (export not eq? eqv? procedure?)
+  (import (only (hoot primitives) %eq? %eqv? %procedure?)
+    (hoot syntax))
 
-          not
-          and-map
-
-          eq?
-          eqv?
-          procedure?
-
-          map for-each)
-  (import (hoot primitives)
-          (hoot cond-expand)
-          (hoot errors)
-          (hoot values)
-          (hoot match)
-          (hoot pairs))
-
-(define (fold f seed l)
-  (let lp ((seed seed) (l l))
-    (match l
-      (() seed)
-      ((x . l) (lp (f x seed) l)))))
-
-(define (fold-right f seed l)
-  (let lp ((l l))
-    (match l
-      (() seed)
-      ((x . l) (f x (lp l))))))
-
-(define (not x) (if x #f #t))
-
-(define (and-map pred l)
-  (or (null? l)
-      (and (pred (car l))
-           (and-map pred (cdr l)))))
-
-(define (eq? x y) (%eq? x y))
-(define (eqv? x y) (%eqv? x y))
-
-(define (procedure? x) (%procedure? x))
-
-;; Temp definitions!
-(define map
-  (case-lambda
-    ((f l)
-     (let lp ((l l))
-       (match l
-         (() '())
-         ((x . l) (cons (f x) (lp l))))))
-    ((f l1 l2)
-     (let lp ((l1 l1) (l2 l2))
-       (match l1
-         (() '())
-         ((x . l1)
-          (match l2
-            (() '())
-            ((y . l2)
-             (cons (f x y) (lp l1 l2))))))))))
-(define for-each
-  (case-lambda
-    ((f l)
-     (let lp ((l l))
-       (unless (null? l)
-         (f (car l))
-         (lp (cdr l)))))
-    ((f l1 l2)
-     (let lp ((l1 l1) (l2 l2))
-       (match l1
-         (() (values))
-         ((x . l1)
-          (match l2
-            (() (values))
-            ((y . l2)
-             (f x y)
-             (lp l1 l2)))))))))
-)
+  (define (not x) (if x #f #t))
+  (define (eq? x y) (%eq? x y))
+  (define (eqv? x y) (%eqv? x y))
+  (define (procedure? x) (%procedure? x)))

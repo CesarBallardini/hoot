@@ -25,6 +25,7 @@
           list?
           make-list
           reverse append list-copy
+          map for-each fold
           acons
           assq assv assoc
           memq memv member)
@@ -35,7 +36,8 @@
     (hoot match)
     (hoot pairs)
     (hoot numbers)
-    (hoot equal))
+    (hoot equal)
+    (hoot values))
 
   (define (not x) (if x #f #t))
 
@@ -89,6 +91,48 @@
 
   (define (list-copy l)
     (append l '()))
+
+  (define (fold f seed l)
+    (let lp ((seed seed) (l l))
+      (match l
+        (() seed)
+        ((x . l) (lp (f x seed) l)))))
+
+  ;; Temp definitions!
+  (define map
+    (case-lambda
+     ((f l)
+      (let lp ((l l))
+        (match l
+          (() '())
+          ((x . l) (cons (f x) (lp l))))))
+     ((f l1 l2)
+      (let lp ((l1 l1) (l2 l2))
+        (match l1
+          (() '())
+          ((x . l1)
+           (match l2
+             (() '())
+             ((y . l2)
+              (cons (f x y) (lp l1 l2))))))))))
+
+  (define for-each
+    (case-lambda
+     ((f l)
+      (let lp ((l l))
+        (unless (null? l)
+          (f (car l))
+          (lp (cdr l)))))
+     ((f l1 l2)
+      (let lp ((l1 l1) (l2 l2))
+        (match l1
+          (() (values))
+          ((x . l1)
+           (match l2
+             (() (values))
+             ((y . l2)
+              (f x y)
+              (lp l1 l2)))))))))
 
   (define (acons x y z) (cons (cons x y) z))
 

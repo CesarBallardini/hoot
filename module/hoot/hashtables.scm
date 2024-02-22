@@ -49,6 +49,7 @@
           (hoot prelude)
           (hoot values)
           (hoot vectors)
+          (hoot lists)
           (hoot errors))
 
   (define* (make-eq-hashtable)

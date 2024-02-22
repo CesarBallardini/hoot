@@ -31,6 +31,7 @@
           (hoot strings)
           (hoot errors)
           (hoot pairs)
+          (only (hoot lists) map)
           (hoot numbers))
 
   (define (external? obj)
@@ -68,10 +69,6 @@
 
   (define-syntax define-foreign
     (lambda (x)
-      (define (map proc lst)
-        (if (null? lst)
-            '()
-            (cons (proc (car lst)) (map proc (cdr lst)))))
       (define (type-check exp proc-name)
         (define (check param predicate)
           #`(check-type #,param #,predicate '#,proc-name))
