@@ -27,9 +27,6 @@
           1-
           fold
           fold-right
-          keyword?
-          symbol->keyword
-          keyword->symbol
 
           cons*
           list
@@ -55,11 +52,6 @@
           and-map
           boolean?
           boolean=?
-
-          symbol?
-          string->symbol
-          symbol->string
-          symbol=?
 
           eq?
           eqv?
@@ -92,10 +84,6 @@
     (match l
       (() seed)
       ((x . l) (f x (lp l))))))
-
-(define (keyword? x) (%keyword? x))
-(define (symbol->keyword sym) (%symbol->keyword sym))
-(define (keyword->symbol kw) (%keyword->symbol kw))
 
 (define (%generic-cons* head . tail)
   (if (null? tail)
@@ -282,19 +270,6 @@
         (() res)
         ((y . z)
          (lp z (boolean=? x y))))))))
-
-(define (symbol? x) (%symbol? x))
-(define (string->symbol str)
-  (check-type str %string? 'string->symbol)
-  (%string->symbol str))
-(define (symbol->string sym)
-  (check-type sym symbol? 'symbol->string)
-  (%symbol->string sym))
-(define (symbol=? x y . z)
-  (check-type x symbol? 'symbol=?)
-  (check-type y symbol? 'symbol=?)
-  (for-each (lambda (z) (check-type z symbol? 'symbol=?)) z)
-  (apply eq? x y z))
 
 (define (eq? x y) (%eq? x y))
 (define (eqv? x y) (%eqv? x y))

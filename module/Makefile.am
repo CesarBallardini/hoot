@@ -47,12 +47,14 @@ NOCOMP_SOURCES = 				\
   hoot/atomics.scm				\
   hoot/boxes.scm				\
   hoot/fluids.scm				\
+  hoot/keywords.scm				\
   hoot/parameters.scm				\
   hoot/numbers.scm				\
   hoot/prelude.scm				\
   hoot/ports.scm				\
   hoot/lists.scm				\
   hoot/strings.scm				\
+  hoot/symbols.scm				\
   hoot/vectors.scm				\
   hoot/write.scm				\
   hoot/ffi.scm					\

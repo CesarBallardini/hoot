@@ -275,8 +275,17 @@
           (hoot lists)
           (hoot numbers)
           (hoot strings)
+          (hoot symbols)
           (hoot write)
           (hoot vectors))
+
+  ;; Here we should have definitions of procedures that aren't generally
+  ;; useful:  they only exist for conformity with R7RS.
+  (define (symbol=? x y . z)
+    (check-type x symbol? 'symbol=?)
+    (check-type y symbol? 'symbol=?)
+    (for-each (lambda (z) (check-type z symbol? 'symbol=?)) z)
+    (apply eq? x y z))
 
   (define (caar x) (car (car x)))
   (define (cadr x) (car (cdr x)))

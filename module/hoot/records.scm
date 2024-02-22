@@ -29,6 +29,8 @@
     (hoot prelude)
     (hoot ports)
     (hoot lists)
+    (hoot keywords)
+    (hoot symbols)
     (hoot vectors)
     (hoot errors)
     (hoot match)

@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -23,10 +23,13 @@
 
 (test-begin "test-keywords")
 
-(test-call "foo" keyword->symbol #:foo)
-(test-call "#:foo" symbol->keyword 'foo)
 (test-call "#t" eq? #:foo #:foo)
 (test-call "#f" eq? #:foo #:bar)
-(test-call "#t" (lambda (f) (eq? (f 'foo) #:foo)) symbol->keyword)
+
+(with-additional-imports
+ ((hoot keywords))
+ (test-call "foo" keyword->symbol #:foo)
+ (test-call "#:foo" symbol->keyword 'foo)
+ (test-call "#t" (lambda (f) (eq? (f 'foo) #:foo)) symbol->keyword))
 
 (test-end* "test-keywords")
