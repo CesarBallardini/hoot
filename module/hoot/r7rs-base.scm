@@ -269,6 +269,7 @@
           (hoot parameters)
           (hoot pairs)
           (hoot prelude)
+          (hoot procedures)
           (hoot ports)
           (hoot errors)
           (only (hoot read) string->number)

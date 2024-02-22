@@ -84,6 +84,7 @@
     (hoot lists)
     (hoot strings)
     (hoot parameters)
+    (hoot procedures)
     (hoot numbers)
     (hoot vectors)
     (hoot errors)

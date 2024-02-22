@@ -23,11 +23,10 @@
 ;;; Code:
 
 (library (hoot prelude)
-  (export not eq? eqv? procedure?)
-  (import (only (hoot primitives) %eq? %eqv? %procedure?)
+  (export not eq? eqv?)
+  (import (only (hoot primitives) %eq? %eqv?)
     (hoot syntax))
 
   (define (not x) (if x #f #t))
   (define (eq? x y) (%eq? x y))
-  (define (eqv? x y) (%eqv? x y))
-  (define (procedure? x) (%procedure? x)))
+  (define (eqv? x y) (%eqv? x y)))

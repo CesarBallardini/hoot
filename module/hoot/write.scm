@@ -29,6 +29,7 @@
     (hoot bytevectors)
     (hoot char)
     (hoot keywords)
+    (hoot procedures)
     (hoot strings)
     (hoot symbols)
     (hoot numbers)

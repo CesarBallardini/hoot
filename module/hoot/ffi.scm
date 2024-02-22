@@ -27,7 +27,8 @@
           procedure->external
           define-foreign)
   (import (hoot primitives)
-          (only (hoot prelude) not procedure?)
+          (only (hoot prelude) not)
+          (hoot procedures)
           (hoot strings)
           (hoot errors)
           (hoot pairs)

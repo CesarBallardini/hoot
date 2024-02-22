@@ -2654,6 +2654,7 @@
        (include "hoot/control")
        (include "hoot/symbols")
        (include "hoot/keywords")
+       (include "hoot/procedures")
        (include "hoot/match")
        (include "hoot/debug")
        (include "hoot/atomics")

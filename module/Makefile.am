@@ -54,6 +54,7 @@ NOCOMP_SOURCES = 				\
   hoot/parameters.scm				\
   hoot/numbers.scm				\
   hoot/prelude.scm				\
+  hoot/procedures.scm				\
   hoot/ports.scm				\
   hoot/lists.scm				\
   hoot/strings.scm				\
