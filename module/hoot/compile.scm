@@ -2583,8 +2583,7 @@
     (cons (if import-abi? 'hoot-aux 'hoot-main) features)))
 
 (define %default-program-imports
-  '((hoot syntax-primitives)
-    (hoot match)
+  '((hoot match)
     (hoot bitwise)
     (hoot bitvectors)
     (hoot boxes)
@@ -2604,9 +2603,8 @@
     (scheme process-context)
     (scheme time)
     (scheme write)
-    (only (hoot primitives)
-          %inline-wasm %wasm-export
-          abort-to-prompt)
+    (only (hoot syntax) lambda* case-lambda* define* define-syntax-rule)
+    (only (hoot primitives) %inline-wasm %wasm-export)
     (only (hoot numbers) 1+ 1-)
     (only (hoot prelude)
           fold fold-right
@@ -2642,11 +2640,12 @@
   (define tree-il
     (expand-library-group
      `(library-group
-       (include "hoot/syntax-primitives")
+       (include "hoot/syntax")
        (library (hoot features)
          (export features)
-         (import (only (hoot primitives) define quote))
+         (import (hoot syntax))
          (define (features) ',(hoot-features #:import-abi? import-abi?)))
+       (include "hoot/values")
        (include "hoot/cond-expand")
        (include "hoot/errors")
        (include "hoot/fluids")

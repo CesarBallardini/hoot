@@ -222,7 +222,7 @@
    (dynamic-wind . %dynamic-wind)
 
    ;; R7RS values
-   values
+   (values . %values)
    (call-with-values . %call-with-values)
    apply
 

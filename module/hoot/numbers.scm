@@ -88,6 +88,7 @@
           real-part
           imag-part)
   (import (hoot primitives)
+    (hoot values)
     (hoot prelude)
     (hoot errors)
     (hoot match)

@@ -69,7 +69,7 @@
           &i/o-not-seekable make-i/o-not-seekable-error i/o-not-seekable-error?
 
           &i/o-port make-i/o-port-error i/o-port-error? i/o-error-port)
-  (import (hoot syntax-primitives)
+  (import (hoot syntax)
     (hoot features)
     (hoot cond-expand)
     (hoot errors)
@@ -78,9 +78,7 @@
     (hoot lists)
     (hoot records)
     (hoot match)
-    (only (hoot primitives)
-          cond else define if let and or lambda begin quote define-syntax ...
-          %inline-wasm))
+    (only (hoot primitives) %inline-wasm))
 
   (define-record-type &exception
     #:extensible? #t

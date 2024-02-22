@@ -33,6 +33,7 @@
     (hoot lists)
     (hoot keywords)
     (hoot symbols)
+    (hoot values)
     (hoot vectors)
     (hoot errors)
     (hoot match)

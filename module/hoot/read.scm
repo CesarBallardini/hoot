@@ -31,6 +31,7 @@
           (hoot keywords)
           (hoot strings)
           (hoot symbols)
+          (hoot values)
           (hoot vectors)
           (hoot errors)
           (hoot exceptions)

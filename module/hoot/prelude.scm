@@ -27,7 +27,6 @@
           fold-right
 
           dynamic-wind
-          call-with-values
 
           not
           and-map
@@ -40,6 +39,7 @@
   (import (hoot primitives)
           (hoot cond-expand)
           (hoot errors)
+          (hoot values)
           (hoot match)
           (hoot pairs))
 
@@ -57,17 +57,6 @@
 
 (define (dynamic-wind wind body unwind)
   (%dynamic-wind wind body unwind))
-
-(define-syntax call-with-values
-  (lambda (stx)
-    (syntax-case stx (lambda)
-      ((_ producer (lambda args body0 body ...))
-       #'(%call-with-values producer (lambda args body0 body ...)))
-      (id (identifier? #'id)
-          #'(lambda (producer consumer)
-              (let ((p producer) (c consumer))
-                (%call-with-values p (lambda args (apply c args)))))))))
-
 
 (define (not x) (if x #f #t))
 

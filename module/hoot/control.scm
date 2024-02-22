@@ -33,6 +33,7 @@
   (import (hoot parameters)
     (rename (hoot primitives)
             (%abort-to-prompt abort-to-prompt))
+    (hoot values)
     (hoot cond-expand))
 
   (define* (make-prompt-tag #:optional (stem "prompt"))

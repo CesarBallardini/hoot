@@ -57,6 +57,7 @@ NOCOMP_SOURCES = 				\
   hoot/lists.scm				\
   hoot/strings.scm				\
   hoot/symbols.scm				\
+  hoot/syntax.scm				\
   hoot/vectors.scm				\
   hoot/write.scm				\
   hoot/ffi.scm					\
@@ -79,7 +80,6 @@ NOCOMP_SOURCES = 				\
   hoot/r7rs-repl.scm				\
   hoot/r7rs-time.scm				\
   hoot/r7rs-write.scm				\
-  hoot/syntax-primitives.scm			\
   hoot/generate-char-prelude.scm
 
 GENERATED_NOCOMP_SOURCES = 			\

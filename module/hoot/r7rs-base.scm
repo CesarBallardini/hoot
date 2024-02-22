@@ -24,6 +24,7 @@
           +
           -
           ...
+          _
           /
           <
           <=
@@ -257,7 +258,7 @@
           write-bytevector
           write-string
           zero?)
-  (import (hoot primitives)
+  (import (hoot syntax)
           (hoot features)
           (hoot cond-expand)
           (hoot bytevectors)
@@ -270,6 +271,7 @@
           (hoot ports)
           (hoot errors)
           (only (hoot read) string->number)
+          (only (hoot primitives) apply)
           (hoot records)
           (hoot exceptions)
           (hoot equal)
@@ -279,6 +281,7 @@
           (hoot strings)
           (hoot symbols)
           (hoot write)
+          (hoot values)
           (hoot vectors))
 
   ;; Here we should have definitions of procedures that aren't generally

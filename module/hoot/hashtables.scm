@@ -47,6 +47,7 @@
           (hoot pairs)
           (hoot numbers)
           (hoot prelude)
+          (hoot values)
           (hoot vectors)
           (hoot errors))
 

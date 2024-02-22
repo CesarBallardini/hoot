@@ -88,6 +88,7 @@
     (hoot vectors)
     (hoot errors)
     (hoot match)
+    (hoot values)
     (hoot bitwise))
 
   ;; FIXME: kwargs
