@@ -32,6 +32,19 @@
 (test-call "#t" (lambda (a b) (equal? a b)) '(1 2) '(1 2))
 (test-call "#f" (lambda (a b) (equal? a b)) '() '(1))
 (test-call "#f" (lambda (a b) (equal? a b)) '(1 2) '(2 1))
+;; Circular lists
+(test-call "#t" (lambda ()
+                  (let ((x (list 'a 'b 'c))
+                        (y (list 'a 'b 'c)))
+                    (set-cdr! (cdr (cdr x)) x)
+                    (set-cdr! (cdr (cdr y)) y)
+                    (equal? x y))))
+(test-call "#f" (lambda ()
+                  (let ((x (list 'a 'b 'c))
+                        (y (list 'a 'b)))
+                    (set-cdr! (cdr (cdr x)) x)
+                    (set-cdr! (cdr y) y)
+                    (equal? x y))))
 
 (test-call "(2 3)" (lambda (k l) (memv k l)) 2 '(1 2 3))
 
