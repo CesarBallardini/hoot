@@ -151,11 +151,10 @@ tail position."
 
   (define (parse-exports exports)
     ;; -> ((local . public) ...)
-    (append-map (match-lambda
-                  ((? id? id) `((,id . ,id)))
-                  (('rename ((? id? from) (? id? to)) ...)
-                   (map cons from to)))
-                exports))
+    (map (match-lambda
+           ((? id? id) (cons id id))
+           (('rename (? id? from) (? id? to)) (cons from to)))
+         exports))
 
   ;; A mapping from module,name,public? tuple to <binding> record, for
   ;; all modules in the library group.

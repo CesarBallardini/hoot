@@ -139,7 +139,7 @@
 (test-library-group
  (library-group
   (library (ctplus)
-    (export (rename (ctplus +)))
+    (export (rename ctplus +))
     (import (hoot primitives))
     (define-syntax ctplus
       (lambda (stx)
