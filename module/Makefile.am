@@ -33,46 +33,38 @@ SOURCES = 					\
   scripts/compile-wasm.scm
 
 NOCOMP_SOURCES = 				\
-  hoot/bitwise.scm				\
+  hoot/atomics.scm				\
   hoot/bitvectors.scm				\
+  hoot/bitwise.scm				\
+  hoot/boxes.scm				\
   hoot/bytevectors.scm				\
   hoot/char.scm					\
   hoot/cond-expand.scm				\
   hoot/control.scm				\
-  hoot/equal.scm				\
-  hoot/errors.scm				\
-  hoot/error-handling.scm			\
-  hoot/exceptions.scm				\
-  hoot/match.scm				\
-  hoot/atomics.scm				\
-  hoot/boxes.scm				\
   hoot/debug.scm				\
   hoot/dynamic-wind.scm				\
-  hoot/pairs.scm				\
   hoot/eq.scm					\
+  hoot/equal.scm				\
+  hoot/error-handling.scm			\
+  hoot/errors.scm				\
+  hoot/exceptions.scm				\
+  hoot/ffi.scm					\
   hoot/fluids.scm				\
+  hoot/hashtables.scm				\
   hoot/keywords.scm				\
-  hoot/parameters.scm				\
+  hoot/lists.scm				\
+  hoot/match.scm				\
   hoot/not.scm					\
   hoot/numbers.scm				\
-  hoot/procedures.scm				\
+  hoot/pairs.scm				\
+  hoot/parameters.scm				\
   hoot/ports.scm				\
-  hoot/lists.scm				\
-  hoot/strings.scm				\
-  hoot/symbols.scm				\
-  hoot/syntax.scm				\
-  hoot/vectors.scm				\
-  hoot/write.scm				\
-  hoot/ffi.scm					\
-  hoot/hashtables.scm				\
-  hoot/read.scm					\
-  hoot/records.scm				\
+  hoot/procedures.scm				\
   hoot/r7rs-base.scm				\
   hoot/r7rs-case-lambda.scm			\
   hoot/r7rs-char.scm				\
   hoot/r7rs-complex.scm				\
   hoot/r7rs-cxr.scm				\
-  hoot/r7rs-read.scm				\
   hoot/r7rs-eval.scm				\
   hoot/r7rs-file.scm				\
   hoot/r7rs-inexact.scm				\
@@ -80,9 +72,18 @@ NOCOMP_SOURCES = 				\
   hoot/r7rs-load.scm				\
   hoot/r7rs-process-context.scm			\
   hoot/r7rs-r5rs.scm				\
+  hoot/r7rs-read.scm				\
   hoot/r7rs-repl.scm				\
   hoot/r7rs-time.scm				\
   hoot/r7rs-write.scm				\
+  hoot/read.scm					\
+  hoot/records.scm				\
+  hoot/strings.scm				\
+  hoot/symbols.scm				\
+  hoot/syntax.scm				\
+  hoot/values.scm				\
+  hoot/vectors.scm				\
+  hoot/write.scm				\
   hoot/generate-char-prelude.scm
 
 GENERATED_NOCOMP_SOURCES = 			\
