@@ -39,6 +39,7 @@
                   (%cdr cdr)
                   (%set-car! set-car!)
                   (%set-cdr! set-cdr!))
+    (hoot cond-expand)
     (hoot match)
     (hoot equal))
 
@@ -118,4 +119,16 @@
 
   (define-member+assoc memq assq eq?)
   (define-member+assoc memv assv eqv?)
-  (define-member+assoc member assoc compare #:optional (compare equal?)))
+  (define-member+assoc member assoc compare #:optional (compare equal?))
+
+  (cond-expand
+   (guile-vm)
+   (hoot
+    (%inline-wasm
+     '(func (param $append (ref $proc))
+            (global.set $append-primitive (local.get $append)))
+     (lambda (x z)
+       (let lp ((x x))
+         (if (null? x)
+             z
+             (cons (car x) (lp (cdr x))))))))))

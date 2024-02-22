@@ -172,15 +172,4 @@
             ((y . l2)
              (f x y)
              (lp l1 l2)))))))))
-
-(cond-expand
- (guile-vm)
- (hoot
-  (%inline-wasm
-   '(func (param $append (ref $proc))
-          (global.set $append-primitive (local.get $append)))
-   (lambda (x z)
-     (let lp ((x x))
-       (if (null? x)
-           z
-           (cons (car x) (lp (cdr x))))))))))
+)
