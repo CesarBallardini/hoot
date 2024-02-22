@@ -56,15 +56,9 @@
 
           map for-each)
   (import (hoot primitives)
-          (hoot features)
           (hoot cond-expand)
-          (hoot control)
           (hoot errors)
-          (hoot match)
-          (hoot bitwise)
-          (hoot bitvectors)
-          (hoot parameters)
-          (hoot bytevectors))
+          (hoot match))
 
 ;; Guile extensions.
 (define (1+ x) (%+ x 1))
