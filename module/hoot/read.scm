@@ -34,6 +34,7 @@
           (hoot vectors)
           (hoot errors)
           (hoot exceptions)
+          (hoot pairs)
           (hoot prelude)
           (hoot numbers)
           (hoot ports))

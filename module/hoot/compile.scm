@@ -2609,16 +2609,9 @@
           abort-to-prompt)
     (only (hoot prelude)
           1+ 1-
-
           fold fold-right
-
-          keyword?
-          symbol->keyword
-          keyword->symbol
-
-          cons*
-
           and-map)
+    (only (hoot pairs) cons*)
     (only (hoot debug) pk)
     (only (hoot ports)
           %port-fold-case?
@@ -2669,6 +2662,7 @@
        (include "hoot/bitvectors")
        (include "hoot/bytevectors")
        (include "hoot/char")
+       (include "hoot/pairs")
        (include "hoot/prelude")
        (include "hoot/numbers")
        (include "hoot/equal")

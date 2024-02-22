@@ -79,6 +79,7 @@
     (hoot boxes)
     (hoot bytevectors)
     (hoot char)
+    (hoot pairs)
     (hoot prelude)
     (hoot lists)
     (hoot strings)

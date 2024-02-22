@@ -272,17 +272,10 @@
   (define (tan x) (%tan x))
   (define (asin x) (%asin x))
   (define (acos x) (%acos x))
-  ;; FIXME: optargs
-  (define (%generic-atan x . y)
-    (if (null? y)
-        (%atan x)
-        (%atan x (car y))))
-  (define-syntax atan
-    (lambda (stx)
-      (syntax-case stx ()
-        ((_ x) #'(%atan x))
-        ((_ x y) #'(%atan x y))
-        (f (identifier? #'f) #'%generic-atan))))
+  (define atan
+    (case-lambda
+     ((x) (%atan x))
+     ((x y) (%atan x y))))
   (define (sqrt x) (%sqrt x))
 
   (define* (log x #:optional y)

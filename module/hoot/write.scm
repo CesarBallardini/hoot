@@ -36,6 +36,7 @@
     (hoot ports)
     (only (hoot records)
           record? write-record)
+    (hoot pairs)
     (hoot prelude))
 
 (define* (number->string n #:optional (radix 10))

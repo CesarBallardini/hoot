@@ -36,6 +36,7 @@
           vector-for-each
           vector-map)
   (import (hoot primitives)
+    (hoot pairs)
     (hoot prelude)
     (hoot numbers)
     (hoot lists)

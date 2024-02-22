@@ -30,6 +30,7 @@
           (hoot numbers)
           (hoot strings)
           (hoot errors)
+          (hoot pairs)
           (hoot prelude))
 
   (define (external? obj)
@@ -67,10 +68,6 @@
 
   (define-syntax define-foreign
     (lambda (x)
-      (define (cons x y) (%cons x y))
-      (define (car x) (%car x))
-      (define (cdr x) (%cdr x))
-      (define (null? x) (%null? x))
       (define (map proc lst)
         (if (null? lst)
             '()

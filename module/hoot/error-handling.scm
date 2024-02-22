@@ -23,6 +23,7 @@
   (export guard format-exception)
   (import (hoot primitives)
     (hoot cond-expand)
+    (hoot pairs)
     (hoot prelude)
     (hoot errors)
     (hoot exceptions)

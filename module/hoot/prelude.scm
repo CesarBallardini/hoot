@@ -28,19 +28,8 @@
           fold
           fold-right
 
-          cons*
-          list
-
           dynamic-wind
           call-with-values
-
-          null?
-          pair?
-          cons
-          car
-          cdr
-          set-car!
-          set-cdr!
 
           * + - /
           < <= = >= >
@@ -56,7 +45,8 @@
   (import (hoot primitives)
           (hoot cond-expand)
           (hoot errors)
-          (hoot match))
+          (hoot match)
+          (hoot pairs))
 
 ;; Guile extensions.
 (define (1+ x) (%+ x 1))
@@ -74,22 +64,6 @@
       (() seed)
       ((x . l) (f x (lp l))))))
 
-(define (%generic-cons* head . tail)
-  (if (null? tail)
-      head
-      (cons head (apply %generic-cons* tail))))
-(define-syntax cons*
-  (lambda (stx)
-    (syntax-case stx ()
-      ((_) #'(%generic-cons*))
-      ((_ a) #'a)
-      ((_ a . b) #'(%cons a (cons* . b)))
-      (f (identifier? #'f) #'%generic-cons*))))
-
-
-(define (list . args) args)
-
-
 (define (dynamic-wind wind body unwind)
   (%dynamic-wind wind body unwind))
 
@@ -102,16 +76,6 @@
           #'(lambda (producer consumer)
               (let ((p producer) (c consumer))
                 (%call-with-values p (lambda args (apply c args)))))))))
-
-(define (null? x) (%null? x))
-
-(define (pair? p) (%pair? p))
-(define (cons x y) (%cons x y))
-(define (car x) (%car x))
-(define (cdr x) (%cdr x))
-
-(define (set-car! x y) (%set-car! x y))
-(define (set-cdr! x y) (%set-cdr! x y))
 
 (define-syntax-rule (define-associative-eta-expansion f %f)
   (define f

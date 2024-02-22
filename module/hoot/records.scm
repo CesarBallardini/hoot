@@ -26,6 +26,7 @@
           write-record)
   (import (hoot primitives)
     (hoot cond-expand)
+    (hoot pairs)
     (hoot prelude)
     (hoot ports)
     (hoot lists)

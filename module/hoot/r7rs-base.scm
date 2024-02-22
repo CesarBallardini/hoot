@@ -265,6 +265,7 @@
           (hoot control)
           (hoot error-handling)
           (hoot parameters)
+          (hoot pairs)
           (hoot prelude)
           (hoot ports)
           (hoot errors)
@@ -301,11 +302,6 @@
     (check-type y symbol? 'symbol=?)
     (for-each (lambda (z) (check-type z symbol? 'symbol=?)) z)
     (apply eq? x y z))
-
-  (define (caar x) (car (car x)))
-  (define (cadr x) (car (cdr x)))
-  (define (cdar x) (cdr (car x)))
-  (define (cddr x) (cdr (cdr x)))
 
   (define* (string->vector str #:optional (start 0)
                            (end (string-length string)))
