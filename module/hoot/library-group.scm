@@ -27,7 +27,58 @@
   #:use-module (srfi srfi-9)
   #:use-module ((system syntax internal) #:select (syntax? syntax-sourcev))
   #:use-module (system base target)
-  #:export (expand-library-group))
+  #:export (import-set-library-name
+            library-imported-library-names
+            expand-library-group))
+
+(define (name-matches? stx sym)
+    (eq? (syntax->datum stx) sym))
+(define-syntax-rule (symbolic-match? name)
+  (name-matches? #'name 'name))
+(define (id? x) (symbol? x))
+(define (name-component? x) (id? x))
+(define (version-component? x) (and (exact-integer? x) (not (negative? x))))
+  
+(define (import-set-library-name import)
+  (match import
+    ((head . tail)
+     (match head
+       ('only
+        (match tail
+          ((iset . selected)
+           (import-set-library-name iset))))
+       ('except
+        (match tail
+          ((iset . hidden)
+           (import-set-library-name iset))))
+       ('prefix
+        (match tail
+          ((iset prefix)
+           (import-set-library-name iset))))
+       ('rename
+        (match tail
+          ((iset . renamings)
+           (import-set-library-name iset))))
+       ('library
+           (match tail
+             ((((? name-component? modname) ... ((? version-component?) ...)))
+              modname)
+             ((((? name-component? modname) ...))
+              modname)))
+       (_
+        (import-set-library-name `(library (,head . ,tail))))))))
+
+(define (library-imported-library-names library)
+  (syntax-case library ()
+    ((library (name ...)
+       (export export-spec ...)
+       (import import-spec ...)
+       body ...)
+     (and (symbolic-match? library)
+          (symbolic-match? export)
+          (symbolic-match? import))
+     (map import-set-library-name
+          (syntax->datum #'(import-spec ...))))))
 
 (define-syntax-rule (with-hoot-target . body)
   (with-target "wasm32-unknown-hoot"
@@ -134,10 +185,6 @@ lexical references.
 The final program in the @code{library-group} is given the same
 treatment, except that its final expression (if any) is evaluated in
 tail position."
-  (define (name-matches? stx sym)
-    (eq? (syntax->datum stx) sym))
-  (define-syntax-rule (symbolic-match? name)
-    (name-matches? #'name 'name))
   (define (id? x) (symbol? x))
   (define (name-component? x) (id? x))
   (define (version-component? x) (and (exact-integer? x) (not (negative? x))))
