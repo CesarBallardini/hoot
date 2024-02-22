@@ -21,6 +21,7 @@ SOURCES = 					\
   wasm/stack.scm				\
   wasm/symbolify.scm				\
   wasm/vm.scm					\
+  hoot/backend.scm				\
   hoot/config.scm				\
   hoot/compile.scm				\
   hoot/inline-wasm.scm				\
