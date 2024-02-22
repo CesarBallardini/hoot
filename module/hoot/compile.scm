@@ -2618,11 +2618,8 @@
 
           cons*
 
-          %backtrace
-
-          %debug pk
-
           and-map)
+    (only (hoot debug) pk)
     (only (hoot ports)
           %port-fold-case?
           %set-port-fold-case?!
@@ -2665,6 +2662,7 @@
        (include "hoot/symbols")
        (include "hoot/keywords")
        (include "hoot/match")
+       (include "hoot/debug")
        (include "hoot/atomics")
        (include "hoot/boxes")
        (include "hoot/bitwise")

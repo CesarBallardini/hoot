@@ -30,7 +30,6 @@
 
           cons*
           list
-          %backtrace
 
           dynamic-wind
           call-with-values
@@ -42,8 +41,6 @@
           cdr
           set-car!
           set-cdr!
-          %debug
-          pk
 
           * + - /
           < <= = >= >
@@ -100,60 +97,6 @@
 
 (define (list . args) args)
 
-(define (%backtrace)
-  (define (scm-sp)
-    (%inline-wasm
-     '(func (result (ref eq))
-            (ref.i31 (i32.shl (global.get $scm-sp) (i32.const 1))))))
-  (define (raw-sp)
-    (%inline-wasm
-     '(func (result (ref eq))
-            (ref.i31 (i32.shl (global.get $raw-sp) (i32.const 1))))))
-  (define (ret-sp)
-    (%inline-wasm
-     '(func (result (ref eq))
-            (ref.i31 (i32.shl (global.get $ret-sp) (i32.const 1))))))
-  (define (dyn-sp)
-    (%inline-wasm
-     '(func (result (ref eq))
-            (ref.i31 (i32.shl (global.get $dyn-sp) (i32.const 1))))))
-  (define (scm-ref n)
-    (%inline-wasm
-     '(func (param $n (ref i31))
-            (result (ref eq))
-            (ref.as_non_null
-             (table.get $scm-stack
-                        (i32.shr_s (i31.get_s (local.get $n))
-                                   (i32.const 1)))))
-     n))
-  (define (raw-ref n)
-    (%inline-wasm
-     '(func (param $n (ref i31))
-            (result (ref eq))
-            (ref.i31
-             (i32.shl
-              (i32.load8_s $raw-stack
-                           (i32.shr_s (i31.get_s (local.get $n))
-                                      (i32.const 1)))
-              (i32.const 1))))
-     n))
-  (let ((scm-sp (scm-sp))
-        (raw-sp (raw-sp))
-        (ret-sp (ret-sp))
-        (dyn-sp (dyn-sp)))
-    (%debug "scm backtrace" scm-sp)
-    (let lp ((i 1))
-      (when (<= 0 (- scm-sp i))
-        (%debug "scm" (scm-ref (- scm-sp i)))
-        (lp (1+ i))))
-    (%debug "raw backtrace" raw-sp)
-    (let lp ((i 1))
-      (when (<= 0 (- raw-sp i))
-        (%debug "raw" (raw-ref (- raw-sp i)))
-        (lp (1+ i))))
-    (%debug "ret stack height" ret-sp)
-    (%debug "dyn stack height" dyn-sp)
-    (%debug "")))
 
 (define (dynamic-wind wind body unwind)
   (%dynamic-wind wind body unwind))
@@ -177,29 +120,6 @@
 
 (define (set-car! x y) (%set-car! x y))
 (define (set-cdr! x y) (%set-cdr! x y))
-
-(define* (%debug message #:optional (val '(missing)))
-  (cond
-   ((eq? val '(missing))
-    (%inline-wasm
-     '(func (param $str (ref string))
-            (call $debug-str (local.get $str)))
-     message))
-   (else
-    (%inline-wasm
-     '(func (param $str (ref string)) (param $val (ref eq))
-            (call $debug-str-scm (local.get $str) (local.get $val)))
-     message val))))
-
-(define* (pk v . v*)
-  (let lp ((v v) (v* v*))
-    (match v*
-      (()
-       (%debug "pkv" v)
-       v)
-      ((v* . v**)
-       (%debug "pk_" v)
-       (lp v* v**)))))
 
 (define-syntax-rule (define-associative-eta-expansion f %f)
   (define f
