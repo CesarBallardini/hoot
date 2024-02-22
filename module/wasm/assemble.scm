@@ -167,6 +167,14 @@
        (emit-val-type port vt)
        (emit-u8 port (if mutable? 1 0)))))
 
+  (define (emit-tag-type port tt)
+    (match tt
+      (($ <tag-type> attribute type)
+       (match attribute
+         ('exception (emit-u8 port #x00))
+         (_ (error "bad tag attribute" attribute)))
+       (emit-type-use port type))))
+
   (define (emit-name port str)
     (emit-vec/u8 port (string->utf8 str)))
 
@@ -210,22 +218,26 @@
       (define delegate-code #x18)
       (define catch_all-code #x19)
       (match args
-        ((label type body catches catch-all)
+        ((label bt body catches catch-all)
          (emit-u8 port code)
+         (emit-block-type port bt)
          (emit-instructions port body)
-         (for-each (lambda (catch)
-                     (emit-u8 port catch-code)
-                     (emit-instructions port catch))
+         (for-each (match-lambda
+                     ((tag-idx . body)
+                      (emit-u8 port catch-code)
+                      (emit-u32 port tag-idx)
+                      (emit-instructions port body)))
                    catches)
-         (when catch-all
+         (unless (null? catch-all)
            (emit-u8 port catch_all-code)
            (emit-instructions port catch-all))
          (emit-end port))))
     (define (emit-try_delegate code)
       (define delegate-code #x18)
       (match args
-        ((label type body delegate)
+        ((label bt body delegate)
          (emit-u8 port code)
+         (emit-block-type port bt)
          (emit-instructions port body)
          (emit-u8 port delegate-code)
          (emit-u32 port delegate))))
@@ -707,7 +719,10 @@
           (emit-mem-type port type))
          ('global
           (emit-u8 port #x03)
-          (emit-global-type port type))))))
+          (emit-global-type port type))
+         ('tag
+          (emit-u8 port #x04)
+          (emit-tag-type port type))))))
 
   (define (emit-func-decl port func)
     (match func
@@ -743,7 +758,8 @@
          ('func (emit-u8 port #x00))
          ('table (emit-u8 port #x01))
          ('memory (emit-u8 port #x02))
-         ('global (emit-u8 port #x03)))
+         ('global (emit-u8 port #x03))
+         ('tag (emit-u8 port #x04)))
        (emit-u32 port id))))
 
   (define (emit-element port elem)
@@ -886,8 +902,8 @@
 
   (define (emit-tag port tag)
     (match tag
-      (($ <tag> id ($ <type-use> idx _))
-       (emit-u32 port idx))))
+      (($ <tag> id type)
+       (emit-tag-type port type))))
 
   (define (emit-section port code bytes)
     (emit-u8 port code)
