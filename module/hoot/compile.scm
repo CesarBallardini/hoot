@@ -34,6 +34,7 @@
   #:use-module (hoot backend)
   #:use-module (wasm assemble)
   #:export (%default-program-imports
+            scheme->sealed-tree-il
             read-and-compile
             compile-file
             compile))
@@ -164,6 +165,28 @@
      ((scheme time) (<- "hoot/r7rs-time"))
      ((scheme write) (<- "hoot/r7rs-write")))))
 
+(define* (scheme->sealed-tree-il expr #:key
+                                 (imports %default-program-imports)
+                                 (import-abi? #f)
+                                 (include-file %include-from-path)
+                                 (load-library
+                                  (builtin-module-loader import-abi?)))
+  (define group
+    (match expr
+      ((? library-group?) expr)
+      (_ (parse-library-group `(library-group (import . ,imports) ,expr)
+                              #:include-file include-file))))
+  (define linked
+    (link-library-group group
+                        #:load-library load-library
+                        #:allow-dangling-import?
+                        (lambda (name)
+                          (equal? name '(hoot primitives)))))
+  (expand-library-group linked
+                        #:primitives '(hoot primitives)
+                        #:call-with-target (lambda (f)
+                                             (with-hoot-target (f)))))
+
 (define* (compile expr #:key
                   (imports %default-program-imports)
                   (import-abi? #f)
@@ -176,22 +199,11 @@
                   (dump-wasm? #f)
                   (emit-names? #f)
                   (opts '()))
-  (define group
-    (match expr
-      ((? library-group?) expr)
-      (_ (parse-library-group `(library-group (import . ,imports) ,expr)
-                              #:include-file include-file))))
-  (define linked
-    (link-library-group group
-                        #:load-library load-library
-                        #:allow-dangling-import?
-                        (lambda (name)
-                          (equal? name '(hoot primitives)))))
   (define tree-il
-    (expand-library-group linked
-                          #:primitives '(hoot primitives)
-                          #:call-with-target (lambda (f)
-                                               (with-hoot-target (f)))))
+    (scheme->sealed-tree-il expr #:imports imports
+                            #:import-abi? import-abi?
+                            #:include-file include-file
+                            #:load-library load-library))
   (with-hoot-target
    (define cps
      (%compile tree-il #:env #f #:from 'tree-il #:to 'cps

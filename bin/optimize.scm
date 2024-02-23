@@ -1,5 +1,5 @@
 ;;; Test script to show high-level optimization of Scheme expressions
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -14,16 +14,12 @@
 ;;; limitations under the License.
 
 (use-modules (language tree-il)
+             (hoot compile)
              (system base compile)
              (system base language)
              (ice-9 match)
              (ice-9 pretty-print)
              (ice-9 textual-ports))
-
-(define default-hoot-environment
-  (@@ (hoot compile) default-hoot-environment))
-(define wrap-with-prelude
-  (@@ (hoot compile) wrap-with-prelude))
 
 (define (read1 str)
   (call-with-input-string
@@ -42,12 +38,8 @@
   (define lower-tree-il
     ((language-lowerer (lookup-language 'tree-il)) optimization-level opts))
 
-  (let* ((expr (wrap-with-prelude expr #:import-abi? import-abi?))
-         (env (default-hoot-environment))
-         (tree-il (compile expr #:from 'scheme #:to 'tree-il
-                           #:env env
-                           #:optimization-level 2
-                           #:warning-level 2))
+  (let* ((env #f)
+         (tree-il (scheme->sealed-tree-il expr #:import-abi? import-abi?))
          (optimized (lower-tree-il tree-il env)))
     (pretty-print (tree-il->scheme optimized env))))
 
