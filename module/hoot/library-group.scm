@@ -27,9 +27,185 @@
   #:use-module (srfi srfi-9)
   #:use-module ((system syntax internal) #:select (syntax? syntax-sourcev))
   #:use-module (system base target)
-  #:export (import-set-library-name
+  #:export (parse-library-group
+            import-set-library-name
             library-imported-library-names
             expand-library-group))
+
+(define-record-type <iset-library>
+  (make-iset-library name version)
+  iset-library?
+  (name iset-library-name)
+  (version iset-library-version))
+
+(define-record-type <iset-only>
+  (make-iset-only iset ids)
+  only?
+  (iset iset-only-iset)
+  (ids iset-only-ids))
+
+(define-record-type <iset-except>
+  (make-iset-except iset ids)
+  iset-except?
+  (iset iset-except-iset)
+  (ids iset-except-ids))
+
+(define-record-type <iset-rename>
+  (make-iset-rename iset renames)
+  iset-rename?
+  (iset iset-rename-iset)
+  (name iset-rename-name))
+
+(define-record-type <iset-prefix>
+  (make-iset-prefix iset prefix)
+  iset-prefix?
+  (iset iset-prefix-prefix))
+
+(define-record-type <library>
+  (make-library src name version exports imports body)
+  library?
+  (src library-src)
+  (name library-name)
+  (version library-version)
+  (exports library-exports)
+  (imports library-imports)
+  (body library-body))
+
+(define-record-type <program>
+  (make-program imports body)
+  program?
+  (imports program-imports)
+  (body program-body))
+
+(define-record-type <library-group>
+  (make-library-group src libraries program)
+  library-group?
+  (src library-group-src)
+  (libraries library-group-libraries)
+  (program library-group-program))
+
+(define* (parse-library-group form #:key (include-file include-from-path))
+  "Parse a @code{library-group} form to a @code{<library-group>} record,
+processing includes.  No other expansion or analysis is performed beyond
+syntactic validity."
+  (define (id? x) (symbol? x))
+  (define (name-component? x) (id? x))
+  (define (version-component? x) (and (exact-integer? x) (not (negative? x))))
+  (define (name-matches? stx sym)
+    (eq? (syntax->datum stx) sym))
+  (define-syntax-rule (symbolic-match? name)
+    (name-matches? #'name 'name))
+
+  (define parse-name+version
+    (match-lambda
+      (((? name-component? name) ... ((? version-component? version) ...))
+       (values name version))
+      (((? name-component? name) ...)
+       (values name '()))))
+
+  (define (parse-exports exports)
+    ;; -> ((local . public) ...)
+    (map (match-lambda
+           ((? id? id) (cons id id))
+           (('rename (? id? from) (? id? to)) (cons from to)))
+         exports))
+
+  (define (parse-imports import-sets trusted?)
+    (define parse-import-set
+      (match-lambda
+        ((head . tail)
+         (match head
+           ('only
+            (match tail
+              ((iset (? id? select) ...)
+               (make-iset-only (parse-import-set iset) select))))
+           ('except
+            (match tail
+              ((iset (? id? hide) ...)
+               (make-iset-except (parse-import-set iset) hide))))
+           ('prefix
+            (match tail
+              ((iset (? id? prefix))
+               (make-iset-prefix (parse-import-set iset) prefix))))
+           ('rename
+            (match tail
+              ((iset ((? id? from) (? id? to)) ...)
+               (make-iset-rename (parse-import-set iset) (map cons from to)))))
+           ('library
+               (match tail
+                 ((name+version)
+                  (call-with-values (parse-name+version name+version)
+                    (lambda (name version)
+                      (make-iset-library name version))))))
+           (_
+            (parse-import-set `(library (,head . ,tail))))))))
+    (append-map (match-lambda
+                  ;; Strip level.
+                  (('for iset level ...) (parse-import-set iset))
+                  (iset                  (parse-import-set iset)))
+                import-sets))
+
+  (define (parse-r6rs-library form trusted?)
+    "Given the R6RS library @var{form}, as a syntax object, parse out the
+imports and exports to a @code{library}."
+    (syntax-case form ()
+      ((library (name ...)
+         (export export-spec ...)
+         (import import-spec ...)
+         body ...)
+       (and (symbolic-match? library)
+            (symbolic-match? export)
+            (symbolic-match? import))
+       (let ()
+         (define src
+           (and (syntax? #'library) (syntax-sourcev #'library)))
+         (define-values (name version)
+           (parse-name+version (syntax->datum #'(name ...))))
+         (define exports
+           (parse-exports (syntax->datum #'(export-spec ...))))
+         (define imports
+           (parse-imports (syntax->datum #'(import-spec ...)) trusted?))
+         (make-library src name version exports imports #'(body ...))))))
+
+  (define* (parse forms libraries #:key (trusted? #f))
+    "For each form in @var{forms}, which should be a list of syntax objects,
+process any includes, collecting the prefix of @code{<library>} forms
+and then parsing the tail @code{<program>}, or @code{#f} if there is no
+program."
+    (syntax-case forms ()
+      (() (values (reverse libraries) #f))
+      ((form . forms)
+       (syntax-case #'form ()
+         (#:untrusted
+          (parse #'forms bindings #:trusted? #f))
+         ((library . _)
+          (symbolic-match? library)
+          (parse #'forms (cons (parse-r6rs-library #'form trusted?) libraries)
+                 #:trusted? trusted?))
+         ((define-library . _)
+          (symbolic-match? define-library)
+          (error "R7RS libraries not yet supported"))
+         ((include filename)
+          (symbolic-match? include)
+          (let ((forms* ))
+            (parse (append (include-file (syntax->datum #'filename)) #'forms)
+                   libraries #:trusted? trusted)))
+         ((import import-spec ...)
+          (symbolic-match? import)
+          (values (reverse libraries)
+                  (make-program (map parse-import #'(import-spec ...))
+                                #'forms)))))))
+
+  (syntax-case form ()
+    ((library-group form ...)
+     (symbolic-match? library-group)
+     (let ((src (and (syntax? #'library-group)
+                     (syntax-sourcev #'library-group))))
+       (call-with-values (lambda () (parse #'(form ...) '() #:trusted? #t))
+         (lambda (libraries program)
+           (make-library-group src libraries program)))))
+    (_
+     (error "invalid library-group" form))))
 
 (define (name-matches? stx sym)
     (eq? (syntax->datum stx) sym))
