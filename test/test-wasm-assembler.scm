@@ -24,7 +24,8 @@
              (wasm wat)
              (wasm parse)
              (ice-9 binary-ports)
-             (srfi srfi-64))
+             (srfi srfi-64)
+             (test utils))
 
 (define (scope-file file-name)
   (string-append (getenv "SRCDIR") "/test/" file-name))
@@ -264,10 +265,4 @@
          (func $add1 (param $x i32) (result i32)
                (i32.add (local.get $x)))))
 
-
-(when (and (batch-mode?)
-           (or (not (zero? (test-runner-fail-count (test-runner-get))))
-               (not (zero? (test-runner-xpass-count (test-runner-get))))))
-  (exit 1))
-
-(test-end "test-wasm-assembler")
+(test-end* "test-wasm-assembler")
