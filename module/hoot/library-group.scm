@@ -15,7 +15,7 @@
 
 ;;; Commentary:
 ;;;
-;;; Expander for `library-group` form.
+;;; Parser, linker, and expander for `library-group` form.
 ;;;
 ;;; Code:
 
@@ -23,13 +23,13 @@
   #:use-module (ice-9 match)
   #:use-module (language tree-il)
   #:use-module (language tree-il primitives)
-  #:use-module ((srfi srfi-1) #:select (append-map partition))
+  #:use-module ((srfi srfi-1) #:select (append-map partition fold))
   #:use-module (srfi srfi-9)
   #:use-module ((system syntax internal) #:select (syntax? syntax-sourcev))
-  #:use-module (system base target)
-  #:export (parse-library-group
-            import-set-library-name
-            library-imported-library-names
+  #:export (library-group?
+            parse-r6rs-library
+            parse-library-group
+            link-library-group
             expand-library-group))
 
 (define-record-type <iset-library>
@@ -51,30 +51,34 @@
   (ids iset-except-ids))
 
 (define-record-type <iset-rename>
-  (make-iset-rename iset renames)
+  (make-iset-rename iset renamings)
   iset-rename?
   (iset iset-rename-iset)
-  (name iset-rename-name))
+  (renamings iset-rename-renamings))
 
 (define-record-type <iset-prefix>
   (make-iset-prefix iset prefix)
   iset-prefix?
-  (iset iset-prefix-prefix))
+  (iset iset-prefix-iset)
+  (prefix iset-prefix-prefix))
 
 (define-record-type <library>
-  (make-library src name version exports imports body)
+  (make-library src name version trusted? exports isets body)
   library?
   (src library-src)
   (name library-name)
   (version library-version)
+  (trusted? library-trusted?)
   (exports library-exports)
-  (imports library-imports)
+  (isets library-isets)
   (body library-body))
 
 (define-record-type <program>
-  (make-program imports body)
+  (make-program src trusted? isets body)
   program?
-  (imports program-imports)
+  (src program-src)
+  (trusted? program-trusted?)
+  (isets program-isets)
   (body program-body))
 
 (define-record-type <library-group>
@@ -84,25 +88,71 @@
   (libraries library-group-libraries)
   (program library-group-program))
 
-(define* (parse-library-group form #:key (include-file include-from-path))
-  "Parse a @code{library-group} form to a @code{<library-group>} record,
-processing includes.  No other expansion or analysis is performed beyond
-syntactic validity."
-  (define (id? x) (symbol? x))
-  (define (name-component? x) (id? x))
-  (define (version-component? x) (and (exact-integer? x) (not (negative? x))))
-  (define (name-matches? stx sym)
-    (eq? (syntax->datum stx) sym))
-  (define-syntax-rule (symbolic-match? name)
-    (name-matches? #'name 'name))
+(define imported-library-name
+  (match-lambda
+    (($ <iset-only> iset select) (imported-library-name iset))
+    (($ <iset-except> iset hide) (imported-library-name iset))
+    (($ <iset-rename> iset renamings) (imported-library-name iset))
+    (($ <iset-prefix> iset prefix) (imported-library-name iset))
+    (($ <iset-library> name version) name)))
 
-  (define parse-name+version
+(define (id? x) (symbol? x))
+(define (name-component? x) (id? x))
+(define (version-component? x) (and (exact-integer? x) (not (negative? x))))
+(define (name-matches? stx sym)
+  (eq? (syntax->datum stx) sym))
+(define-syntax-rule (symbolic-match? name)
+  (name-matches? #'name 'name))
+
+(define parse-name+version
+  (match-lambda
+    (((? name-component? name) ... ((? version-component? version) ...))
+     (values name version))
+    (((? name-component? name) ...)
+     (values name '()))))
+
+(define (includes-forbidden filename)
+  (error "library-group include clause forbidden" filename))
+
+(define (parse-imports import-sets)
+  (define parse-import-set
     (match-lambda
-      (((? name-component? name) ... ((? version-component? version) ...))
-       (values name version))
-      (((? name-component? name) ...)
-       (values name '()))))
+      ((head . tail)
+       (match head
+         ('only
+          (match tail
+            ((iset (? id? select) ...)
+             (make-iset-only (parse-import-set iset) select))))
+         ('except
+          (match tail
+            ((iset (? id? hide) ...)
+             (make-iset-except (parse-import-set iset) hide))))
+         ('prefix
+          (match tail
+            ((iset (? id? prefix))
+             (make-iset-prefix (parse-import-set iset) prefix))))
+         ('rename
+          (match tail
+            ((iset ((? id? from) (? id? to)) ...)
+             (make-iset-rename (parse-import-set iset) (map cons from to)))))
+         ('library
+             (match tail
+               ((name+version)
+                (call-with-values (lambda ()
+                                    (parse-name+version name+version))
+                  (lambda (name version)
+                    (make-iset-library name version))))))
+         (_
+          (parse-import-set `(library (,head . ,tail))))))))
+  (map (match-lambda
+         ;; Strip level.
+         (('for iset level ...) (parse-import-set iset))
+         (iset                  (parse-import-set iset)))
+       import-sets))
 
+(define (parse-r6rs-library form trusted?)
+  "Given the R6RS library @var{form}, as a syntax object, parse out the
+imports and exports to a @code{library}."
   (define (parse-exports exports)
     ;; -> ((local . public) ...)
     (map (match-lambda
@@ -110,63 +160,31 @@ syntactic validity."
            (('rename (? id? from) (? id? to)) (cons from to)))
          exports))
 
-  (define (parse-imports import-sets trusted?)
-    (define parse-import-set
-      (match-lambda
-        ((head . tail)
-         (match head
-           ('only
-            (match tail
-              ((iset (? id? select) ...)
-               (make-iset-only (parse-import-set iset) select))))
-           ('except
-            (match tail
-              ((iset (? id? hide) ...)
-               (make-iset-except (parse-import-set iset) hide))))
-           ('prefix
-            (match tail
-              ((iset (? id? prefix))
-               (make-iset-prefix (parse-import-set iset) prefix))))
-           ('rename
-            (match tail
-              ((iset ((? id? from) (? id? to)) ...)
-               (make-iset-rename (parse-import-set iset) (map cons from to)))))
-           ('library
-               (match tail
-                 ((name+version)
-                  (call-with-values (parse-name+version name+version)
-                    (lambda (name version)
-                      (make-iset-library name version))))))
-           (_
-            (parse-import-set `(library (,head . ,tail))))))))
-    (append-map (match-lambda
-                  ;; Strip level.
-                  (('for iset level ...) (parse-import-set iset))
-                  (iset                  (parse-import-set iset)))
-                import-sets))
+  (syntax-case form ()
+    ((library (name ...)
+       (export export-spec ...)
+       (import import-spec ...)
+       body ...)
+     (and (symbolic-match? library)
+          (symbolic-match? export)
+          (symbolic-match? import))
+     (let ()
+       (define src
+         (and (syntax? #'library) (syntax-sourcev #'library)))
+       (define-values (modname version)
+         (parse-name+version (syntax->datum #'(name ...))))
+       (define exports
+         (parse-exports (syntax->datum #'(export-spec ...))))
+       (define imports
+         (parse-imports (syntax->datum #'(import-spec ...))))
+       (make-library src modname version trusted? exports imports
+                     #'(body ...))))))
 
-  (define (parse-r6rs-library form trusted?)
-    "Given the R6RS library @var{form}, as a syntax object, parse out the
-imports and exports to a @code{library}."
-    (syntax-case form ()
-      ((library (name ...)
-         (export export-spec ...)
-         (import import-spec ...)
-         body ...)
-       (and (symbolic-match? library)
-            (symbolic-match? export)
-            (symbolic-match? import))
-       (let ()
-         (define src
-           (and (syntax? #'library) (syntax-sourcev #'library)))
-         (define-values (name version)
-           (parse-name+version (syntax->datum #'(name ...))))
-         (define exports
-           (parse-exports (syntax->datum #'(export-spec ...))))
-         (define imports
-           (parse-imports (syntax->datum #'(import-spec ...)) trusted?))
-         (make-library src name version exports imports #'(body ...))))))
-
+(define* (parse-library-group form #:key (include-file includes-forbidden))
+  "Parse a @code{library-group} form to a @code{<library-group>} record,
+processing includes.  No other expansion or analysis is performed beyond
+syntactic validity."
+  
   (define* (parse forms libraries #:key (trusted? #f))
     "For each form in @var{forms}, which should be a list of syntax objects,
 process any includes, collecting the prefix of @code{<library>} forms
@@ -177,7 +195,7 @@ program."
       ((form . forms)
        (syntax-case #'form ()
          (#:untrusted
-          (parse #'forms bindings #:trusted? #f))
+          (parse #'forms libraries #:trusted? #f))
          ((library . _)
           (symbolic-match? library)
           (parse #'forms (cons (parse-r6rs-library #'form trusted?) libraries)
@@ -187,13 +205,13 @@ program."
           (error "R7RS libraries not yet supported"))
          ((include filename)
           (symbolic-match? include)
-          (let ((forms* ))
-            (parse (append (include-file (syntax->datum #'filename)) #'forms)
-                   libraries #:trusted? trusted)))
+          (parse (append (include-file (syntax->datum #'filename)) #'forms)
+                 libraries #:trusted? trusted?))
          ((import import-spec ...)
           (symbolic-match? import)
           (values (reverse libraries)
-                  (make-program (map parse-import #'(import-spec ...))
+                  (make-program #f trusted?
+                                (parse-imports #'(import-spec ...))
                                 #'forms)))))))
 
   (syntax-case form ()
@@ -207,60 +225,37 @@ program."
     (_
      (error "invalid library-group" form))))
 
-(define (name-matches? stx sym)
-    (eq? (syntax->datum stx) sym))
-(define-syntax-rule (symbolic-match? name)
-  (name-matches? #'name 'name))
-(define (id? x) (symbol? x))
-(define (name-component? x) (id? x))
-(define (version-component? x) (and (exact-integer? x) (not (negative? x))))
-  
-(define (import-set-library-name import)
-  (match import
-    ((head . tail)
-     (match head
-       ('only
-        (match tail
-          ((iset . selected)
-           (import-set-library-name iset))))
-       ('except
-        (match tail
-          ((iset . hidden)
-           (import-set-library-name iset))))
-       ('prefix
-        (match tail
-          ((iset prefix)
-           (import-set-library-name iset))))
-       ('rename
-        (match tail
-          ((iset . renamings)
-           (import-set-library-name iset))))
-       ('library
-           (match tail
-             ((((? name-component? modname) ... ((? version-component?) ...)))
-              modname)
-             ((((? name-component? modname) ...))
-              modname)))
-       (_
-        (import-set-library-name `(library (,head . ,tail))))))))
+(define* (link-library-group group #:key
+                             (load-library (lambda (name) #f))
+                             (allow-dangling-import? (lambda (name) #f)))
+  (define linked '()) ;; List of libraries.
+  (define by-name (make-hash-table))
 
-(define (library-imported-library-names library)
-  (syntax-case library ()
-    ((library (name ...)
-       (export export-spec ...)
-       (import import-spec ...)
-       body ...)
-     (and (symbolic-match? library)
-          (symbolic-match? export)
-          (symbolic-match? import))
-     (map import-set-library-name
-          (syntax->datum #'(import-spec ...))))))
+  (define (link-library! library)
+    (let ((name (library-name library)))
+      (when (hash-ref by-name name)
+        (error "duplicate library definition" name))
+      (hash-set! by-name name 'linking)
+      (for-each link-import! (library-isets library))
+      (set! linked (cons library linked))
+      (hash-set! by-name name 'linked)))
 
-(define-syntax-rule (with-hoot-target . body)
-  (with-target "wasm32-unknown-hoot"
-    (lambda ()
-      (parameterize ((target-runtime 'hoot))
-        . body))))
+  (define (link-import! iset)
+    (let ((name (imported-library-name iset)))
+      (match (hash-ref by-name name 'unvisited)
+        ('linked (values))
+        ('linking (error "cycle in module graph" name))
+        ('unvisited
+         (cond
+          ((load-library name) => link-library!)
+          ((allow-dangling-import? name) (values))
+          (else (error "module not found" name)))))))
+
+  (match group
+    (($ <library-group> src libraries program)
+     (for-each link-library! libraries)
+     (when program (for-each link-import! (program-isets program)))
+     (make-library-group src (reverse linked) program))))
 
 (define-record-type <import>
   (make-import modname exported-name imported-name)
@@ -311,13 +306,7 @@ program."
   (hashq-ref (@@ (language tree-il primitives) *interesting-primitive-vars*)
              box))
 
-(define (syntax-filename form)
-  (and (syntax? form)
-       (match (assq-ref (or (syntax-source form) '()) 'filename)
-         ((? string? f) f)
-         (_ #f))))
-
-(define (expand-library mod form)
+(define (expand-library call-with-target mod form)
   "Expand the syntax object @var{form} in the module @var{mod}.
 
 The term will be expanded twice: once to create the expand-time module,
@@ -330,9 +319,10 @@ not residualized into the compilation unit."
    (lambda ()
      (set-current-module mod)
      (primitive-eval (macroexpand form 'e '(expand eval)))
-     (with-hoot-target (macroexpand form 'c '())))))
+     (call-with-target
+      (lambda () (macroexpand form 'c '()))))))
 
-(define (expand-program mod form)
+(define (expand-program call-with-target mod form)
   "Expand the syntax object @var{form} in the module @var{mod}.
 
 Syntax transformers (macros) will be evaluated at expansion-time, and
@@ -340,13 +330,14 @@ not residualized into the compilation unit."
   (save-module-excursion
    (lambda ()
      (set-current-module mod)
-     (with-hoot-target (macroexpand form 'c '(expand))))))
+     (call-with-target
+      (lambda () (macroexpand form 'c '(expand)))))))
 
-(define* (expand-library-group exp #:key
-                               (import-abi? #f)
-                               (export-abi? #t)
-                               (primitives '(hoot primitives)))
-  "Take a @code{library-group} form and expand it to a big @code{letrec*}.
+(define* (expand-library-group group #:key
+                               (call-with-target (lambda (f) (f)))
+                               (primitives #f))
+  "Take a @code{<library-group>} record and expand it to a big
+@code{letrec*}.
 The libraries in the group are expanded one-by-one.  Expanding a library
 residualises a Tree-IL AST node as part of the compilation unit, and
 additionally populates a compile-time host module with definitions.  If
@@ -358,27 +349,9 @@ rewritten to be part of a big @code{letrec*}, and top-level and module
 references in those definitions and expressions are rewritten to use
 lexical references.
 
-The final program in the @code{library-group} is given the same
+The final program in the @code{<library-group>} is given the same
 treatment, except that its final expression (if any) is evaluated in
 tail position."
-  (define (id? x) (symbol? x))
-  (define (name-component? x) (id? x))
-  (define (version-component? x) (and (exact-integer? x) (not (negative? x))))
-
-  (define parse-name+version
-    (match-lambda
-      (((? name-component? name) ... ((? version-component? version) ...))
-       (values name version))
-      (((? name-component? name) ...)
-       (values name '()))))
-
-  (define (parse-exports exports)
-    ;; -> ((local . public) ...)
-    (map (match-lambda
-           ((? id? id) (cons id id))
-           (('rename (? id? from) (? id? to)) (cons from to)))
-         exports))
-
   ;; A mapping from module,name,public? tuple to <binding> record, for
   ;; all modules in the library group.
   (define module-definitions (make-hash-table))
@@ -416,70 +389,49 @@ tail position."
                             (name (make-primitive name)))))
        (resolve-interface primitives))))
 
-  (define (parse-imports import-sets trusted?)
-    (define parse-import-set
+  (define (parse-isets isets trusted?)
+    (define parse-iset
       (match-lambda
-        ((head . tail)
-         (match head
-           ('only
-            (match tail
-              ((iset (? id? select) ...)
-               (filter (match-lambda
-                         (($ <import> mod-name exported imported)
-                          (memq imported select)))
-                       (parse-import-set iset)))))
-           ('except
-            (match tail
-              ((iset (? id? hide) ...)
-               (filter (match-lambda
-                         (($ <import> mod-name exported imported)
-                          (not (memq imported hide))))
-                       (parse-import-set iset)))))
-           ('prefix
-            (match tail
-              ((iset (? id? prefix))
-               (map (match-lambda
-                      (($ <import> mod-name exported imported)
-                       (let ((renamed (symbol-append prefix imported)))
-                         (make-import mod-name exported renamed))))
-                    (parse-import-set iset)))))
-           ('rename
-            (match tail
-              ((iset ((? id? from) (? id? to)) ...)
-               (let ((renamings (map cons from to)))
-                 (map (match-lambda
-                        (($ <import> mod-name exported imported)
-                         (define renamed
-                           (or (assq-ref renamings imported) imported))
-                         (make-import mod-name exported renamed)))
-                      (parse-import-set iset))))))
-           ('library
-               (match tail
-                 ((((? name-component? modname) ... (and version (_ ...))))
-                  (unless (null? version)
-                    (error "version references unsupported"))
-                  (when (equal? modname primitives)
-                    (unless trusted?
-                      (error "untrusted module cannot import primitives")))
-                  (let ((exports (module-public-definitions
-                                  (lookup-module-definitions modname))))
-                    (define (id<? a b)
-                      (string<? (symbol->string a) (symbol->string b)))
-                    (define (import<? a b)
-                      (id<? (exported-name a) (exported-name b)))
-                    (sort (hash-map->list (lambda (name binding)
-                                            (make-import modname name name))
-                                          exports)
-                          import<?)))
-                 ((((? name-component? modname) ...))
-                  (parse-import-set `(library (,@modname ()))))))
-           (_
-            (parse-import-set `(library (,head . ,tail))))))))
-    (append-map (match-lambda
-                  ;; Strip level.
-                  (('for iset level ...) (parse-import-set iset))
-                  (iset                  (parse-import-set iset)))
-                import-sets))
+        (($ <iset-only> iset select)
+         (filter (match-lambda
+                   (($ <import> mod-name exported imported)
+                    (memq imported select)))
+                 (parse-iset iset)))
+        (($ <iset-except> iset hide)
+         (filter (match-lambda
+                   (($ <import> mod-name exported imported)
+                    (not (memq imported hide))))
+                 (parse-iset iset)))
+        (($ <iset-prefix> iset prefix)
+         (map (match-lambda
+                (($ <import> mod-name exported imported)
+                 (let ((renamed (symbol-append prefix imported)))
+                   (make-import mod-name exported renamed))))
+              (parse-iset iset)))
+        (($ <iset-rename> iset renamings)
+         (map (match-lambda
+                (($ <import> mod-name exported imported)
+                 (define renamed
+                   (or (assq-ref renamings imported) imported))
+                 (make-import mod-name exported renamed)))
+              (parse-iset iset)))
+        (($ <iset-library> modname version)
+         (unless (null? version)
+           (error "version references unsupported"))
+         (when (equal? modname primitives)
+           (unless trusted?
+             (error "untrusted module cannot import primitives")))
+         (let ((exports (module-public-definitions
+                         (lookup-module-definitions modname))))
+           (define (id<? a b)
+             (string<? (symbol->string a) (symbol->string b)))
+           (define (import<? a b)
+             (id<? (exported-name a) (exported-name b)))
+           (sort (hash-map->list (lambda (name binding)
+                                   (make-import modname name name))
+                                 exports)
+                 import<?)))))
+    (append-map parse-iset isets))
 
   ;; Because each invocation of expand-library-group gets its own
   ;; namespace, we don't have to deal with lingering definitions from
@@ -721,118 +673,69 @@ lexical definitions.  Append those @code{<binding>} nodes to
 
     (visit-top-level exp bindings))
 
-  (define (r6rs-library->reversed-bindings form bindings trusted?)
+  (define (srcv-filename srcv)
+    (match srcv
+      (#f #f)
+      (#(filename line column) filename)))
+
+  (define (library->reversed-bindings library bindings)
     "Given the R6RS library @var{form}, as a syntax object, parse out the
 imports and exports, create a compile-time module, and expand the body
 of the library within that module.  Add the residual definitions and
 expressions from the module to @var{bindings}, as in
 @code{tree-il->reversed-bindings}."
-    (syntax-case form ()
-      ((library (name ...)
-         (export export-spec ...)
-         (import import-spec ...)
-         body ...)
-       (and (symbolic-match? library)
-            (symbolic-match? export)
-            (symbolic-match? import))
-       (let ()
-         (define filename (syntax-filename #'library))
-         (define-values (modname version)
-           (parse-name+version (syntax->datum #'(name ...))))
-         (define exports
-           (parse-exports (syntax->datum #'(export-spec ...))))
-         (define imports
-           (parse-imports (syntax->datum #'(import-spec ...)) trusted?))
-         (define ctmod
-           (make-expand-time-module modname filename version imports exports))
-         (define wrapped )
-         (define expanded (expand-library ctmod #'(begin body ...)))
-         (tree-il->reversed-bindings expanded modname imports exports
-                                     bindings)))))
+    (match library
+      (($ <library> src modname version trusted? exports isets body)
+       (define filename (srcv-filename src))
+       (define imports (parse-isets isets trusted?))
+       (define ctmod
+         (make-expand-time-module modname filename version imports exports))
+       (define expanded
+         (expand-library call-with-target ctmod #`(begin . #,body)))
+       (tree-il->reversed-bindings expanded modname imports exports
+                                   bindings))))
 
-  (define (program->reversed-bindings forms imports bindings)
+  (define (program->reversed-bindings program bindings)
     "Same as @code{r6rs-library->reversed-bindings}, but for a program.
 @var{imports} is already parsed, as a list of @code{<import>}.  A new
 module with a fresh name will be defined for the purposes of expanding "
-    (define modname (list (gensym "library-group-program")))
-    (define ctmod
-      (make-expand-time-module modname (syntax-filename forms) '() imports '()))
-    (define expanded (expand-program ctmod #`(begin . #,forms)))
-    (tree-il->reversed-bindings expanded modname imports '() bindings))
+    (match program
+      (#f (cons (make-statement (make-void #f)) bindings))
+      (($ <program> src trusted? isets body)
+       (define modname (list (gensym "library-group-program")))
+       (define filename (srcv-filename src))
+       (define imports (parse-isets isets trusted?))
+       (define ctmod
+         (make-expand-time-module modname filename '() imports '()))
+       (define expanded
+         (expand-program call-with-target ctmod #`(begin . #,body)))
+       (tree-il->reversed-bindings expanded modname imports '() bindings))))
 
-  (define* (library-group->reversed-bindings forms bindings #:key (trusted? #f))
-    "For each form in @var{forms}, which should be a list of syntax objects,
-process any includes, then determine whether it is a library or a
-program.  If it is a library, expand it and extract its bindings.  If it
-is a program, parse its imports, expand the body, and stop processing.
-The result is a reversed list of @code{<binding>}, suitable for
-splatting into a @code{letrec*}."
-    (syntax-case forms ()
-      (() (cons (make-statement (make-void #f)) bindings))
-      ((form . forms)
-       (syntax-case #'form ()
-         (#:untrusted
-          (library-group->reversed-bindings #'forms bindings #:trusted? #f))
-         ((library . _)
-          (symbolic-match? library)
-          (library-group->reversed-bindings
-           #'forms
-           (r6rs-library->reversed-bindings #'form bindings trusted?)
-           #:trusted? trusted?))
-         ((define-library . _)
-          (symbolic-match? define-library)
-          (error "R7RS libraries not yet supported"))
-         ((include filename)
-          (symbolic-match? include)
-          (call-with-include-port
-           (datum->syntax
-            #f
-            (canonicalize-path
-             (or (%search-load-path (syntax->datum #'filename))
-                 (syntax-violation 'include
-                                   "file not found in path"
-                                   #'form #'filename))))
-           (lambda (p)
-             (library-group->reversed-bindings
-              (append (let lp ()
-                        (match (read-syntax p)
-                          ((? eof-object?) #'())
-                          (x (cons x (lp)))))
-                      #'forms)
-              bindings #:trusted? trusted?))))
-         ((import import-spec ...)
-          (symbolic-match? import)
-          (program->reversed-bindings
-           #'forms
-           (parse-imports (syntax->datum #'(import-spec ...)) trusted?)
-           bindings))))))
+  (define reversed-bindings
+    (match group
+      (($ <library-group> src libraries program)
+       (program->reversed-bindings
+        program
+        (fold library->reversed-bindings '() libraries)))))
 
-  (syntax-case exp ()
-    ((library-group form ...)
-     (symbolic-match? library-group)
-     (let ((src (and (syntax? #'library-group)
-                     (syntax-sourcev #'library-group))))
-       (match (library-group->reversed-bindings #'(form ...) '() #:trusted? #t)
-         ((($ <statement> tail) . bindings)
-          (let ((bindings (reverse bindings)))
-            (make-letrec src
-                         #t             ; in-order?
-                         (map (match-lambda
-                                (($ <definition> name sym val) name)
-                                (($ <statement> exp) '_))
-                              bindings)
-                         (map (match-lambda
-                                (($ <definition> name sym val) sym)
-                                (($ <statement> exp) (gensym "_")))
-                              bindings)
-                         (map (match-lambda
-                                (($ <definition> name sym val) val)
-                                (($ <statement> exp)
-                                 (if (void? exp)
-                                     exp
-                                     (make-seq #f exp (make-void #f)))))
-                              bindings)
-                         tail))))))
-    (_
-     ;; FIXME: Add some kind of standard libraries?
-     (error "missing a library-group wrapper" exp))))
+  (match reversed-bindings
+    ((($ <statement> tail) . bindings)
+     (let ((bindings (reverse bindings)))
+       (make-letrec (library-group-src group)
+                    #t                  ; in-order?
+                    (map (match-lambda
+                           (($ <definition> name sym val) name)
+                           (($ <statement> exp) '_))
+                         bindings)
+                    (map (match-lambda
+                           (($ <definition> name sym val) sym)
+                           (($ <statement> exp) (gensym "_")))
+                         bindings)
+                    (map (match-lambda
+                           (($ <definition> name sym val) val)
+                           (($ <statement> exp)
+                            (if (void? exp)
+                                exp
+                                (make-seq #f exp (make-void #f)))))
+                         bindings)
+                    tail)))))

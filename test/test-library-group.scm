@@ -26,13 +26,18 @@
 
 (test-begin "test-library-group")
 
+(define (parse-and-expand exp)
+  (tree-il->scheme
+   (expand-library-group (parse-library-group exp)
+                         #:primitives '(hoot primitives))))
+
 (define-syntax-rule (test-library-group exp expanded)
-  (test-equal 'exp 'expanded (tree-il->scheme (pk (expand-library-group 'exp)))))
+  (test-equal 'exp 'expanded (parse-and-expand 'exp)))
 
 (define-syntax-rule (test-invalid-library-group exp)
   (test-assert 'exp
                (catch #t
-                      (lambda () (expand-library-group 'exp) #f)
+                      (lambda () (parse-and-expand 'exp) #f)
                       (lambda _ #t))))
 
 (test-invalid-library-group 42)
