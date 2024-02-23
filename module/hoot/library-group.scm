@@ -211,7 +211,8 @@ program."
           (symbolic-match? import)
           (values (reverse libraries)
                   (make-program #f trusted?
-                                (parse-imports #'(import-spec ...))
+                                (parse-imports
+                                 (syntax->datum #'(import-spec ...)))
                                 #'forms)))))))
 
   (syntax-case form ()

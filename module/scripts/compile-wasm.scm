@@ -1,6 +1,6 @@
 ;;; Compile --- Command-line Guile Scheme compiler  -*- coding: iso-8859-1 -*-
 
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;; Copyright 2005,2008-2011,2013-2015,2017-2020 Free Software Foundation, Inc.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -33,8 +33,7 @@
   #:use-module (system base message)
   #:use-module (system base optimize)
   #:use-module (hoot compile)
-  #:use-module (wasm dump)
-  #:use-module (wasm parse)
+  #:use-module (hoot library-group)
   #:export (compile-wasm))
 
 (define %summary "Compile a file to WebAssembly.")
@@ -235,8 +234,6 @@ Report bugs to <~A>.~%"
     (when (assoc-ref options 'install-r7rs?)
       (install-r7rs!))
 
-    (set! %load-path (append load-path %load-path))
-
     (unless output-file
       (fail "missing output file (pass `-o FILE')"))
 
@@ -248,11 +245,39 @@ Report bugs to <~A>.~%"
                (lambda args
                  (fail "interrupted by the user")))
 
+    (define (read-forms-from-file filename)
+      (call-with-include-port
+       (datum->syntax #f (canonicalize-path filename))
+       (lambda (p)
+         (let lp ()
+           (match (read-syntax p)
+             ((? eof-object?) #'())
+             (x (cons x (lp))))))))
+
+    (define (load-library-from-file filename)
+      (define trusted? #f)
+      (match (read-forms-from-file filename)
+        ((form) (parse-r6rs-library form trusted?))
+        (forms (error "expected exactly one form" forms))))
+
+    (define (library-name->file-name name)
+      (string-join (map symbol->string name) file-name-separator-string))
+
+    (define (locate-library name)
+      (search-path load-path (library-name->file-name name) %load-extensions))
+
     (match input-files
       (() (fail "missing input file"))
       ((input-file)
        (with-fluids ((*current-warning-prefix* ""))
          (compile-file input-file
+                       #:extend-load-library
+                       (lambda (load-library)
+                         (lambda (name)
+                           (cond
+                            ((load-library name))
+                            ((locate-library name) => load-library-from-file)
+                            (else #f))))
                        #:output-file output-file
                        #:warning-level warning-level
                        #:optimization-level optimization-level

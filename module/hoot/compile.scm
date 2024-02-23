@@ -57,6 +57,27 @@
            ((? eof-object?) #'())
            (x (cons x (lp)))))))))
 
+(define (include-relative-to-file base)
+  (lambda (filename)
+    (let ((filename (if (absolute-file-name? filename)
+                        filename
+                        (in-vicinity (dirname (canonicalize-path base))
+                                     filename))))
+      (unless (file-exists? filename)
+        (error "file not found" filename))
+      (call-with-include-port
+       (datum->syntax #f filename)
+       (lambda (p)
+         (let lp ()
+           (match (read-syntax p)
+             ((? eof-object?) #'())
+             (x (cons x (lp))))))))))
+
+(define (include-relative-to-port port)
+  (cond
+   ((port-filename port) => include-relative-to-file)
+   (else (lambda (filename) (error "port has no file name" port)))))
+
 (define* (hoot-features #:key (import-abi? #f))
   (let ((features '(r7rs exact-closed ieee-float full-unicode ratios
                          wasm hoot hoot-1.0)))
@@ -169,8 +190,10 @@
                                  (imports %default-program-imports)
                                  (import-abi? #f)
                                  (include-file %include-from-path)
+                                 (extend-load-library (lambda (f) f))
                                  (load-library
-                                  (builtin-module-loader import-abi?)))
+                                  (extend-load-library
+                                   (builtin-module-loader import-abi?))))
   (define group
     (match expr
       ((? library-group?) expr)
@@ -192,7 +215,9 @@
                   (import-abi? #f)
                   (export-abi? #t)
                   (include-file %include-from-path)
-                  (load-library (builtin-module-loader import-abi?))
+                  (extend-load-library (lambda (f) f))
+                  (load-library
+                   (extend-load-library (builtin-module-loader import-abi?)))
                   (optimization-level (default-optimization-level))
                   (warning-level (default-warning-level))
                   (dump-cps? #f)
@@ -224,31 +249,48 @@
                            (export-abi? #t)
                            (optimization-level (default-optimization-level))
                            (warning-level (default-warning-level))
+                           (include-file (include-relative-to-port port))
+                           (extend-load-library (lambda (f) f))
+                           (load-library
+                            (extend-load-library (builtin-module-loader import-abi?)))
                            (dump-cps? #f)
                            (dump-wasm? #f)
                            (emit-names? #f)
                            (opts '()))
-  (define (read-input)
-    (match (let lp ()
-             (let ((expr (read-syntax port)))
-               (if (eof-object? expr)
-                   '()
-                   (cons expr (lp)))))
-      (() (error "program is empty"))
-      ((('import . imports) . exprs) (values imports exprs))
-      (exprs (values %default-program-imports exprs))))
-  (call-with-values (lambda () (read-input))
-    (lambda (imports exprs)
-      (compile `(begin . ,exprs)
-               #:imports imports
-               #:import-abi? import-abi?
-               #:export-abi? export-abi?
-               #:optimization-level optimization-level
-               #:warning-level warning-level
-               #:dump-cps? dump-cps?
-               #:dump-wasm? dump-wasm?
-               #:emit-names? emit-names?
-               #:opts opts))))
+  (define (name-matches? stx sym)
+    (eq? (syntax->datum stx) sym))
+  (define-syntax-rule (symbolic-match? name)
+    (name-matches? #'name 'name))
+
+  (define forms
+    (let lp ()
+      (let ((expr (read-syntax port)))
+        (if (eof-object? expr)
+            '()
+            (cons expr (lp))))))
+
+  (define group
+    (syntax-case forms ()
+      (((library-group . _))
+       (symbolic-match? library-group)
+       (parse-library-group (car forms) #:include-file include-file))
+      (((import . imports) . body)
+       (symbolic-match? import)
+       (parse-library-group #'(library-group (import . imports) . body)))
+      (_
+       (parse-library-group
+        `(library-group (import . ,%default-program-imports) . ,forms)))))
+
+  (compile group
+           #:import-abi? import-abi?
+           #:export-abi? export-abi?
+           #:optimization-level optimization-level
+           #:warning-level warning-level
+           #:load-library load-library
+           #:dump-cps? dump-cps?
+           #:dump-wasm? dump-wasm?
+           #:emit-names? emit-names?
+           #:opts opts))
 
 (define* (compile-file input-file #:key
                        (output-file (error "missing output file"))
@@ -256,6 +298,10 @@
                        (export-abi? #t)
                        (optimization-level (default-optimization-level))
                        (warning-level (default-warning-level))
+                       (include-file (include-relative-to-file input-file))
+                       (extend-load-library (lambda (f) f))
+                       (load-library
+                        (extend-load-library (builtin-module-loader import-abi?)))
                        (dump-cps? #f)
                        (dump-wasm? #f)
                        (emit-names? #f)
@@ -268,6 +314,8 @@
                                     #:export-abi? export-abi?
                                     #:optimization-level optimization-level
                                     #:warning-level warning-level
+                                    #:include-file include-file
+                                    #:load-library load-library
                                     #:dump-cps? dump-cps?
                                     #:dump-wasm? dump-wasm?
                                     #:emit-names? emit-names?
