@@ -841,6 +841,17 @@ binary, or an input port from which a WASM binary is read."
        (set-wasm-string-iterator-index! iter (+ i k))
        (max (- (min (+ i k) len) i) 0)))))
 
+;; Exceptions raised from Wasm via 'throw' and friends.
+(define-exception-type &wasm-exception &wasm-error
+  make-wasm-exception
+  wasm-exception?
+  (tag wasm-exception-tag))
+
+(define-record-type <wasm-tag>
+  (make-wasm-tag type)
+  wasm-tag?
+  (type wasm-tag-type))
+
 (define (default-for-type type)
   (match type
     ((or 'i8 'i16 'i32 'i64) 0)
@@ -896,7 +907,7 @@ binary, or an input port from which a WASM binary is read."
 
 (define-record-type <wasm-instance>
   (make-wasm-instance module types globals funcs memories tables datas elems
-                      strings exports)
+                      tags strings exports)
   wasm-instance?
   (module wasm-instance-module)
   (types wasm-instance-types)
@@ -906,6 +917,7 @@ binary, or an input port from which a WASM binary is read."
   (tables wasm-instance-tables)
   (datas wasm-instance-datas)
   (elems wasm-instance-elems)
+  (tags wasm-instance-tags)
   (strings wasm-instance-strings)
   (exports wasm-instance-exports))
 
@@ -943,6 +955,7 @@ binary, or an input port from which a WASM binary is read."
             (n-func-imports (count-imports 'func))
             (n-memory-imports (count-imports 'memory))
             (n-table-imports (count-imports 'table))
+            (n-tag-imports (count-imports 'tag))
             ;; TODO: Canonicalization has already happened during
             ;; validation!  <validated-wasm> should just store the
             ;; canonicalized types so we aren't duplicating work here.
@@ -951,13 +964,14 @@ binary, or an input port from which a WASM binary is read."
             (func-vec (make-vector (+ n-func-imports (length funcs))))
             (memory-vec (make-vector (+ n-memory-imports (length memories))))
             (table-vec (make-vector (+ n-table-imports (length tables))))
+            (tag-vec (make-vector (+ n-tag-imports (length tags))))
             (data-vec (make-vector (length datas)))
             (elem-vec (make-vector (length elems)))
             (string-vec (list->vector strings))
             (export-table (make-hash-table))
             (instance (make-wasm-instance module type-vec global-vec func-vec
                                           memory-vec table-vec data-vec elem-vec
-                                          string-vec export-table)))
+                                          tag-vec string-vec export-table)))
        (define (type-check vals types)
          (unless (let loop ((vals vals)
                             (types types))
@@ -1046,7 +1060,7 @@ binary, or an input port from which a WASM binary is read."
                   (let ((tail-cont #f))
                     (call-with-block
                      (lambda (tag)
-                       (execute* body base-path instance stack (list tag) locals))
+                       (execute* body base-path instance stack (list tag) locals '()))
                      (lambda (k)
                        (set! tail-cont k)))
                     (if tail-cont
@@ -1055,14 +1069,15 @@ binary, or an input port from which a WASM binary is read."
               (make-wasm-func wasm-proc sig)))))
        (define (exec-init base-path init)
          (let ((stack (make-wasm-stack)))
-           (execute* init (reverse base-path) instance stack '() #())
+           (execute* init (reverse base-path) instance stack '() #() '())
            (stack-pop! stack)))
        ;; Process imports.
        (let loop ((wasm-imports wasm-imports)
                   (global-idx 0)
                   (func-idx 0)
                   (memory-idx 0)
-                  (table-idx 0))
+                  (table-idx 0)
+                  (tag-idx 0))
          (match wasm-imports
            (() #t)
            ((($ <import> mod name 'func _ ($ <type-use> idx)) . rest)
@@ -1082,26 +1097,41 @@ binary, or an input port from which a WASM binary is read."
                    (#f
                     (let ((wrap (make-import-closure mod name proc sig)))
                       (vector-set! func-vec func-idx (make-wasm-func wrap sig)))))
-                 (loop rest global-idx (+ func-idx 1) memory-idx table-idx))
+                 (loop rest global-idx (+ func-idx 1) memory-idx table-idx tag-idx))
                 (x (instance-error "invalid function import" mod name x)))))
-           ((($ <import> mod name 'global _ type) . rest)
+           ((($ <import> mod name 'global _ _) . rest)
             (match (lookup-import mod name)
               ((? wasm-global? global)
                (vector-set! global-vec global-idx global)
-               (loop rest (+ global-idx 1) func-idx memory-idx table-idx))
+               (loop rest (+ global-idx 1) func-idx memory-idx table-idx tag-idx))
               (x (instance-error "invalid global import" mod name x))))
-           ((($ <import> mod name 'memory _ type) . rest)
+           ((($ <import> mod name 'memory _ _) . rest)
             (match (lookup-import mod name)
               ((? wasm-memory? memory)
                (vector-set! memory-vec memory-idx memory)
-               (loop rest global-idx func-idx (+ memory-idx 1) table-idx))
+               (loop rest global-idx func-idx (+ memory-idx 1) table-idx tag-idx))
               (x (instance-error "invalid memory import" mod name x))))
-           ((($ <import> mod name 'table _ type) . rest)
+           ((($ <import> mod name 'table _ _) . rest)
             (match (lookup-import mod name)
               ((? wasm-table? table)
                (vector-set! table-vec table-idx table)
-               (loop rest global-idx func-idx memory-idx (+ table-idx 1)))
-              (x (instance-error "invalid table import" mod name x))))))
+               (loop rest global-idx func-idx memory-idx (+ table-idx 1) tag-idx))
+              (x (instance-error "invalid table import" mod name x))))
+           ((($ <import> mod name 'tag _ _) . rest)
+            (match (lookup-import mod name)
+              ((? wasm-tag? tag)
+               (vector-set! tag-vec tag-idx tag)
+               (loop rest global-idx func-idx memory-idx table-idx (+ tag-idx 1)))
+              (x (instance-error "invalid tag import" mod name x))))))
+       ;; Initialize tags.
+       (let loop ((tags tags)
+                  (idx n-tag-imports))
+         (match tags
+           (() #t)
+           ((($ <tag> _ ($ <tag-type> _ ($ <type-use> type-idx))) . rest)
+            (let ((tag (make-wasm-tag (vector-ref type-vec type-idx))))
+              (vector-set! tag-vec idx tag))
+            (loop rest (+ idx 1)))))
        ;; Initialize functions.
        (let loop ((funcs funcs)
                   (idx n-func-imports))
@@ -1185,7 +1215,9 @@ binary, or an input port from which a WASM binary is read."
                    (($ <export> name 'memory idx)
                     (hash-set! export-table name (vector-ref memory-vec idx)))
                    (($ <export> name 'table idx)
-                    (hash-set! export-table name (vector-ref table-vec idx))))
+                    (hash-set! export-table name (vector-ref table-vec idx)))
+                   (($ <export> name 'tag idx)
+                    (hash-set! export-table name (vector-ref tag-vec idx))))
                  exports)
        instance))))
 
@@ -1219,7 +1251,7 @@ binary, or an input port from which a WASM binary is read."
 (define current-instruction-listener
   (make-parameter (lambda (instr path instance stack blocks locals) #t)))
 
-(define (execute instr path instance stack blocks locals)
+(define (execute instr path instance stack blocks locals exns)
   (define (runtime-error msg . irritants)
     (let ((path* (reverse path)))
       (raise-exception
@@ -1261,11 +1293,19 @@ binary, or an input port from which a WASM binary is read."
   (define (return) (return* #f))
   (define (return-call f) (return* (lambda () (call* f))))
   (define (branch l) (abort-to-prompt (list-ref blocks l) #f))
-  (define (block path body branch)
+  (define* (block path body branch #:optional exn)
     (call-with-block
      (lambda (block)
-       (execute* body path instance stack (cons block blocks) locals))
-     (lambda (_) (branch))))
+       (execute* body path instance stack (cons block blocks) locals
+                 ;; For 'catch' blocks, we associate the block with an
+                 ;; exception in order to support 'rethrow'.
+                 (if exn
+                     (cons (cons block exn) exns)
+                     exns)))
+     (lambda (thunk)
+       (when (procedure? thunk)
+         (thunk))
+       (branch))))
   (define (end) 'end)
   ;; Convenience macros.
   (define-syntax-rule (unop proc)
@@ -1417,6 +1457,8 @@ binary, or an input port from which a WASM binary is read."
     (vector-ref (wasm-instance-datas instance) idx))
   (define (func-ref idx)
     (vector-ref (wasm-instance-funcs instance) idx))
+  (define (tag-ref idx)
+    (vector-ref (wasm-instance-tags instance) idx))
   (define (string-ref idx)
     (vector-ref (wasm-instance-strings instance) idx))
   (define (can-downcast? x rt)
@@ -1467,6 +1509,42 @@ binary, or an input port from which a WASM binary is read."
     (('br_table l* l)
      (let ((i (s32->u32 (pop))))
        (branch (if (< i (length l*)) (list-ref l* i) l))))
+    ;; Exceptions:
+    (('try _ _ body catches catch-all)
+     (define (handler exn)
+       (let ((tag (wasm-exception-tag exn)))
+         ;; Look for a matching catch block.
+         (let loop ((catches catches) (i 1))
+           (match catches
+             (()
+              ;; No catch for tag, run catch-all, if present, or
+              ;; rethrow.
+              (if (null? catch-all)
+                  (raise-exception exn)
+                  (block (cons i path) catch-all end exn)))
+             (((tag-idx . body) . rest)
+              (if (eq? (tag-ref tag-idx) (wasm-exception-tag exn))
+                  (block (cons i path) body end exn)
+                  (loop rest (+ i 1))))))))
+     (with-exception-handler handler
+       (lambda ()
+         (block (cons 0 path) body end))
+       #:unwind? #t
+       #:unwind-for-type &wasm-exception))
+    (('try_delegate _ _ body l)
+     (define (handler exn)
+       (abort-to-prompt (list-ref blocks l)
+                        (lambda ()
+                          (raise-exception exn))))
+     (with-exception-handler handler
+       (lambda ()
+         (block (cons 0 path) body end))
+       #:unwind? #t
+       #:unwind-for-type &wasm-exception))
+    (('throw tag-idx)
+     (raise-exception (make-wasm-exception (tag-ref tag-idx))))
+    (('rethrow l)
+     (raise-exception (assq-ref exns (list-ref blocks l))))
     ;; Parametric:
     (('drop) (pop))
     (('select)
@@ -1755,10 +1833,10 @@ binary, or an input port from which a WASM binary is read."
      (lets (iter k) (push (wasm-string-iterator-advance! iter k))))
     (_ (runtime-error "unimplemented" instr))))
 
-(define (execute* instrs path instance stack blocks locals)
+(define (execute* instrs path instance stack blocks locals exns)
   (let loop ((instrs instrs) (i 0))
     (match instrs
       (() 'end)
       ((instr . rest)
-       (execute instr (cons i path) instance stack blocks locals)
+       (execute instr (cons i path) instance stack blocks locals exns)
        (loop rest (+ i 1))))))
