@@ -1369,7 +1369,6 @@ binary, or an input port from which a WASM binary is read."
       ((? integer? idx)
        (type-ref (vector-ref (wasm-instance-types instance) idx)))
       ((? symbol? sym) sym)
-      ;;(($ <sub-type> _ _ type) type)
       (type type)))
   (define (table-ref idx)
     (vector-ref (wasm-instance-tables instance) idx))
