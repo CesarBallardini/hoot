@@ -213,6 +213,13 @@
                            (_ #f))
                          (wasm-imports wasm))
              (map table-type (wasm-tables wasm)))))
+  (define tags
+    (list->vector
+     (append (filter-map (match-lambda
+                           (($ <import> _ _ 'tag _ type) type)
+                           (_ #f))
+                         (wasm-imports wasm))
+             (map tag-type (wasm-tags wasm)))))
   (define elems (list->vector (wasm-elems wasm)))
   (define strings (list->vector (wasm-strings wasm)))
   (define (validation-error msg . irritants)
@@ -247,6 +254,8 @@
     (check-vector elems id "invalid element"))
   (define (check-string id)
     (check-vector strings id "invalid string"))
+  (define (check-tag id)
+    (check-vector tags id "invalid tag"))
   (define (assert-preceding-and-immutable-global i k)
     (if (< i k)
         (when (global-type-mutable? (vector-ref global-types i))
@@ -338,6 +347,36 @@
                (validate-branch (push-block* ctx 'block bt) body))
               (('loop _ (= lookup-block-type bt) body)
                (validate-branch (push-block* ctx 'loop bt) body))
+              (('try _ (= lookup-block-type bt) body catches catch-all)
+               (match bt
+                 (($ <func-sig> _ try-results)
+                  (validate-branch (push-block* ctx 'try bt) body)
+                  (for-each (match-lambda
+                              ((tag-idx . body)
+                               (check-tag tag-idx)
+                               (match (vector-ref tags tag-idx)
+                                 (($ <tag-type>
+                                     _ ($ <type-use>
+                                          _ ($ <func-sig>
+                                               (($ <param> _ params) ...)
+                                               ())))
+                                  (let ((ctx (push-block ctx #f 'catch
+                                                         params
+                                                         try-results)))
+                                    (validate-branch ctx body)))
+                                 (type
+                                  (validation-error "invalid tag type" type)))))
+                            catches)
+                  (validate-branch (push-block ctx #f 'catch '() try-results)
+                                   catch-all))))
+              (('try_delegate _ (= lookup-block-type bt) body label)
+               (validate-branch (push-block* ctx 'try bt) body))
+              (('throw idx) (check-tag idx))
+              (('rethrow idx)
+               (match (lookup-block ctx idx)
+                 (($ <block> _ 'catch) #t)
+                 (($ <block> _ type)
+                  (validation-error "rethrow of a non-catch block" idx type))))
               (('i32.const x) (assert-s32 x))
               (('i64.const x) (assert-s64 x))
               (('f32.const x) (assert-f32 x))
