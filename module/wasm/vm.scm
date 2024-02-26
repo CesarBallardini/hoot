@@ -1180,7 +1180,6 @@ binary, or an input port from which a WASM binary is read."
 (define current-instruction-listener
   (make-parameter (lambda (instr path instance stack blocks locals) #t)))
 
-;; Per Andy: Don't bother with br_on_cast right now!
 (define (execute instr path instance stack blocks locals)
   (define (runtime-error msg . irritants)
     (let ((path* (reverse path)))
