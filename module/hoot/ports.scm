@@ -258,7 +258,7 @@
                  #f                     ; filename
                  #f                     ; read-buf-size
                  default-buffer-size    ; write-buf-size
-                 #f                     ; r/w-random-access
+                 #t                     ; r/w-random-access
                  #f                     ; fold-case?
                  accum                  ; private data
                  ))
@@ -422,8 +422,8 @@
             ((not (%port-r/w-random-access? port))
              (raise (make-not-seekable-error port 'seek)))
             (else
-             (when (input-port? port) (flush-input-port port))
-             (when (output-port? port) (flush-output-port port))
+             (%flush-input port)
+             (%flush-output port)
              (let ((pos (%seek offset whence)))
                (when (input-port? port)
                  (%set-port-buffer-has-eof?! (%port-read-buffer port) #f))
@@ -441,29 +441,43 @@
       (check-range read 0 count '%read-bytes)
       read))
 
+  (define (%flush-input port)
+    ;; For buffered input+output ports that are random-access?, it's
+    ;; likely that when switching from reading to writing that we will
+    ;; have some bytes waiting to be read, and that the underlying
+    ;; port-position is ahead.  This function discards buffered input and
+    ;; seeks back from before the buffered input.
+    (match (%port-read-buffer port)
+      (#f (values))
+      ((and buf #(bv cur end has-eof?))
+       (when (< cur end)
+         (%set-port-buffer-cur! buf 0)
+         (%set-port-buffer-end! buf 0)
+         (seek port (- cur end) 'cur))
+       (values))))
+
   (define* (flush-input-port #:optional (port (current-output-port)))
     ;; For buffered input+output ports that are random-access?, it's
     ;; likely that when switching from reading to writing that we will
     ;; have some bytes waiting to be read, and that the underlying
     ;; port-position is ahead.  This function discards buffered input and
     ;; seeks back from before the buffered input.
-    (check-type port port? 'flush-input-port)
-    (match (%port-read-buffer port)
-      (#f (raise (make-type-error port 'flush-input-port 'input-port?)))
-      ((and buf #(bv cur end has-eof?))
-       (when (< cur end)
-         (%set-port-buffer-cur! buf 0)
-         (%set-port-buffer-end! buf 0)
-         (seek port (- cur end) 'cur)))))
-  (define* (flush-output-port #:optional (port (current-output-port)))
-    (check-type port port? 'flush-output-port)
+    (check-type port input-port? 'flush-input-port)
+    (%flush-input port))
+
+  (define (%flush-output port)
     (match (%port-write-buffer port)
-      (#f (raise (make-type-error port 'flush-output-port 'output-port?)))
+      (#f (values))
       ((and buf #(bv cur end))
        (when (< cur end)
          (%set-port-buffer-cur! buf 0)
          (%set-port-buffer-end! buf 0)
-         (%write-bytes port bv cur (- end cur))))))
+         (%write-bytes port bv cur (- end cur)))
+       (values))))
+
+  (define* (flush-output-port #:optional (port (current-output-port)))
+    (check-type port output-port? 'flush-output-port)
+    (%flush-output port))
 
   (define* (u8-ready? #:optional (port (current-input-port)))
     (check-type port port? 'u8-ready?)
@@ -493,8 +507,15 @@
              (%fill-input port buf minimum-buffering)))
           (else
            (when (< 0 cur)
-             (bytevector-copy! bv 0 bv cur end)
              (%set-port-buffer-cur! buf 0))
+           (cond
+            ((not (zero? avail))
+             ;; If there is buffered input, we know a random access port
+             ;; has no buffered output.
+             (bytevector-copy! bv 0 bv cur end))
+            ((%port-r/w-random-access? port)
+             (%flush-output port)))
+
            (let lp ((end avail))
              (let* ((must-read (- minimum-buffering end))
                     ;; precondition: read-buffering <= len(read-buffer)
@@ -743,7 +764,7 @@
       (#f (raise (make-type-error port 'write-u8 'output-port?)))
       ((and buf #(dst cur end))
        (when (and (eq? cur end) (%port-r/w-random-access? port))
-         (flush-output-port port))
+         (%flush-input port))
        (cond
         ((= end (bytevector-length dst))
          ;; Multiple threads racing; race to flush, then retry.
@@ -764,7 +785,7 @@
         (#f (raise (make-type-error port 'write-bytevector 'output-port?)))
         ((and buf #(dst cur end))
          (when (and (eq? cur end) (%port-r/w-random-access? port))
-           (flush-output-port port))
+           (%flush-input port))
          (let ((size (bytevector-length dst))
                (buffered (- end cur)))
            (cond
