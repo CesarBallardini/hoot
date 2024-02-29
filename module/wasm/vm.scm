@@ -316,10 +316,10 @@
            ((? exact-integer? idx) (type-val (list-ref (wasm-types wasm) idx)))
            (($ <type-use> _ sig) sig)
            (type (make-func-sig '() (list type)))))
-       (define (push-block* ctx bt loop?)
+       (define (push-block* ctx type bt)
          (match bt
            (($ <func-sig> (($ <param> _ params) ...) results)
-            (push-block ctx #f params results #:is-loop? loop?))))
+            (push-block ctx #f type params results))))
        (define (defaultable-type? type)
          (match type
            ((or 'i8 'i16 'i32 'i64 'f32 'f64) #t)
@@ -332,12 +332,12 @@
            (ctx
             (match instr
               (('if _ (= lookup-block-type bt) consequent alternate)
-               (validate-branch (push-block* ctx bt #f) consequent)
-               (validate-branch (push-block* ctx bt #f) alternate))
+               (validate-branch (push-block* ctx 'if bt) consequent)
+               (validate-branch (push-block* ctx 'if bt) alternate))
               (('block _ (= lookup-block-type bt) body)
-               (validate-branch (push-block* ctx bt #f) body))
+               (validate-branch (push-block* ctx 'block bt) body))
               (('loop _ (= lookup-block-type bt) body)
-               (validate-branch (push-block* ctx bt #t) body))
+               (validate-branch (push-block* ctx 'loop bt) body))
               (('i32.const x) (assert-s32 x))
               (('i64.const x) (assert-s64 x))
               (('f32.const x) (assert-f32 x))

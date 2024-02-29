@@ -78,9 +78,10 @@
   (reason invalid-ctx-reason))
 
 (define-record-type <block>
-  (make-block id branch-arg-types result-types parent)
+  (make-block id type branch-arg-types result-types parent)
   block?
   (id block-id)
+  (type block-type) ; 'block', 'loop', 'try', 'catch', etc.
   ;; If you jump to this block's label, what types do you pass?  Usually
   ;; the block results, but for loops it's the loop parameters.
   (branch-arg-types block-branch-arg-types)
@@ -154,15 +155,15 @@
   (match func
     (($ <func> _ ($ <type-use> _ ($ <func-sig> _ results)))
      (make-ctx (make-func-info module func)
-               (make-block #f results results #f)
+               (make-block 'func #f results results #f)
                '()))))
 
-(define* (push-block ctx id param-types result-types #:key is-loop?)
+(define (push-block ctx id type param-types result-types)
   (match ctx
     (($ <ctx> info block _)
-     (let ((branch-arg-types (if is-loop? param-types result-types)))
+     (let ((branch-arg-types (if (eq? type 'loop) param-types result-types)))
        (make-ctx info
-                 (make-block id branch-arg-types result-types block)
+                 (make-block id type branch-arg-types result-types block)
                  param-types)))))
 
 (define (peek ctx)
@@ -246,13 +247,13 @@
        (if (integer? target)
            (let lp ((block block) (target target))
              (match block
-               (($ <block> id types _ parent)
+               (($ <block> id _ types _ parent)
                 (if (zero? target)
                     types
                     (lp parent (1- target))))))
            (let lp ((block block))
              (match block
-               (($ <block> id types _ parent)
+               (($ <block> id _ types _ parent)
                 (if (eq? target id)
                     types
                     (lp parent)))))))))
@@ -840,6 +841,6 @@
 (define (fallthrough ctx)
   (let ((types
          (match ctx
-           (($ <unreachable-ctx> _ ($ <block> _ _ types)) types)
-           (($ <ctx> _ ($ <block> _ _ types)) types))))
+           (($ <unreachable-ctx> _ ($ <block> _ _ _ types)) types)
+           (($ <ctx> _ ($ <block> _ _ _ types)) types))))
     (apply-stack-effect ctx (make-stack-effect types #f #t))))
