@@ -52,6 +52,7 @@
 
             initial-ctx
             push-block
+            lookup-block
             compute-stack-effect
             apply-stack-effect
             fallthrough))
@@ -243,6 +244,23 @@
      ((block-parent block) => lp)
      (else (block-branch-arg-types block)))))
 
+(define (lookup-block ctx target)
+  (match ctx
+    ((or ($ <ctx> _ block) ($ <unreachable-ctx> _ block))
+     (if (integer? target)
+         (let lp ((block block) (target target))
+           (match block
+             (($ <block> id _ _ _ parent)
+              (if (zero? target)
+                  block
+                  (lp parent (1- target))))))
+         (let lp ((block block))
+           (match block
+             (($ <block> id _ _ _ parent)
+              (if (eq? target id)
+                  block
+                  (lp parent)))))))))
+
 (define $i8-array (canonicalize-type! (make-array-type #t 'i8)))
 (define $i16-array (canonicalize-type! (make-array-type #t 'i16)))
 
@@ -250,21 +268,7 @@
   (define (-> params results)
     (make-stack-effect params results #f))
   (define (branch-arg-types target)
-    (match ctx
-      ((or ($ <ctx> _ block) ($ <unreachable-ctx> _ block))
-       (if (integer? target)
-           (let lp ((block block) (target target))
-             (match block
-               (($ <block> id _ types _ parent)
-                (if (zero? target)
-                    types
-                    (lp parent (1- target))))))
-           (let lp ((block block))
-             (match block
-               (($ <block> id _ types _ parent)
-                (if (eq? target id)
-                    types
-                    (lp parent)))))))))
+    (block-branch-arg-types (lookup-block ctx target)))
   (define (block-stack-effect type)
     (match type
       (#f (-> '() '()))
