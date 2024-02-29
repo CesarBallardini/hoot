@@ -42,6 +42,14 @@
             invalid-ctx?
             invalid-ctx-reason
 
+            <block>
+            block?
+            block-id
+            block-type
+            block-branch-arg-types
+            block-result-types
+            block-parent
+
             initial-ctx
             push-block
             compute-stack-effect
