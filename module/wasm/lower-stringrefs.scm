@@ -510,6 +510,10 @@
        (match type
          (($ <global-type> mutable? type)
           (make-global-type mutable? (visit-val-type type)))))
+     (define (visit-tag-type type)
+       (match type
+         (($ <tag-type> attribute type)
+          (make-tag-type attribute (visit-type-use type)))))
      (define (visit-block-type type)
        (match type
          (#f #f)
@@ -658,6 +662,10 @@
                           (map make-param pid
                                (map lower-extern-val-type ptype))
                           (map lower-extern-val-type rtype))))))
+     (define (lower-extern-tag-type type)
+       (match type
+         (($ <tag-type> attribute type)
+          (make-tag-type attribute (lower-extern-func-type type)))))
      (define (lower-extern-func-import id wrapped-id type)
        (match type
          (($ <type-use> _ ($ <func-sig> (($ <param> _ params) ...) results))
@@ -737,7 +745,10 @@
                                                    (visit-type-use type)))
                                         ('table (visit-table-type type))
                                         ('memory type)
-                                        ('global (visit-global-type type))))
+                                        ('global (visit-global-type type))
+                                        ('tag (if (import-is-external? mod name)
+                                                  (lower-extern-tag-type type)
+                                                  (visit-tag-type type)))))
                                (id* (and (eq? kind 'func)
                                          (import-is-external? mod name)
                                          (not (equal? type type*))
@@ -793,7 +804,7 @@
                        datas))
            (tags (map (match-lambda
                        (($ <tag> id type)
-                        (make-tag id (visit-type-use type))))
+                        (make-tag id (visit-tag-type type))))
                       tags)))
        (let* ((t (make-global-type #f (make-ref-type #f '$wtf8)))
               (strings (hash-map->list
