@@ -65,6 +65,10 @@
             make-global-type global-type?
             global-type-mutable? global-type-type
 
+            <tag-type>
+            make-tag-type tag-type?
+            tag-type-attribute tag-type-type
+
             <array-type>
             make-array-type array-type?
             array-type-mutable?
@@ -217,6 +221,12 @@
   global-type?
   (mutable? global-type-mutable?)
   (type global-type-type))
+
+(define-record-type <tag-type>
+  (make-tag-type attribute type)
+  tag-type?
+  (attribute tag-type-attribute)
+  (type tag-type-type))
 
 (define-record-type <array-type>
   (make-array-type mutable? type)
