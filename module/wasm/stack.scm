@@ -141,9 +141,10 @@
                   (wasm-tables wasm)))))
   (define tags
     (list->vector
-     (map (lambda (def)
-            (cons (tag-id def) (tag-type def)))
-          (wasm-tags wasm))))
+     (append (select-imports 'tag)
+             (map (lambda (def)
+                    (cons (tag-id def) (tag-type def)))
+                  (wasm-tags wasm)))))
   (define locals
     (match func
       (($ <func>
@@ -212,7 +213,7 @@
 (define (lookup-table ctx def)
   (ctx-info-lookup ctx func-info-tables def))
 (define (lookup-tag ctx def)
-  (type-use-sig (ctx-info-lookup ctx func-info-tags def)))
+  (ctx-info-lookup ctx func-info-tags def))
 (define (lookup-local ctx def)
   (ctx-info-lookup ctx func-info-locals def))
 
@@ -312,8 +313,10 @@
         (match args
           ((tag)
            (match (lookup-tag ctx tag)
-             (($ <func-sig> (($ <param> id type) ...) ())
-              (-> type #f))))))
+             (($ <tag-type>
+                 _ ($ <type-use>
+                      _ ($ <func-sig> (($ <param> _ type) ...))))
+                (-> type #f))))))
        ('rethrow
         (-> '() #f))
        ('br
