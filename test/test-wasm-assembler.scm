@@ -24,7 +24,8 @@
              (wasm wat)
              (wasm parse)
              (ice-9 binary-ports)
-             (srfi srfi-64))
+             (srfi srfi-64)
+             (test utils))
 
 (define (scope-file file-name)
   (string-append (getenv "SRCDIR") "/test/" file-name))
@@ -197,6 +198,64 @@
             (then (i32.const 1))
             (else (i32.const 2))))))
 
+;; Test exceptions
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 4 1 96 0 0 13 3 1 0 0)
+ (module (tag $foo)))
+
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 4 1 96 0 0 2 13 1 4 116 97 103 115 3 102 111 111 4 0 0)
+ (module (tag $foo (import "tags" "foo"))))
+
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 4 1 96 0 0 13 3 1 0 0 7 7 1 3 102 111 111 4 0)
+ (module (tag $foo (export "foo"))))
+
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 8 2 96 0 0 96 0 1 127 3 2 1 1 13 5 2 0 0 0 0 10
+        17 1 15 0 6 127 8 0 7 1 65 42 25 65 205 0 11 11)
+ (module
+  (tag $foo)
+  (tag $bar)
+  (func (result i32)
+        (try (result i32)
+             (do (throw $foo))
+             (catch $bar (i32.const 42))
+             (catch_all (i32.const 77))))))
+
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 9 2 96 1 127 0 96 0 1 127 3 2 1 1 13 3 1 0 0 10
+        26 1 24 0 6 127 6 64 65 197 0 8 0 24 0 0 7 0 65 42 106 25 65 205 0 11 11)
+ (module
+  (tag $foo (param i32))
+  (func (result i32)
+        (try $bloop (result i32)
+             (do (try
+                  (do (i32.const 69)
+                      (throw $foo))
+                  (delegate $bloop))
+                 (unreachable))
+             (catch $foo
+               (i32.const 42)
+               (i32.add))
+             (catch_all (i32.const 77))))))
+
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 8 2 96 0 0 96 0 1 127 3 2 1 1 13 3 1 0 0 10 24 1
+        22 0 6 127 6 127 8 0 7 0 9 0 25 0 11 7 0 65 42 25 0 11 11)
+ (module
+  (tag $foo)
+  (func (result i32)
+        (try $l1 (result i32)
+             (do (try $l2 (result i32)
+                      (do (throw $foo))
+                      (catch $foo
+                        (rethrow $l2))
+                      (catch_all (unreachable))))
+             (catch $foo
+               (i32.const 42))
+             (catch_all (unreachable))))))
+
 ;; Test name section
 (test-wat->wasm/emit-names
  #vu8(0 97 115 109 1 0 0 0 1 6 1 96 1 127 1 127 3 2 1 0 10 7 1 5 0 32 0 106 11
@@ -206,10 +265,4 @@
          (func $add1 (param $x i32) (result i32)
                (i32.add (local.get $x)))))
 
-
-(when (and (batch-mode?)
-           (or (not (zero? (test-runner-fail-count (test-runner-get))))
-               (not (zero? (test-runner-xpass-count (test-runner-get))))))
-  (exit 1))
-
-(test-end "test-wasm-assembler")
+(test-end* "test-wasm-assembler")

@@ -42,8 +42,17 @@
             invalid-ctx?
             invalid-ctx-reason
 
+            <block>
+            block?
+            block-id
+            block-type
+            block-branch-arg-types
+            block-result-types
+            block-parent
+
             initial-ctx
             push-block
+            lookup-block
             compute-stack-effect
             apply-stack-effect
             fallthrough))
@@ -78,9 +87,10 @@
   (reason invalid-ctx-reason))
 
 (define-record-type <block>
-  (make-block id branch-arg-types result-types parent)
+  (make-block id type branch-arg-types result-types parent)
   block?
   (id block-id)
+  (type block-type) ; 'block', 'loop', 'try', 'catch', etc.
   ;; If you jump to this block's label, what types do you pass?  Usually
   ;; the block results, but for loops it's the loop parameters.
   (branch-arg-types block-branch-arg-types)
@@ -131,9 +141,10 @@
                   (wasm-tables wasm)))))
   (define tags
     (list->vector
-     (map (lambda (def)
-            (cons (tag-id def) (tag-type def)))
-          (wasm-tags wasm))))
+     (append (select-imports 'tag)
+             (map (lambda (def)
+                    (cons (tag-id def) (tag-type def)))
+                  (wasm-tags wasm)))))
   (define locals
     (match func
       (($ <func>
@@ -154,15 +165,15 @@
   (match func
     (($ <func> _ ($ <type-use> _ ($ <func-sig> _ results)))
      (make-ctx (make-func-info module func)
-               (make-block #f results results #f)
+               (make-block 'func #f results results #f)
                '()))))
 
-(define* (push-block ctx id param-types result-types #:key is-loop?)
+(define (push-block ctx id type param-types result-types)
   (match ctx
     (($ <ctx> info block _)
-     (let ((branch-arg-types (if is-loop? param-types result-types)))
+     (let ((branch-arg-types (if (eq? type 'loop) param-types result-types)))
        (make-ctx info
-                 (make-block id branch-arg-types result-types block)
+                 (make-block id type branch-arg-types result-types block)
                  param-types)))))
 
 (define (peek ctx)
@@ -202,7 +213,7 @@
 (define (lookup-table ctx def)
   (ctx-info-lookup ctx func-info-tables def))
 (define (lookup-tag ctx def)
-  (type-use-sig (ctx-info-lookup ctx func-info-tags def)))
+  (ctx-info-lookup ctx func-info-tags def))
 (define (lookup-local ctx def)
   (ctx-info-lookup ctx func-info-locals def))
 
@@ -234,6 +245,23 @@
      ((block-parent block) => lp)
      (else (block-branch-arg-types block)))))
 
+(define (lookup-block ctx target)
+  (match ctx
+    ((or ($ <ctx> _ block) ($ <unreachable-ctx> _ block))
+     (if (integer? target)
+         (let lp ((block block) (target target))
+           (match block
+             (($ <block> id _ _ _ parent)
+              (if (zero? target)
+                  block
+                  (lp parent (1- target))))))
+         (let lp ((block block))
+           (match block
+             (($ <block> id _ _ _ parent)
+              (if (eq? target id)
+                  block
+                  (lp parent)))))))))
+
 (define $i8-array (canonicalize-type! (make-array-type #t 'i8)))
 (define $i16-array (canonicalize-type! (make-array-type #t 'i16)))
 
@@ -241,21 +269,7 @@
   (define (-> params results)
     (make-stack-effect params results #f))
   (define (branch-arg-types target)
-    (match ctx
-      ((or ($ <ctx> _ block) ($ <unreachable-ctx> _ block))
-       (if (integer? target)
-           (let lp ((block block) (target target))
-             (match block
-               (($ <block> id types _ parent)
-                (if (zero? target)
-                    types
-                    (lp parent (1- target))))))
-           (let lp ((block block))
-             (match block
-               (($ <block> id types _ parent)
-                (if (eq? target id)
-                    types
-                    (lp parent)))))))))
+    (block-branch-arg-types (lookup-block ctx target)))
   (define (block-stack-effect type)
     (match type
       (#f (-> '() '()))
@@ -299,8 +313,10 @@
         (match args
           ((tag)
            (match (lookup-tag ctx tag)
-             (($ <func-sig> (($ <param> id type) ...) ())
-              (-> type #f))))))
+             (($ <tag-type>
+                 _ ($ <type-use>
+                      _ ($ <func-sig> (($ <param> _ type) ...))))
+                (-> type #f))))))
        ('rethrow
         (-> '() #f))
        ('br
@@ -840,6 +856,6 @@
 (define (fallthrough ctx)
   (let ((types
          (match ctx
-           (($ <unreachable-ctx> _ ($ <block> _ _ types)) types)
-           (($ <ctx> _ ($ <block> _ _ types)) types))))
+           (($ <unreachable-ctx> _ ($ <block> _ _ _ types)) types)
+           (($ <ctx> _ ($ <block> _ _ _ types)) types))))
     (apply-stack-effect ctx (make-stack-effect types #f #t))))

@@ -2020,4 +2020,49 @@
                                                 (("square" . ,square)))))))
     ((wasm-instance-export-ref inst-b "main") 4)))
 
+(test-vm "try"
+         111
+         '(module
+           (tag $foo (param i32))
+           (func (export "main") (result i32)
+                 (try (result i32)
+                      (do (i32.const 42)
+                          (throw $foo))
+                      (catch $foo
+                        (i32.const 69)
+                        (i32.add))
+                      (catch_all
+                       (unreachable))))))
+
+(test-vm "try_delegate"
+         111
+         '(module
+           (tag $foo (param i32))
+           (func (export "main") (result i32)
+                 (try $bloop (result i32)
+                      (do (try
+                           (do (i32.const 69)
+                               (throw $foo))
+                           (delegate $bloop))
+                          (unreachable))
+                      (catch $foo
+                        (i32.const 42)
+                        (i32.add))
+                      (catch_all (i32.const 77))))))
+
+(test-vm "rethrow"
+         42
+         '(module
+           (tag $foo)
+           (func (export "main") (result i32)
+                 (try $l1 (result i32)
+                      (do (try $l2 (result i32)
+                               (do (throw $foo))
+                               (catch $foo
+                                 (rethrow $l2))
+                               (catch_all (unreachable))))
+                      (catch $foo
+                        (i32.const 42))
+                      (catch_all (unreachable))))))
+
 (test-end* "test-vm")

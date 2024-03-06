@@ -173,14 +173,21 @@
              (append types
                      (list (make-type #f (make-func-sig params results))))))
         (($ <type-use>) types)))
+    (define (adjoin-type-uses-from-tag-type type types)
+      (match type
+        (($ <tag-type> attribute type)
+         (adjoin-type-use type types))))
     (define (adjoin-type-uses-from-import import types)
       (match import
         (($ <import> mod name 'func id type)
          (adjoin-type-use type types))
+        (($ <import> mod name 'tag id type)
+         (adjoin-type-uses-from-tag-type type types))
         (($ <import>) types)))
     (define (adjoin-type-uses-from-tag tag types)
       (match tag
-        (($ <tag> id type) (adjoin-type-use type types))))
+        (($ <tag> id type)
+         (adjoin-type-uses-from-tag-type type types))))
     (define (adjoin-type-uses-from-func func types)
       (define (adjoin-type-use-for-block-type x types)
         (match x
@@ -248,7 +255,8 @@
                                 ('func (add-func-id! id))
                                 ('global (add-global-id! id))
                                 ('table (add-table-id! id))
-                                ('memory (add-memory-id! id)))))
+                                ('memory (add-memory-id! id))
+                                ('tag (add-tag-id! id)))))
                imports)
      (for-each (match-lambda (($ <func> id type locals body)
                               (add-func-id! id)))
@@ -402,18 +410,19 @@
           (let ((labels (cons label labels)))
             `(try ,label ,(resolve-block-type type)
                   ,(resolve-instructions body locals labels)
-                  ,(map (lambda (body)
-                          (resolve-instructions body locals labels))
+                  ,(map (match-lambda
+                          ((tag . body)
+                           (cons (resolve-tag tag)
+                                 (resolve-instructions body locals labels))))
                         catches)
-                  ,(and catch-all
-                        (resolve-instructions catch-all locals labels)))))
+                  ,(resolve-instructions catch-all locals labels))))
          (('try_delegate label type body handler)
           (let ((labels (cons label labels)))
             `(try_delegate ,label ,(resolve-block-type type)
                            ,(resolve-instructions body locals labels)
                            ,(resolve-label handler))))
-         (((and inst (or 'throw 'rethrow)) tag) `(,inst ,(resolve-tag tag)))
-         (((and inst (or 'br 'br_if)) label)
+         (((and inst 'throw) tag) `(,inst ,(resolve-tag tag)))
+         (((and inst (or 'br 'br_if 'rethrow)) label)
           `(,inst ,(resolve-label label)))
          (('br_table targets default)
           `(br_table ,(map resolve-label targets) ,(resolve-label default)))
@@ -551,7 +560,10 @@
           import)
          (($ <import> mod name 'table id ($ <table-type> limits type))
           (make-import mod name 'table id
-                       (make-table-type limits (resolve-val-type type))))))
+                       (make-table-type limits (resolve-val-type type))))
+         (($ <import> mod name 'tag id ($ <tag-type> attribute type))
+          (make-import mod name 'tag id
+                       (make-tag-type attribute (resolve-type-use type))))))
 
      (define (visit-export export)
        (match export
@@ -562,7 +574,9 @@
          (($ <export> name 'memory id)
           (make-export name 'memory (resolve-memory id)))
          (($ <export> name 'global id)
-          (make-export name 'global (resolve-global id)))))
+          (make-export name 'global (resolve-global id)))
+         (($ <export> name 'tag id)
+          (make-export name 'tag (resolve-tag id)))))
 
      (define (strip-declarative-segments elems)
        (filter (match-lambda
@@ -631,8 +645,8 @@
 
      (define (visit-tag tag)
        (match tag
-         (($ <tag> id type)
-          (make-tag id (resolve-type-use type)))))
+         (($ <tag> id ($ <tag-type> attribute type))
+          (make-tag id (make-tag-type attribute (resolve-type-use type))))))
 
      (let ((types (map visit-type types))
            (imports (map visit-import imports))

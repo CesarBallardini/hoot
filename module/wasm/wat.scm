@@ -236,6 +236,10 @@
     (match x
       (('mut vt) (make-global-type #t (parse-val-type vt)))
       (vt (make-global-type #f (parse-val-type vt)))))
+  (define (parse-tag-type x)
+    (let-values (((type x) (parse-type-use x)))
+      (match x
+        (() (make-tag-type 'exception type)))))
   (define (parse-id-or-idx x)
     (match x
       (((? id-or-idx? id) . x) (values id x))
@@ -377,8 +381,29 @@
             (finish test consequent '()))
            ((test ... ('then consequent ...) ('else alternate ...))
             (finish test consequent alternate)))))
+      (('try . body)
+       (let*-values (((label body) (parse-id body))
+                     ((type body) (parse-block-type body)))
+         (define (finish body catches catch-all)
+           `(try ,@(if label `(,label) '()) ,@(unfold-type-use type)
+                 ,@body
+                 ,@(apply append catches)
+                 catch_all ,@catch-all
+                 end))
+         (match body
+           ((('do body ...) ('delegate label))
+            `(try_delegate ,@(if label `(,label) '()) ,@(unfold-type-use type)
+                           ,@body end ,label))
+           ((('do body ...))
+            (finish body '() '()))
+           ((('do body ...) (and catches ('catch _ ...)) ...)
+            (finish body catches '()))
+           ((('do body ...) (and catches ('catch _ ...)) ... ('catch_all catch-all ...))
+            (finish body catches catch-all))
+           ((('do body ...) ('catch_all catch-all ...))
+            (finish body '() catch-all)))))
       (((and tag (or 'br 'br_if 'call 'local.get 'local.set 'local.tee
-                     'global.get 'global.set))
+                     'global.get 'global.set 'throw 'rethrow))
         idx
         . args)
        `(,@args ,tag ,idx))
@@ -510,6 +535,36 @@
             (unless (eq? block-kind 'then)
               (error "unexpected 'else'"))
             (values (reverse out) (cons 'else in)))
+           ('try
+            (let*-values (((label in) (parse-id in))
+                          ((type in) (parse-block-type in))
+                          ((body in) (parse-block in 'do)))
+              (let loop ((in in) (catches '()))
+                (match in
+                  (('catch tag . in)
+                   (let-values (((catch in) (parse-block in 'catch)))
+                     (loop in (cons (cons tag catch) catches))))
+                  (('catch_all . in)
+                   (let-values (((catch-all in) (parse-block in 'catch_all)))
+                     (lp/block label in
+                               `(,inst ,label ,type ,body
+                                       ,(reverse catches)
+                                       ,catch-all))))))))
+           ('try_delegate
+            (let*-values (((label in) (parse-id in))
+                          ((type in) (parse-block-type in))
+                          ((body in) (parse-block in 'do)))
+              (match in
+                (((? id-or-idx? id) . in)
+                 (lp/block label in `(,inst ,label ,type ,body ,id))))))
+           ('catch
+             (unless (memq block-kind '(do catch))
+               (error "unexpected 'catch'"))
+             (values (reverse out) (cons 'catch in)))
+           ('catch_all
+             (unless (memq block-kind '(do catch))
+               (error "unexpected 'catch_all'"))
+             (values (reverse out) (cons 'catch_all in)))
            ('end
             (when (eq? block-kind 'body)
               (error "unexpected 'end'"))
@@ -520,7 +575,7 @@
                (lp/inst in `(,inst ,id)))))
            ((or 'br 'br_if
                 'call 'local.get 'local.set 'local.tee 'global.get
-                'global.set)
+                'global.set 'throw 'rethrow)
             (let-values (((idx in) (parse-id-or-idx in)))
               (unless idx (error "missing idx" inst in))
               (lp/inst in `(,inst ,idx))))
@@ -692,12 +747,6 @@
         (init
          ;; Passive data segment.
          (make-data id 'passive #f #f (bytevector-concatenate init))))))
-  (define (parse-tag tag)
-    (let*-values (((id tag) (parse-id tag))
-                  ((type tag) (parse-type-use tag)))
-      (match tag
-        (() (make-tag id type))
-        (_ (error "bad tag" tag)))))
   (define (parse-start start)
     (let-values (((idx x) (parse-id-or-idx start)))
       (match x
@@ -712,7 +761,6 @@
            (exports (map parse-export exports))
            (elems (map parse-elem elems))
            (datas (map parse-data datas))
-           (tags (map parse-tag tags))
            (start (and start (parse-start start))))
        (define-syntax-rule (push! id val)
          (set! id (append! id (list val))))
@@ -809,10 +857,25 @@
                 (make-global id
                              (parse-global-type type)
                              (parse-block init 'body)))))))
+       (define (visit-tag x)
+         (let*-values (((id x) (parse-id x))
+                       ((id) (or id (fresh-id!))))
+           (let lp ((x x))
+             (match x
+               ((('export name) . x)
+                (push! exports (make-export name 'tag id))
+                (lp x))
+               ((('import mod name) . x)
+                (let ((type (parse-tag-type x)))
+                  (push! imports (make-import mod name 'tag id type))
+                  #f))
+               (_
+                (make-tag id (parse-tag-type x)))))))
        (let ((funcs (filter-map visit-func funcs))
              (tables (filter-map visit-table tables))
              (memories (filter-map visit-memory memories))
-             (globals (filter-map visit-global globals)))
+             (globals (filter-map visit-global globals))
+             (tags (filter-map visit-tag tags)))
          (make-wasm id types imports funcs tables memories globals exports
                     start elems datas tags strings custom))))))
 

@@ -100,7 +100,8 @@
                (link-table (lambda (id) #f))
                (link-memory (lambda (id) #f))
                (link-global (lambda (id) #f))
-               (link-data (lambda (id) #f)))
+               (link-data (lambda (id) #f))
+               (link-tag (lambda (id) #f)))
   (define (fold-instructions f body seed)
     (define (visit* body seed)
       (fold1 visit1 body seed))
@@ -259,7 +260,9 @@
         (($ <import> mod name 'memory id type)
          types)
         (($ <import> mod name 'global id ($ <global-type> mutable? type))
-         (visit-val-type type types)))
+         (visit-val-type type types))
+        (($ <import> mod name 'tag id ($ <tag-type> attribute type))
+         (visit-type-use type types)))
       types)
     (define (visit-table table types)
       (match table
@@ -282,7 +285,7 @@
                types)))))
     (define (visit-tag tag types)
       (match tag
-        (($ <tag> id type)
+        (($ <tag> id ($ <tag-type> attribute type))
          (visit-type-use type types))))
     (sort-types
      (fold1 visit-function funcs
@@ -295,7 +298,7 @@
                                                       types)))))))))
 
   (define (compute-imports imports funcs tables memories globals exports
-                           elems)
+                           elems tags)
     (define (function-locally-bound? label)
       (or-map (match-lambda (($ <func> id) (eqv? label id)))
               funcs))
@@ -308,6 +311,9 @@
     (define (memory-locally-bound? label)
       (or-map (match-lambda (($ <memory> id type) (eq? id label)))
               memories))
+    (define (tag-locally-bound? label)
+      (or-map (match-lambda (($ <tag> id type) (eq? id label)))
+              tags))
     (define (add-import import kind imports)
       (define (lookup name imports)
         (simple-lookup
@@ -335,6 +341,10 @@
       (if (memory-locally-bound? label)
           imports
           (add-import label 'memory imports)))
+    (define (add-imported-tag label imports)
+      (if (tag-locally-bound? label)
+          imports
+          (add-import label 'tag imports)))
     (define (visit-body body imports)
       (fold-instructions
        (lambda (inst imports)
@@ -365,6 +375,10 @@
             (add-imported-memory id imports))
            (('memory.copy dst src)
             (add-imported-memory dst (add-imported-memory src imports)))
+           (('try _ _ _ ((tags . _) ...) _)
+            (fold1 add-imported-tag tags imports))
+           (('throw tag)
+            (add-imported-tag tag imports))
            (_ imports)))
        body imports))
     (define (visit-func func imports)
@@ -388,7 +402,8 @@
            ('func (add-imported-func id imports))
            ('table (add-imported-table id imports))
            ('global (add-imported-global id imports))
-           ('memory (add-imported-memory id imports))))))
+           ('memory (add-imported-memory id imports))
+           ('tag (add-imported-tag id imports))))))
     (define (visit-elem elem imports)
       (match elem
         (($ <elem> id mode table type offset inits)
@@ -639,15 +654,43 @@
                    (fold1 visit-global globals
                           (reverse datas))))))
 
+  (define (compute-tags funcs tags)
+    (define (add-tag tag tags)
+      (define (lookup name tags)
+        (simple-lookup
+         tags
+         (($ <tag> id) (eqv? id name))))
+      (match (lookup tag tags)
+        (#f (match (link-tag tag)
+              (#f tags)
+              (tag (cons tag tags))))
+        (_ tags)))
+    (define (visit-body body tags)
+      (fold-instructions
+       (lambda (inst tags)
+         (match inst
+           (('try _ _ _ ((tags* . _) ...) _)
+            (fold1 add-tag tags* tags))
+           (('throw tag)
+            (add-tag tag tags))
+           (_ tags)))
+       body tags))
+    (define (visit-func func tags)
+      (match func
+        (($ <func> id type locals body)
+         (visit-body body tags))))
+    (reverse
+     (fold1 visit-func funcs (reverse tags))))
+
   (match wasm
     (($ <wasm> id types imports funcs tables memories globals exports
-        start elems datas tags strings custom)
+               start elems datas tags strings custom)
      ;; An export can pull in funcs, tables, globals, and memories,
      ;; possibly imported.
      ;;
-     ;; A function can pull in types, funcs, tables, globals and
-     ;; memories from the stdlib.  These fragments may be locally
-     ;; defined or imported (except for types which are always
+     ;; A function can pull in types, funcs, tables, globals,
+     ;; memories, and tags from the stdlib.  These fragments may be
+     ;; locally defined or imported (except for types which are always
      ;; locally defined).
      ;;
      ;; A table can pull in types, globals, and functions, possibly
@@ -670,8 +713,8 @@
      ;;
      ;; Therefore, to allow pieces of the stdlib to lazily pull in
      ;; other pieces of the stdlib, we do a fixed-point on the set of
-     ;; funcs, tables, and globals, then we compute memories, imports
-     ;; and types.
+     ;; funcs, tables, and globals, then we compute memories, imports,
+     ;; types, and tags.
      (let fixpoint ((funcs funcs) (tables tables) (globals globals))
        (let* ((funcs' (compute-funcs funcs tables globals exports elems))
               (tables' (compute-tables funcs' tables exports))
@@ -680,9 +723,10 @@
                   (= (length tables') (length tables))
                   (= (length globals') (length globals)))
              (let* ((datas (compute-datas funcs tables globals datas))
-                    (memories (compute-memories funcs memories exports datas)))
+                    (memories (compute-memories funcs memories exports datas))
+                    (tags (compute-tags funcs tags)))
                (let ((imports (compute-imports imports funcs tables memories
-                                               globals exports elems))
+                                               globals exports elems tags))
                      (types (compute-types types imports funcs tables globals
                                            elems tags)))
                  (make-wasm id types imports funcs tables memories globals
@@ -703,6 +747,7 @@
      (define memories (make-hash-table))
      (define globals (make-hash-table))
      (define datas (make-hash-table))
+     (define tags (make-hash-table))
 
      (for-each (match-lambda
                  ((and t ($ <type> id _)) (hashq-set! types id t))
@@ -733,6 +778,10 @@
                  ((and data ($ <data> id mode mem offset init))
                   (hashq-set! datas id data)))
                std-datas)
+     (for-each (match-lambda
+                 ((and tag ($ <tag> id type))
+                  (hashq-set! tags id tag)))
+               std-tags)
 
      (link wasm
            #:link-type (lambda (id)
@@ -745,4 +794,5 @@
            #:link-table (lambda (id) (hashq-ref tables id))
            #:link-memory (lambda (id) (hashq-ref memories id))
            #:link-global (lambda (id) (hashq-ref globals id))
-           #:link-data (lambda (id) (hashq-ref datas id))))))
+           #:link-data (lambda (id) (hashq-ref datas id))
+           #:link-tag (lambda (id) (hashq-ref tags id))))))
