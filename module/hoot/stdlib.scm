@@ -2253,9 +2253,11 @@
                           (unreachable))))))))
 
      (func $slow-< (param $a (ref eq)) (param $b (ref eq)) (result i32)
-           ,(arith-cond 'i32
+           ,(arith-cond
+             'i32
              `((call $fixnum? (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((call $fixnum? (local.get $b))
                    (i32.lt_s (i31.get_s (ref.cast i31 (local.get $a)))
                              (i31.get_s (ref.cast i31 (local.get $b)))))
@@ -2275,10 +2277,14 @@
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
                  '(else
-                   (call $die0 (string.const "$slow-<"))
+                   (call $raise-type-error
+                         (string.const "<")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((call $fixnum? (local.get $b))
                    (call $lt-big-fix
                          (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
@@ -2300,10 +2306,14 @@
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
                  '(else
-                   (call $die0 (string.const "$slow-<"))
+                   (call $raise-type-error
+                         (string.const "<")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((call $fixnum? (local.get $b))
                    (f64.lt (struct.get $flonum $val (ref.cast $flonum (local.get $a)))
                            (call $fixnum->f64 (ref.cast i31 (local.get $b)))))
@@ -2332,10 +2342,14 @@
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $a))))
                              (local.get $b)))))
                  '(else
-                   (call $die0 (string.const "$slow-<"))
+                   (call $raise-type-error
+                         (string.const "<")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((i32.or (call $fixnum? (local.get $b))
                            (i32.or (ref.test $bignum (local.get $b))
                                    (ref.test $fraction (local.get $b))))
@@ -2366,16 +2380,24 @@
                                    (call $flonum->f64
                                          (ref.cast $flonum (local.get $b))))))))
                  '(else
-                   (call $die0 (string.const "$slow-<"))
+                   (call $raise-type-error
+                         (string.const "<")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              '(else
-               (call $die0 (string.const "$slow-<"))
+               (call $raise-type-error
+                     (string.const "<")
+                     (string.const "a")
+                     (local.get $a))
                (unreachable))))
 
      (func $slow-<= (param $a (ref eq)) (param $b (ref eq)) (result i32)
-           ,(arith-cond 'i32
+           ,(arith-cond
+             'i32
              `((call $fixnum? (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((call $fixnum? (local.get $b))
                    (i32.le_s (i31.get_s (ref.cast i31 (local.get $a)))
                              (i31.get_s (ref.cast i31 (local.get $b)))))
@@ -2395,10 +2417,14 @@
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
                  '(else
-                   (call $die0 (string.const "$slow-<="))
+                   (call $raise-type-error
+                         (string.const "<=")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((call $fixnum? (local.get $b))
                    (call $le-big-fix
                          (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
@@ -2420,10 +2446,14 @@
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
                  '(else
-                   (call $die0 (string.const "$slow-<="))
+                   (call $raise-type-error
+                         (string.const "<=")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((call $fixnum? (local.get $b))
                    (f64.le (struct.get $flonum $val (ref.cast $flonum (local.get $a)))
                            (call $fixnum->f64 (ref.cast i31 (local.get $b)))))
@@ -2452,10 +2482,14 @@
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $a))))
                              (local.get $b)))))
                  '(else
-                   (call $die0 (string.const "$slow-<="))
+                   (call $raise-type-error
+                         (string.const "<=")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((i32.or (call $fixnum? (local.get $b))
                            (i32.or (ref.test $bignum (local.get $b))
                                    (ref.test $fraction (local.get $b))))
@@ -2484,16 +2518,24 @@
                              (local.get $a)
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $b))))))))
                  '(else
-                   (call $die0 (string.const "$slow-<="))
+                   (call $raise-type-error
+                         (string.const "<=")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              '(else
-               (call $die0 (string.const "$slow-<="))
+               (call $raise-type-error
+                     (string.const "<=")
+                     (string.const "a")
+                     (local.get $a))
                (unreachable))))
 
      (func $slow-= (param $a (ref eq)) (param $b (ref eq)) (result i32)
-           ,(arith-cond 'i32
+           ,(arith-cond
+             'i32
              `((call $fixnum? (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((call $fixnum? (local.get $b))
                    (i32.eq (i31.get_s (ref.cast i31 (local.get $a)))
                            (i31.get_s (ref.cast i31 (local.get $b)))))
@@ -2513,10 +2555,14 @@
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
                  '(else
-                   (call $die0 (string.const "$slow-="))
+                   (call $raise-type-error
+                         (string.const "=")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((call $fixnum? (local.get $b))
                    (call $eq-big-fix
                          (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
@@ -2538,10 +2584,14 @@
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
                  '(else
-                   (call $die0 (string.const "$slow-="))
+                   (call $raise-type-error
+                         (string.const "=")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((call $fixnum? (local.get $b))
                    (f64.eq (struct.get $flonum $val (ref.cast $flonum (local.get $a)))
                            (call $fixnum->f64 (ref.cast i31 (local.get $b)))))
@@ -2570,10 +2620,14 @@
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $a))))
                              (local.get $b)))))
                  '(else
-                   (call $die0 (string.const "$slow-="))
+                   (call $raise-type-error
+                         (string.const "=")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
-               ,(arith-cond 'i32
+               ,(arith-cond
+                 'i32
                  `((i32.or (call $fixnum? (local.get $b))
                            (i32.or (ref.test $bignum (local.get $b))
                                    (ref.test $fraction (local.get $b))))
@@ -2602,10 +2656,16 @@
                              (local.get $a)
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $b))))))))
                  '(else
-                   (call $die0 (string.const "$slow-="))
+                   (call $raise-type-error
+                         (string.const "=")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              '(else
-               (call $die0 (string.const "$slow-="))
+               (call $raise-type-error
+                     (string.const "=")
+                     (string.const "a")
+                     (local.get $a))
                (unreachable))))
 
      (func $heap-numbers-equal? (param $a (ref eq)) (param $b (ref eq))
@@ -3629,7 +3689,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $add-complex-fixnum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast i31 (local.get $a)))))))
+                                 (ref.cast i31 (local.get $a)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "+")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3660,7 +3726,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $add-complex-bignum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast $bignum (local.get $a)))))))
+                                 (ref.cast $bignum (local.get $a)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "+")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3684,7 +3756,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $add-complex-flonum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast $flonum (local.get $a)))))))
+                                 (ref.cast $flonum (local.get $a)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "+")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3702,7 +3780,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $add-complex-fracnum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast $fraction (local.get $a)))))))
+                                 (ref.cast $fraction (local.get $a)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "+")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $complex (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3724,7 +3808,19 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $add-complex-complex
                                  (ref.cast $complex (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "+")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
+             '(else
+               (call $raise-type-error
+                     (string.const "+")
+                     (string.const "a")
+                     (local.get $a))
+               (unreachable))))
 
      (func $sub (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
            ,(arith-cond
@@ -3756,7 +3852,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $sub-fixnum-complex
                                  (ref.cast i31 (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "-")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3786,7 +3888,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $sub-bignum-complex
                                  (ref.cast $bignum (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "-")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3810,7 +3918,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $sub-flonum-complex
                                  (ref.cast $flonum (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "-")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3828,7 +3942,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $sub-fracnum-complex
                                  (ref.cast $fraction (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "-")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $complex (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3850,7 +3970,19 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $sub-complex-complex
                                  (ref.cast $complex (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "-")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
+             '(else
+               (call $raise-type-error
+                     (string.const "-")
+                     (string.const "a")
+                     (local.get $a))
+               (unreachable))))
 
      (func $mul (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
            ,(arith-cond
@@ -3882,7 +4014,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $mul-complex-fixnum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast i31 (local.get $a)))))))
+                                 (ref.cast i31 (local.get $a)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "*")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3912,7 +4050,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $mul-complex-bignum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast $bignum (local.get $a)))))))
+                                 (ref.cast $bignum (local.get $a)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "*")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3943,7 +4087,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $mul-complex-flonum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast $flonum (local.get $a)))))))
+                                 (ref.cast $flonum (local.get $a)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "*")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3968,7 +4118,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $mul-complex-fracnum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast $fraction (local.get $a)))))))
+                                 (ref.cast $fraction (local.get $a)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "*")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $complex (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -3990,7 +4146,19 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $mul-complex-complex
                                  (ref.cast $complex (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "*")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
+             '(else
+               (call $raise-type-error
+                     (string.const "*")
+                     (string.const "a")
+                     (local.get $a))
+               (unreachable))))
 
      (func $div (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
            ,(arith-cond
@@ -4021,7 +4189,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $div-fixnum-complex
                                  (ref.cast i31 (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "/")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -4049,7 +4223,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $div-bignum-complex
                                  (ref.cast $bignum (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "/")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -4073,7 +4253,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $div-flonum-complex
                                  (ref.cast $flonum (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "/")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -4091,7 +4277,13 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $div-fracnum-complex
                                  (ref.cast $fraction (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "/")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
              `((ref.test $complex (local.get $a))
                ,(arith-cond
                  '((call $fixnum? (local.get $b))
@@ -4113,7 +4305,19 @@
                  '((ref.test $complex (local.get $b))
                    (return (call $div-complex-complex
                                  (ref.cast $complex (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))))))
+                                 (ref.cast $complex (local.get $b)))))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "/")
+                         (string.const "b")
+                         (local.get $b))
+                   (unreachable))))
+             '(else
+               (call $raise-type-error
+                     (string.const "/")
+                     (string.const "a")
+                     (local.get $a))
+               (unreachable))))
 
      (func $quo (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
            (local $a-i32 i32)
@@ -4165,7 +4369,10 @@
                                     (local.get $a)
                                     (call $flonum->integer (local.get $b)))))
                        (else
-                        (call $die0 (string.const "$quo/fixnum-flonum"))
+                        (call $raise-type-error
+                              (string.const "quotient")
+                              (string.const "b")
+                              (local.get $b))
                         (unreachable))))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4192,7 +4399,10 @@
                                     (local.get $a)
                                     (call $flonum->integer (local.get $b)))))
                        (else
-                        (call $die0 (string.const "$quo/bignum-flonum"))
+                        (call $raise-type-error
+                              (string.const "quotient")
+                              (string.const "b")
+                              (local.get $b))
                         (unreachable))))))
              `((ref.test $flonum (local.get $a))
                (if (ref eq)
@@ -4203,7 +4413,10 @@
                                 (call $flonum->integer (local.get $a))
                                 (local.get $b))))
                    (else
-                    (call $die0 (string.const "$quo/flonum"))
+                    (call $raise-type-error
+                          (string.const "quotient")
+                          (string.const "a")
+                          (local.get $a))
                     (unreachable))))))
 
      (func $rem (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4246,7 +4459,10 @@
                                     (local.get $a)
                                     (call $flonum->integer (local.get $b)))))
                        (else
-                        (call $die0 (string.const "$rem/fixnum-flonum"))
+                        (call $raise-type-error
+                              (string.const "remainder")
+                              (string.const "b")
+                              (local.get $b))
                         (unreachable))))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4273,7 +4489,10 @@
                                     (local.get $a)
                                     (call $flonum->integer (local.get $b)))))
                        (else
-                        (call $die0 (string.const "$rem/bignum-flonum"))
+                        (call $raise-type-error
+                              (string.const "remainder")
+                              (string.const "b")
+                              (local.get $b))
                         (unreachable))))))
              '((ref.test $flonum (local.get $a))
                (if (ref eq)
@@ -4284,7 +4503,10 @@
                                 (call $flonum->integer (local.get $a))
                                 (local.get $b))))
                    (else
-                    (call $die0 (string.const "$rem/flonum"))
+                    (call $raise-type-error
+                          (string.const "remainder")
+                          (string.const "a")
+                          (local.get $a))
                     (unreachable))))))
 
      (func $mod (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4335,7 +4557,10 @@
                                     (local.get $a)
                                     (call $flonum->integer (local.get $b)))))
                        (else
-                        (call $die0 (string.const "$mod/fixnum-flonum"))
+                        (call $raise-type-error
+                              (string.const "modulo")
+                              (string.const "b")
+                              (local.get $b))
                         (unreachable))))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4362,7 +4587,10 @@
                                     (local.get $a)
                                     (call $flonum->integer (local.get $b)))))
                        (else
-                        (call $die0 (string.const "$mod/bignum-flonum"))
+                        (call $raise-type-error
+                              (string.const "modulo")
+                              (string.const "b")
+                              (local.get $b))
                         (unreachable))))))
              '((ref.test $flonum (local.get $a))
                (if (ref eq)
@@ -4373,15 +4601,18 @@
                                 (call $flonum->integer (local.get $a))
                                 (local.get $b))))
                    (else
-                    (call $die0 (string.const "$mod/flonum"))
+                    (call $raise-type-error
+                          (string.const "modulo")
+                          (string.const "a")
+                          (local.get $a))
                     (unreachable))))))
 
      ;; Bitwise operators and shifts
 
      (func $logand (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
-           ,(arith-cond '(ref eq)
+           ,(arith-cond
              `((call $fixnum? (local.get $a))
-               ,(arith-cond '(ref eq)
+               ,(arith-cond
                  '((call $fixnum? (local.get $b))
                    (call $i32->fixnum
                          (i32.and (call $fixnum->i32 (ref.cast i31 (local.get $a)))
@@ -4394,10 +4625,13 @@
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $b)))
                                            (call $fixnum->i32 (ref.cast i31 (local.get $a)))))))
                  '(else
-                   (call $die0 (string.const "$logand"))
+                   (call $raise-type-error
+                         (string.const "logand")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
-               ,(arith-cond '(ref eq)
+               ,(arith-cond
                  '((call $fixnum? (local.get $b))
                    (call $normalize-bignum
                          (struct.new $bignum
@@ -4413,16 +4647,16 @@
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))))
                  `(else
-                   (call $die0 (string.const "$logand"))
+                   (call $raise-type-error
+                         (string.const "logand")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
-             '((ref.test $flonum (local.get $a))
-               (call $die0 (string.const "$logand"))
-               (unreachable))
-             '((ref.test $fraction (local.get $a))
-               (call $die0 (string.const "$logand"))
-               (unreachable))
              '(else
-               (call $die0 (string.const "$logand"))
+               (call $raise-type-error
+                     (string.const "logand")
+                     (string.const "a")
+                     (local.get $a))
                (unreachable))))
 
      (func $logior (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4441,7 +4675,10 @@
                                       (struct.get $bignum $val (ref.cast $bignum (local.get $b)))
                                       (call $fixnum->i32 (ref.cast i31 (local.get $a)))))))
                  '(else
-                   (call $die0 (string.const "$logior"))
+                   (call $raise-type-error
+                         (string.const "logior")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4460,16 +4697,16 @@
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))))
                  `(else
-                   (call $die0 (string.const "$logior"))
+                   (call $raise-type-error
+                         (string.const "logior")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
-             '((ref.test $flonum (local.get $a))
-               (call $die0 (string.const "$logior"))
-               (unreachable))
-             '((ref.test $fraction (local.get $a))
-               (call $die0 (string.const "$logior"))
-               (unreachable))
              '(else
-               (call $die0 (string.const "$logior"))
+               (call $raise-type-error
+                     (string.const "logior")
+                     (string.const "a")
+                     (local.get $a))
                (unreachable))))
 
      (func $logxor (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4488,7 +4725,10 @@
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $b)))
                                            (call $fixnum->i32 (ref.cast i31 (local.get $a)))))))
                  '(else
-                   (call $die0 (string.const "$logxor"))
+                   (call $raise-type-error
+                         (string.const "logxor")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4507,16 +4747,16 @@
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))))
                  `(else
-                   (call $die0 (string.const "$logxor"))
+                   (call $raise-type-error
+                         (string.const "logxor")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
-             '((ref.test $flonum (local.get $a))
-               (call $die0 (string.const "$logxor"))
-               (unreachable))
-             '((ref.test $fraction (local.get $a))
-               (call $die0 (string.const "$logxor"))
-               (unreachable))
              '(else
-               (call $die0 (string.const "$logxor"))
+               (call $raise-type-error
+                     (string.const "logxor")
+                     (string.const "a")
+                     (local.get $a))
                (unreachable))))
 
      (func $logsub (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4538,7 +4778,10 @@
                                            (call $fixnum->i32 (ref.cast i31 (local.get $a)))
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))))
                  '(else
-                   (call $die0 (string.const "$logsub"))
+                   (call $raise-type-error
+                         (string.const "logsub")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4556,17 +4799,17 @@
                                      (call $bignum-logsub-bignum
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
                                            (struct.get $bignum $val (ref.cast i31 (local.get $b)))))))
-                 `(else
-                   (call $die0 (string.const "$logsub"))
+                 '(else
+                   (call $raise-type-error
+                         (string.const "logsub")
+                         (string.const "b")
+                         (local.get $b))
                    (unreachable))))
-             '((ref.test $flonum (local.get $a))
-               (call $die0 (string.const "$logsub"))
-               (unreachable))
-             '((ref.test $fraction (local.get $a))
-               (call $die0 (string.const "$logsub"))
-               (unreachable))
              '(else
-               (call $die0 (string.const "$logsub"))
+               (call $raise-type-error
+                     (string.const "logsub")
+                     (string.const "b")
+                     (local.get $b))
                (unreachable))))
 
      (func $rsh (param $a (ref eq)) (param $b i64) (result (ref eq))

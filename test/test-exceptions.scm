@@ -87,6 +87,15 @@
                      ((assq 'b condition)))
                (raise (list (cons 'b 23))))))
 
+;; Exception thrown from stdlib
+(test-call "42"
+           (lambda (x y)
+             (with-exception-handler
+                 (lambda (exn) 42)
+               (lambda () (+ x y))
+               #:unwind? #t))
+           1 "two")
+
 (test-equal "re-entrant exception handling"
   42
   (compile-value '(let ()
