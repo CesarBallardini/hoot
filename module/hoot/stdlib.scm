@@ -1804,12 +1804,17 @@
                              (i32.sub (global.get $ret-sp) (i32.const 1))
                              (struct.get $dynprompt $handler
                                          (local.get $prompt)))
-                  (return_call $apply (i32.const 3)
-                               (global.get $apply-primitive)
-                               (global.get $values-primitive)
-                               (struct.new $pair (i32.const 0)
-                                           (local.get $cont)
-                                           (local.get $args)))))
+                  (throw $trampoline-tag
+                         (i32.const 3)
+                         (global.get $apply-primitive)
+                         (global.get $values-primitive)
+                         (struct.new $pair (i32.const 0)
+                                     (local.get $cont)
+                                     (local.get $args))
+                         (struct.get $proc $func
+                                     (ref.cast $proc
+                                               (global.get $apply-primitive)))
+                         (i32.const 1))))
              ;; Something else is on the stack; what is it?
              (if (ref.test $dynwind (local.get $dyn))
                  (then
@@ -1953,7 +1958,7 @@
                     $nv
                     (br_table $n0
                               $n1
-                              $n2 
+                              $n2
                               $n3
                               $n4
                               $n5
@@ -4953,6 +4958,14 @@
      (table ,@(maybe-import '$dyn-stack) 0 (ref null $dyn))
 
      (memory ,@(maybe-import '$raw-stack) 0)
+
+     (tag ,@(maybe-import '$trampoline-tag)
+          (param $nargs i32)
+          (param $arg0 (ref eq))
+          (param $arg1 (ref eq))
+          (param $arg2 (ref eq))
+          (param $func (ref $kvarargs))
+          (param $nreturns i32))
 
      (global ,@(maybe-import '$arg3) (mut (ref eq)) ,@maybe-init-i31-zero)
      (global ,@(maybe-import '$arg4) (mut (ref eq)) ,@maybe-init-i31-zero)

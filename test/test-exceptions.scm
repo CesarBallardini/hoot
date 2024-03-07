@@ -18,7 +18,9 @@
 ;;;
 ;;; Code:
 
-(use-modules (srfi srfi-64)
+(use-modules (hoot compile)
+             (hoot reflect)
+             (srfi srfi-64)
              (test utils))
 
 (test-begin "test-exceptions")
@@ -84,5 +86,26 @@
                      ((assq 'a condition) => cdr)
                      ((assq 'b condition)))
                (raise (list (cons 'b 23))))))
+
+(test-equal "re-entrant exception handling"
+  42
+  (compile-value '(let ()
+                    (define-foreign callback
+                      "host" "callback"
+                      (ref null extern) -> none)
+                    (with-exception-handler (lambda (exn) 42)
+                      (lambda ()
+                        (callback
+                         (procedure->external
+                          (lambda () (error "uh oh")))))
+                      #:unwind? #t))
+                 #:imports `(,@%default-program-imports
+                             (hoot exceptions)
+                             (hoot ffi))
+                 #:wasm-imports
+                 `(("host" .
+                    (("callback" .
+                      ,(lambda (proc)
+                         (proc))))))))
 
 (test-end* "test-exceptions")
