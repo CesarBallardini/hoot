@@ -2065,4 +2065,32 @@
                         (i32.const 42))
                       (catch_all (unreachable))))))
 
+(test-equal "throw across instances"
+  111
+  (let* ((wat-a '(module
+                  (tag $err (export "err") (param i32))
+                  (func (export "foo") (param $x i32)
+                        (throw $err (local.get $x)))))
+         (wat-b '(module
+                  (tag $err (import "other" "err") (param i32))
+                  (func $foo (import "other" "foo") (param i32))
+                  (func (export "main") (param $x i32) (result i32)
+                        (try (result i32)
+                         (do (call $foo (local.get $x))
+                             (unreachable))
+                         (catch $err
+                           (i32.const 69)
+                           (i32.add))
+                         (catch_all (unreachable))))))
+         (wasm-a (wat->wasm* wat-a))
+         (wasm-b (wat->wasm* wat-b))
+         (inst-a (instantiate-wasm (validate-wasm wasm-a)))
+         (err (wasm-instance-export-ref inst-a "err"))
+         (foo (wasm-instance-export-ref inst-a "foo"))
+         (inst-b (instantiate-wasm (validate-wasm wasm-b)
+                                   #:imports `(("other" .
+                                                (("err" . ,err)
+                                                 ("foo" . ,foo)))))))
+    ((wasm-instance-export-ref inst-b "main") 42)))
+
 (test-end* "test-vm")
