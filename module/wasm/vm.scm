@@ -845,7 +845,8 @@ binary, or an input port from which a WASM binary is read."
 (define-exception-type &wasm-exception &wasm-error
   make-wasm-exception
   wasm-exception?
-  (tag wasm-exception-tag))
+  (tag wasm-exception-tag)
+  (args wasm-exception-args))
 
 (define-record-type <wasm-tag>
   (make-wasm-tag type)
@@ -1513,6 +1514,7 @@ binary, or an input port from which a WASM binary is read."
     (('try _ _ body catches catch-all)
      (define (handler exn)
        (let ((tag (wasm-exception-tag exn)))
+         (push-all (wasm-exception-args exn))
          ;; Look for a matching catch block.
          (let loop ((catches catches) (i 1))
            (match catches
@@ -1542,7 +1544,10 @@ binary, or an input port from which a WASM binary is read."
        #:unwind? #t
        #:unwind-for-type &wasm-exception))
     (('throw tag-idx)
-     (raise-exception (make-wasm-exception (tag-ref tag-idx))))
+     (let* ((tag (tag-ref tag-idx))
+            (nargs (length (func-sig-params (wasm-tag-type tag)))))
+       (raise-exception
+        (make-wasm-exception tag (pop-n nargs)))))
     (('rethrow l)
      (raise-exception (assq-ref exns (list-ref blocks l))))
     ;; Parametric:
