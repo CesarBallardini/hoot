@@ -1279,14 +1279,528 @@ A user-defined structure.
 @node Scheme reference
 @chapter Scheme reference
 
-In addition to supporting standard Scheme and Guile-specific features,
-Hoot includes some of its own Scheme extensions.  This chapter
-documents the APIs of these extensions.
+In addition to supporting standard Scheme features, Hoot includes many
+of its own extensions.  This chapter documents the APIs of these
+extensions.
 
 @menu
+* Boxes::                         Mutable cells that store a single object.
+* Atomics::                       Atomic boxes.
+* Bitvectors::                    Sequences of bits.
+* Bytevectors::                   Sequences of bytes.
+* Control::                       Delimited continuations.
+* Exceptions::                    Error handling.
+* Fluids::                        Dynamic state.
+* Parameters::                    Dynamic variables.
 * Hash tables::                   Mutable key/value data structures.
+* Records::                       Extensions to standard records.
+* Pattern matching::              Object destructuring.
 * Foreign function interface::    Call host functions from Scheme.
 @end menu
+
+@node Boxes
+@section Boxes
+
+The @code{(hoot boxes)} module provides boxes, which are single-value,
+mutable cells.
+
+@deffn {Procedure} make-box init
+Return a new box with an initial stored value of @var{init}.
+@end deffn
+
+@deffn {Procedure} box-ref box
+Return the value stored within @var{box}.
+@end deffn
+
+@deffn {Procedure} box-set! box val
+Set the stored value of @var{box} to @var{val}.
+@end deffn
+
+@node Atomics
+@section Atomics
+
+The @code{(hoot atomics)} module provides an API compatible with
+Guile's @code{(ice-9 atomic)} module.  Atomic operations allow for
+concurrent access to a resource form many threads without the need to
+use thread synchronization constructs like mutexes.  Currently,
+WebAssembly assumes single-threaded execution, making atomicity
+trivial.  See @inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Atomics.html,
+the Guile manual}, @ref{Atomics,,,Guile Reference}} for more detailed
+information.
+
+@deffn {Procedure} make-atomic-box init
+Return a new atomic box with an initial stored value of @var{init}.
+@end deffn
+
+@deffn {Procedure} atomic-box-ref box
+Return the value stored within the atomic box @var{box}.
+@end deffn
+
+@deffn {Procedure} atomic-box-set! box val
+Store @var{val} into the atomic box @var{box}.
+@end deffn
+
+@deffn {Procedure} atomic-box-swap! box val
+Store @var{val} into the atomic box @var{box}, and return the value
+that was previously stored in the box.
+@end deffn
+
+@deffn {Procedure} atomic-box-compare-and-swap! box expected desired
+If the value of the atomic box @var{box} is the same as @var{expected}
+(in the sense of @code{eq?}), replace the contents of the box with
+@var{desired}.  Otherwise, the box is not updated.  Return the
+previous value of the box in either case.  You can know if the swap
+worked by checking if the return value is @code{eq?} to
+@var{expected}.
+@end deffn
+
+@node Bitvectors
+@section Bitvectors
+
+The @code{(hoot bitvectors)} module provides bitvectors, which are
+tightly packed arrays of booleans.
+
+@deffn {Procedure} make-bitvector len [fill #f]
+Return a new bitvector of @var{len} bits with all bits initialized to
+@var{fill}.
+@end deffn
+
+@deffn {Procedure} bitvector? obj
+Return @code{#t} if @var{obj} is a bitvector.
+@end deffn
+
+@deffn {Procedure} bitvector-length bv
+Return the length of the bitvector @var{bv}.
+@end deffn
+
+@deffn {Procedure} bitvector-ref bv i
+Return the boolean value of bit @var{i} in the bitvector @var{bv}.
+@end deffn
+
+@deffn {Procedure} bitvector-set-bit! bv i
+Set the bit @var{i} in the bitvector @var{bv} to @code{#t}.
+@end deffn
+
+@node Bytevectors
+@section Bytevectors
+
+The @code{(hoot bytevectors)} module provides some of the R6RS
+bytevectors API.  Bytevectors are sequences of bytes that are useful
+for low-level manipulation of binary data.
+
+@deffn {Procedure} make-bytevector len [init 0]
+Return a new bytevector of @var{len} bytes with all bytes initialized
+to @var{init}.
+@end deffn
+
+@deffn {Procedure} bytevector [byte ...]
+Return a new bytevector containing the sequence @var{byte} @dots{}.
+@end deffn
+
+@deffn {Procedure} bytevector? obj
+Return @code{#t} if @var{obj} is a bytevector.
+@end deffn
+
+@deffn {Procedure} bytevector-length bv
+Return the length of @var{bv} in bytes.
+@end deffn
+
+@deffn {Procedure} bytevector-copy bv [start 0] [end (bytevector-length bv)]
+Return a new bytevector that is a copy of the bytevector @var{bv} from
+byte index @var{start} to @var{end}.  @var{start} must be less than or
+equal to @var{end}.
+@end deffn
+
+@deffn {Procedure} bytevector-copy! to at from [start 0] [end (bytevector-length from)]
+Copy the subsection of bytevector @var{from}, defined by the byte
+range [@var{start}, @var{end}), into the bytevector @var{from}.
+@end deffn
+
+@deffn {Procedure} bytevector-append [bv ...]
+Return a new bytevector that concatenates all the input bytevectors
+@var{bv} @dots{} in the order given.
+@end deffn
+
+@deffn {Procedure} bytevector-concatenate bvs
+Return a new bytevector that concatenates all of the bytevectors in
+the list @var{bvs}.
+@end deffn
+
+@deffn {Procedure} bytevector-concatenate-reverse bvs
+Return a new bytevector that concatenates all of the bytevectors in
+the list @var{bvs} in reverse order.
+@end deffn
+
+@deffn {Procedure} bytevector-u8-ref bv index
+@deffnx {Procedure} bytevector-s8-ref bv index
+@deffnx {Procedure} bytevector-u16-native-ref bv index
+@deffnx {Procedure} bytevector-s16-native-ref bv index
+@deffnx {Procedure} bytevector-u32-native-ref bv index
+@deffnx {Procedure} bytevector-s32-native-ref bv index
+@deffnx {Procedure} bytevector-u64-native-ref bv index
+@deffnx {Procedure} bytevector-s64-native-ref bv index
+Return the N-bit signed or unsigned integer from the bytevector
+@var{bv} at @var{index} using the host's native endianness.
+@end deffn
+
+@deffn {Procedure} bytevector-ieee-single-native-ref bv index
+@deffnx {Procedure} bytevector-ieee-double-native-ref bv index
+Return the single or double precision IEEE floating piont number from
+the bytevector @var{bv} at @var{index} using the host's native
+endianness.
+@end deffn
+
+@deffn {Procedure} bytevector-u8-set! bv index x
+@deffnx {Procedure} bytevector-s8-set! bv index x
+@deffnx {Procedure} bytevector-u16-native-set! bv index x
+@deffnx {Procedure} bytevector-s16-native-set! bv index x
+@deffnx {Procedure} bytevector-u32-native-set! bv index x
+@deffnx {Procedure} bytevector-s32-native-set! bv index x
+@deffnx {Procedure} bytevector-u64-native-set! bv index x
+@deffnx {Procedure} bytevector-s64-native-set! bv index x
+Store @var{x} as an N-bit signed or unsigned integer in the bytevector
+@var{bv} at @var{index} using the host's native endianness.
+@end deffn
+
+@deffn {Procedure} bytevector-ieee-single-native-set! bv index x
+@deffnx {Procedure} bytevector-ieee-double-native-set! bv index x
+Store @var{x} as a single or double precision IEEE floating piont
+number in the bytevector @var{bv} at @var{index} using the host's
+native endianness.
+@end deffn
+
+@node Control
+@section Control
+
+The @code{(hoot control)} module provides an interface for Guile's
+delimited continuation facility known as ``prompts'' and some of the
+@code{(ice-9 control)} API.  See @inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Prompts.html,
+the Guile manual}, @ref{Prompts,,,Guile Reference}} for more detailed
+information.
+
+@deffn {Procedure} make-prompt-tag [stem ``prompt'']
+Return a new prompt tag that incorporates the value of @var{stem}.  A
+prompt tag is simply a unique object.
+@end deffn
+
+@deffn {Procedure} call-with-prompt tag body handler
+Call the procedure @var{body}, a procedure of 0 arguments or
+``thunk'', within the context of a prompt marked with @var{tag}.
+Should this prompt be aborted via @code{abort-to-prompt}, the
+procedure @var{handler} is called.  The @var{handler} procedure
+receives as arguments a continuation object and any additional
+arguments that were passed to @code{abort-to-prompt}.
+@end deffn
+
+@deffn {Procedure} abort-to-prompt tag [val ...]
+Unwind the dynamic and control context to the nearest prompt named
+@var{tag}, so passing the additional values @var{val} @dots{}
+@end deffn
+
+@deffn {Procedure} default-prompt-tag
+Return the default prompt tag.
+@end deffn
+
+@deffn {Procedure} default-prompt-handler
+Return the default prompt handler procedure.
+@end deffn
+
+Note that both @code{default-prompt-tag} and
+@code{default-prompt-handler} are parameters, so their values may be
+modified by using @code{parameterize}. @xref{Parameters} for more
+information.
+
+@deffn {Syntax} % expr
+@deffnx {Syntax} % expr handler
+@deffnx {Syntax} % tag expr handler
+Syntactic sugar for @code{call-with-prompt}.  Evaluate @var{expr} in
+the context of a prompt.  If @var{tag} is ommitted, the default prompt
+tag will be used.  If @var{handler} is omitted, the default prompt
+handler will be used.
+@end deffn
+
+@node Exceptions
+@section Exceptions
+
+@node Exception types
+@subsection Exception types
+
+The @code{(hoot exceptions)} module implements Guile's exception API.
+See @inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Exceptions.html,
+the Guile manual}, @ref{Exceptions,,,Guile Reference}} for more
+detailed information.
+
+@deffn {Procedure} make-exception exceptions
+Return an exception object composed of @var{exceptions}, a list of
+simple and/or compound exceptions.
+@end deffn
+
+@deffn {Procedure} exception? obj
+Return @code{#t} if @var{obj} is an exception object.
+@end deffn
+
+Below are the built-in exception types and their respective
+constructors, predicates, and accessors.
+
+@deftp {Exception Type} &exception
+@end deftp
+@deffn {Procedure} simple-exception? obj
+@end deffn
+
+@deftp {Exception Type} &compound-exception
+@end deftp
+@deffn {Procedure} make-compound-exception components
+@deffnx {Procedure} compound-exception? obj
+@deffnx {Procedure} compound-exception-components compound-exception
+@end deffn
+
+@deftp {Exception Type} &message
+@end deftp
+@deffn {Procedure} make-exception-with-message message
+@deffnx {Procedure} exception-with-message? obj
+@deffnx {Procedure} exception-message exception
+@end deffn
+
+@deftp {Exception Type} &warning
+@end deftp
+
+@deffn {Procedure} make-warning
+@deffnx {Procedure} warning? obj
+@end deffn
+
+@deftp {Exception Type} &serious
+@end deftp
+
+@deffn {Procedure} make-serious-exception
+@deffnx {Procedure} serious-exception? obj
+@end deffn
+
+@deftp {Exception Type} &error
+@end deftp
+
+@deffn {Procedure} make-error
+@deffnx {Procedure} error? obj
+@end deffn
+
+@deftp {Exception Type} &violation
+@end deftp
+
+@deffn {Procedure} make-violation
+@deffnx {Procedure} violation? obj
+@end deffn
+
+@deftp {Exception Type} &assertion
+@end deftp
+
+@deffn {Procedure} make-assertion-violation
+@deffnx {Procedure} assertion-violation? obj
+@end deffn
+
+@deftp {Exception Type} &arity-violation
+@end deftp
+
+@deffn {Procedure} make-arity-violation
+@deffnx {Procedure} arity-violation? obj
+@end deffn
+
+@deftp {Exception Type} &implementation-restriction
+@end deftp
+
+@deffn {Procedure} make-implementation-restriction-violation
+@deffnx {Procedure} implementation-restriction-violation? obj
+@end deffn
+
+@deftp {Exception Type} &failed-type-check
+@end deftp
+
+@deffn {Procedure} make-failed-type-check predicate
+@deffnx {Procedure} failed-type-check? obj
+@deffnx {Procedure} failed-type-check-predicate exception
+@end deffn
+
+@deftp {Exception Type} &non-continuable
+@end deftp
+
+@deffn {Procedure} make-non-continuable-violation
+@deffnx {Procedure} non-continuable-violation? obj
+@end deffn
+
+@deftp {Exception Type} &irritants
+@end deftp
+
+@deffn {Procedure} make-exception-with-irritants irritants
+@deffnx {Procedure} exception-with-irritants? obj
+@deffnx {Procedure} exception-irritants exception
+@end deffn
+
+@deftp {Exception Type} &origin
+@end deftp
+
+@deffn {Procedure} make-exception-with-origin origin
+@deffnx {Procedure} exception-with-origin? obj
+@deffnx {Procedure} exception-origin exception
+@end deffn
+
+@deftp {Exception Type} &lexical
+@end deftp
+
+@deffn {Procedure} make-lexical-violation
+@deffnx {Procedure} lexical-violation? obj
+@end deffn
+
+@deftp {Exception Type} &i/o
+@end deftp
+
+@deffn {Procedure} make-i/o-error
+@deffnx {Procedure} i/o-error?
+@end deffn
+
+@deftp {Exception Type} &i/o-line-and-column
+@end deftp
+
+@deffn {Procedure} make-i/o-line-and-column-error line column
+@deffnx {Procedure} i/o-line-and-column-error? obj
+@deffnx {Procedure} i/o-error-line exception
+@deffnx {Procedure} i/o-error-column exception
+@end deffn
+
+@deftp {Exception Type} &i/o-filename
+@end deftp
+
+@deffn {Procedure} make-i/o-filename-error filename
+@deffnx {Procedure} i/o-filename-error? obj
+@deffnx {Procedure} i/o-error-filename exception
+@end deffn
+
+@deftp {Exception Type} &i/o-not-seekable
+@end deftp
+
+@deffn {Procedure} make-i/o-not-seekable-error
+@deffnx {Procedure} i/o-not-seekable-error? obj
+@end deffn
+
+@deftp {Exception Type} &i/o-port
+@end deftp
+
+@deffn {Procedure} make-i/o-port-error port
+@deffnx {Procedure} i/o-port-error? obj
+@deffnx {Procedure} i/o-error-port exception
+@end deffn
+
+@node Raising and handling exceptions
+@subsection Raising and handling exceptions
+
+The @code{(hoot errors)} module provides procedures for raising and
+handling exceptions.
+
+@deffn {Procedure} raise exception
+Raise the non-continuable exception @var{exception} by invoking the
+current exception handler.
+@end deffn
+
+@deffn {Procedure} raise-continuable exception
+Raise the continuable exception @var{exception} by invoking the
+current exception handler.
+@end deffn
+
+@deffn {Procedure} raise-exception exception [#:continuable? #f]
+Raise the exception @var{exception} by invoking the current exception
+handler.  When @var{continuable?} is @code{#t}, the raised exception
+is continuable.
+@end deffn
+
+@deffn {Procedure} with-exception-handler handler thunk [#:unwind? #f]
+Call @var{thunk}, a procedure of zero arguments, in a context where
+@var{handler}, a procedure of one argument, is the current exception
+handler.  If an exception is raised then @var{handler} will be called
+with the exception obect.
+
+When @var{unwind?} is @code{#t}, the stack will be unwound before
+@var{handler} is called.  The default behavior is not to unwind.  When
+the stack is not unwound, it is up to @var{handler} to properly manage
+control flow.  Control is allowed to fallthrough @var{handler} and
+resume from where the exception was raised only if the raised
+exception is @emph{continuable}.  For non-continuable exceptions,
+@var{handler} should abort to some prompt (@xref{Control}) to escape
+the exception handling context.
+
+@end deffn
+
+@node Fluids
+@section Fluids
+
+A fluid is a variable whose value is associated with the dynamic
+extent of a procedure call.  The @code{(hoot fluids)} module
+implements Guile's fluid API.  See @inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Fluids-and-Dynamic-States.html,
+the Guile manual}, @ref{Fluids and Dynamic States,,,Guile Reference}}
+for more detailed information.
+
+@deffn {Procedure} make-fluid [default #f]
+Return a new fluid whose initial value is @var{default}.
+@end deffn
+
+@deffn {Procedure} fluid-ref fluid
+Return the value currently stored within @var{fluid}.
+@end deffn
+
+@deffn {Procedure} fluid-set! fluid val
+Set the contents of @var{fluid} to @var{val}.
+@end deffn
+
+@deffn {Procedure} with-fluid* fluid val thunk
+Call @var{thunk}, a procedure of zero arguments, in a context where
+the @var{fluid} is set to @var{val}.  When control leaves the dynamic
+extent of @var{thunk}, @var{fluid} is set back to its previous value.
+@end deffn
+
+@deffn {Syntax} with-fluids ((fluid value) ...) body1 body2 ...
+Evaluate @var{body1} @var{body2} @dots{} in a context where each
+@var{fluid} is set to its respective @var{value}.
+@end deffn
+
+@node Parameters
+@section Parameters
+
+Parameters are Guile's facility for dynamically bound variables.
+While parameters are part of the default Guile environment, in Hoot
+they are provided by the @code{(hoot parameters)} module.  See
+@inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Parameters.html,
+the Guile manual}, @ref{Parameters,,,Guile Reference}} for more
+detailed information.
+
+A parameter is a procedure.  To retrieve the value of a parameter,
+call it with zero arguments.  To set a new value, call it with one
+argument.
+
+@lisp
+(define counter (make-parameter 0))
+(counter)    ; => 0
+(counter 1)
+(counter)    ; => 1
+(parameterize ((counter 2))
+  (counter)) ; => 2
+(counter)    ; => 1
+@end lisp
+
+@deffn {Procedure} make-parameter init [conv (lambda (x) x)]
+Return a new parameter whose initial value is @var{(conv init)}.
+@var{conv} is a procedure of one argument that transforms an incoming
+value into the value that is actually stored within the parameter.
+The default @var{conv} is an identity function that applies no
+transformation at all.
+@end deffn
+
+@deffn {Syntax} parameterize ((parameter value) ...) body1 body2 ...
+Evaluate @var{body1} @var{body2} @dots{} in a context where each
+@var{parameter} is set to its respective @var{value}.  When control
+leaves the dynamic extent of the body, each @var{parameter} is set
+back to its previous value.
+@end deffn
 
 @node Hash tables
 @section Hash tables
@@ -1380,6 +1894,118 @@ overwriting any previous association that may have existed.
 @deffn {Procedure} weak-key-hashtable-delete! hashtable key
 Remove the association with @var{key} in @var{hashtable}, if one
 exists.
+@end deffn
+
+@node Records
+@section Records
+
+Hoot extends the R7RS @code{define-record-type} form with additional
+features such as inheritance and opaque types.
+
+@deffn {Syntax} define-record-type name constructor predicate @
+       (field field-ref [field-set]) ... @
+       [#:printer] [#:parent] [#:uid] [#:extensible? #t] [#:opaque? #f] @
+       [#:allow-duplicate-field-names? #f]
+
+Define a new record type descriptor bound to @var{name}.  Define a
+constructor procedure bound to @var{constructor} and a predicate
+procedure bound to @var{predicate}.  For each @var{field}, define an
+accessor procedure @var{field-ref} and, optionally, a modifier
+procedure @var{field-set}.
+
+The record type will inherit from the record type descriptor bound to
+@var{parent}, as long as @var{parent} is extensible.  By default,
+record types are extensible.  A record type may be marked as ``final''
+by passing an @var{extensible?} flag of @code{#f}.
+
+When @var{opaque?} is @code{#t}, instances of this record type will be
+compared for equality by identity @emph{only}.  This means that
+@code{(equal? a b)} only returns @code{#t} when @code{a} and @code{b}
+reference the same instance of the record type.  In other words, they
+must be @code{eq?}.  The default behavior is to perform deep
+structural equality checking by comparing record fields.
+
+When @var{printer} is specified, that procedure will be used when
+printing instances of this record type rather than the default
+printer.
+
+@var{uid} should be a unique identifier that will be associated with
+the record type when specified.  Record types have no unique id by
+default.
+
+When @var{allow-duplicate-field-names?} is @code{#t}, field names may
+appear more than once in the fields section.
+
+@end deffn
+
+@node Pattern matching
+@section Pattern matching
+
+The @code{(hoot match)} module provides a @code{match} form that
+supports a subset of what Guile's @code{(ice-9 match)} can do.  See
+@inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Pattern-Matching.html,
+the Guile manual}, @ref{Pattern Matching,,,Guile Reference}} for more
+detailed information.
+
+@deffn {Syntax} match exp clause1 clause2 ...
+Match object @var{exp} against the patterns in @var{clause1}
+@var{clause2} @dots{} in the order in which they appear.  Return the
+value produced by the first matching clause.  If no clause matches,
+throw a match error.
+
+Each clause has the form @code{(pattern body1 body2 ...)}.
+
+The following patterns are supported:
+
+@table @code
+
+@item identifier
+Matches anything and binds @code{identifier}.
+
+@item _
+Matches anything.
+
+@item ()
+Matches the empty list.
+
+@item #t
+Matches @code{#t}.
+
+@item #f
+Matches @code{#f}.
+
+@item 'symbol
+Matches a symbol.
+
+@item fixnum
+Matches a fixnum such as @code{42}.
+
+@item (not pattern)
+Matches if sub-pattern does not match.
+
+@item (and pattern ...)
+Matches if every sub-pattern matches.
+
+@item (or pattern ...)
+Matches if any sub-pattern matches.
+
+@item (? predicate)
+Matches if @code{(predicate exp)} returns true.
+
+@item (? predicate identifier)
+Matches if @code{(predicate exp)} returns true and binds
+@code{identifier}.
+
+@item (car-pattern . cdr-pattern)
+Matches a pair if the car/cdr match their respective sub-patterns.
+
+@item #(pattern ...)
+Matches a vector of n elements if each element matches its respective
+sub-pattern.
+
+@end table
+
 @end deffn
 
 @node Foreign function interface
@@ -2629,7 +3255,7 @@ name on a separate line:
   ...)
 @end lisp
 
-@defvar {Variable} current-instruction-listener
+@defvar current-instruction-listener
 The current instruction observation hook which is invoked
 @emph{before} each instruction evaluation.  Must be a procedure that
 accepts the following arguments:
