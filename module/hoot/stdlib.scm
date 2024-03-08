@@ -2029,8 +2029,12 @@
            (local.get $ret))
 
      (func $apply-to-non-list (param $tail (ref eq))
-           (call $die (string.const "$apply-to-non-list") (local.get $tail))
-           (unreachable))
+           (call $raise-runtime-error-with-message+irritants
+                 (string.const "apply to non-list")
+                 (struct.new $pair
+                             (i32.const 0)
+                             (local.get $tail)
+                             (ref.i31 (i32.const 13)))))
      (func $get-callee-code (param $callee (ref eq)) (result (ref $kvarargs))
            (call $die (string.const "$get-callee-code") (local.get $callee))
            (unreachable))
