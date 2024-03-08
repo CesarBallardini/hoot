@@ -480,6 +480,20 @@
                         (global.get $make-missing-keyword-argument-error)))
            (unreachable))
 
+     (func $raise-runtime-error-with-message+irritants
+           (param $message (ref string))
+           (param $irritants (ref eq))
+           (call $push-raise-returned-value)
+           (return_call_ref $kvarargs
+                            (i32.const 3)
+                            (global.get $make-runtime-error-with-message+irritants)
+                            (struct.new $string
+                                        (i32.const 0)
+                                        (local.get $message))
+                            (local.get $irritants)
+                            (struct.get $proc $func
+                                        (global.get $make-runtime-error-with-message+irritants))))
+
      (func $string->bignum (import "rt" "bignum_from_string")
            (param (ref string))
            (result (ref extern)))
@@ -1359,7 +1373,6 @@
                  (local.get $fluid)
                  (local.get $val)))
 
-     ;; FIXME: Better error handling if prompt not found.
      (func $find-prompt (param $tag (ref eq))
            (result (ref $dynprompt) i32)
            (local $dyn (ref $dyn))
@@ -1386,8 +1399,12 @@
                            (else (br $lp)))))
                   (br $lp))
                  (else
-                  (call $die (string.const "prompt not found")
-                        (local.get $tag)))))
+                  (call $raise-runtime-error-with-message+irritants
+                        (string.const "prompt not found")
+                        (struct.new $pair
+                                    (i32.const 0)
+                                    (local.get $tag)
+                                    (ref.i31 (i32.const 13)))))))
            (unreachable))
 
      (func $rewind
