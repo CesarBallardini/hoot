@@ -480,6 +480,19 @@
                         (global.get $make-missing-keyword-argument-error)))
            (unreachable))
 
+     (func $raise-runtime-error-with-message
+           (param $message (ref string))
+           (call $push-raise-returned-value)
+           (return_call_ref $kvarargs
+                            (i32.const 2)
+                            (global.get $make-runtime-error-with-message)
+                            (struct.new $string
+                                        (i32.const 0)
+                                        (local.get $message))
+                            (ref.i31 (i32.const 1))
+                            (struct.get $proc $func
+                                        (global.get $make-runtime-error-with-message))))
+
      (func $raise-runtime-error-with-message+irritants
            (param $message (ref string))
            (param $irritants (ref eq))
@@ -2911,9 +2924,9 @@
            (if (call $numeric-eqv?
                      (struct.get $fraction $denom (local.get $a))
                      (ref.i31 (i32.const 0)))
-               (then (call $die
-                           (string.const "division-by-zero")
-                           (local.get $a))))
+               (then
+                (call $raise-runtime-error-with-message
+                              (string.const "division by zero"))))
            (if (call $negative-integer? (struct.get $fraction $denom (local.get $a)))
                (then (local.set $a
                                 (struct.new $fraction
@@ -4354,7 +4367,8 @@
                                            (ref.cast i31 (local.get $b))))
                    (if (i32.eqz (local.get $b-i32))
                        (then
-                        (call $die0 (string.const "$quo"))
+                        (call $raise-runtime-error-with-message
+                              (string.const "division by zero"))
                         (unreachable)))
                    (local.set $a-i32
                               (i32.div_s (local.get $a-i32)
@@ -4456,7 +4470,8 @@
                                     (ref.cast i31 (local.get $b))))
                    (if (i32.eqz (local.get $b-i32))
                        (then
-                        (call $die0 (string.const "$rem"))
+                        (call $raise-runtime-error-with-message
+                              (string.const "division by zero"))
                         (unreachable)))
                    (call $i32->fixnum
                          (i32.rem_s
@@ -4545,7 +4560,8 @@
                                            (ref.cast i31 (local.get $b))))
                    (if (i32.eqz (local.get $b-i32))
                        (then
-                        (call $die0 (string.const "$mod"))
+                        (call $raise-runtime-error-with-message
+                              (string.const "division by zero"))
                         (unreachable)))
                    (local.set $tem
                               (i32.rem_s (local.get $a-i32)
