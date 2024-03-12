@@ -174,7 +174,7 @@
      (let ((branch-arg-types (if (eq? type 'loop) param-types result-types)))
        (make-ctx info
                  (make-block id type branch-arg-types result-types block)
-                 param-types)))))
+                 (reverse param-types))))))
 
 (define (peek ctx)
   (match ctx
