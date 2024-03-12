@@ -770,7 +770,9 @@
       (or (eq? sub super)
           (let lp ((sub sub))
             (match sub
+              ('any (eq? super 'any))
               ('i31 (memq super '(i31 eq any)))
+              ('eq (memq super '(eq any)))
               (($ <sub-type> _ ((= resolve-type supers) ...) (= resolve-type type))
                (or (and supers (memq super supers))
                    (lp type)))
