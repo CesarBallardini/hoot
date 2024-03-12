@@ -1118,11 +1118,19 @@ binary, or an input port from which a WASM binary is read."
                (vector-set! table-vec table-idx table)
                (loop rest global-idx func-idx memory-idx (+ table-idx 1) tag-idx))
               (x (instance-error "invalid table import" mod name x))))
-           ((($ <import> mod name 'tag _ _) . rest)
+           ((($ <import> mod name 'tag _ type) . rest)
             (match (lookup-import mod name)
               ((? wasm-tag? tag)
-               (vector-set! tag-vec tag-idx tag)
-               (loop rest global-idx func-idx memory-idx table-idx (+ tag-idx 1)))
+               (match type
+                 (($ <tag-type> 'exception ($ <type-use> idx))
+                  (let ((declared-type (vector-ref type-vec idx))
+                        (imported-type (wasm-tag-type tag)))
+                    (unless (eq? declared-type imported-type)
+                      (instance-error "imported tag signature mismatch"
+                                      mod name declared-type imported-type))
+                    (vector-set! tag-vec tag-idx tag)
+                    (loop rest global-idx func-idx memory-idx table-idx (+ tag-idx 1))))
+                 (instance-error "invalid tag type" mod name type)))
               (x (instance-error "invalid tag import" mod name x))))))
        ;; Initialize tags.
        (let loop ((tags tags)
