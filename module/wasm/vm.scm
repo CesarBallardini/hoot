@@ -322,7 +322,7 @@
        (define (lookup-block-type bt)
          (match bt
            (#f (make-func-sig '() '()))
-           ((? exact-integer? idx) (type-val (list-ref (wasm-types wasm) idx)))
+           ((? exact-integer? idx) (vector-ref types idx))
            (($ <type-use> _ sig) sig)
            (type (make-func-sig '() (list type)))))
        (define (push-block* ctx type bt)
