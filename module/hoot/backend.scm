@@ -2270,103 +2270,101 @@
       (define (emit-clause label arity kbody kalt ctx)
         (match arity
           (($ $arity req opt rest kw allow-other-keys?)
-           (when allow-other-keys? (error "allow-other-keys? unimplemented"))
-           (when (not (null? kw)) (error "kwargs unimplemented"))
            (match (intmap-ref cps kbody)
              (($ $kargs names vars)
-              (let ((nreq (length req))
-                    (nopt (length opt)))
-                (define req-vars (list-head vars nreq))
-                (define opt-vars (list-head (list-tail vars nreq) nopt))
-                (define rest-var
-                  (and rest (car (list-tail vars (+ nreq nopt)))))
-                (define (check-positional min max strict?)
-                  (define (check count test)
-                    (let ((count (if has-closure? (1+ count) count)))
+              (define nreq (length req))
+              (define nopt (length opt))
+              (define req-vars (list-head vars nreq))
+              (define opt-vars (list-head (list-tail vars nreq) nopt))
+              (define rest-var
+                (and rest (car (list-tail vars (+ nreq nopt)))))
+              (define (check-positional min max strict?)
+                (define (check count test)
+                  (let ((count (if has-closure? (1+ count) count)))
+                    `((local.get $nargs)
+                      (i32.const ,count)
+                      ,test)))
+                (let ((check-req
+                       (if (or elide-arity-check?
+                               (and (not strict?) (zero? min)))
+                           '()
+                           (check min
+                                  (if (and strict? (eqv? min max))
+                                      '(i32.ne)
+                                      '(i32.lt_u)))))
+                      (check-opt
+                       (if (or elide-arity-check?
+                               (eqv? min max) (not strict?))
+                           '()
+                           (check max '(i32.gt_u)))))
+                  (define (combine-checks a b)
+                    (cond
+                     ((null? a) b)
+                     ((null? b) a)
+                     (else `(,@a ,@b (i32.or)))))
+                  (match (combine-checks check-req check-opt)
+                    (() '())
+                    (checks
+                     `(,@checks
+                       (if #f ,void-block-type
+                           ,(if kalt
+                                (do-branch label kalt ctx)
+                                `(,(match func-name
+                                     (#f '(ref.null string))
+                                     (name
+                                      `(string.const
+                                        ,(symbol->string func-name))))
+                                  (local.get $arg0)
+                                  (return_call $raise-arity-error)))
+                           ()))))))
+              (define (init-positional min max)
+                (define (add-closure n) (if has-closure? (1+ n) n))
+                (define init-req
+                  (append-map
+                   (lambda (arg idx)
+                     (if (var-used? arg)
+                         `(,@(arg-ref idx)
+                           ,(local.set arg))
+                         '()))
+                   req-vars (iota min (add-closure 0))))
+                (define init-opt
+                  (append-map
+                   (lambda (arg idx)
+                     (if (var-used? arg)
+                         `((local.get $nargs)
+                           (i32.const ,idx)
+                           (i32.gt_u)
+                           (if #f ,scm-block-type
+                               (,@(arg-ref idx))
+                               ((i32.const 57) ; undefined
+                                (ref.i31)))
+                           ,(local.set arg))
+                         '()))
+                   opt-vars (iota (- max min) (add-closure min))))
+                (define init-rest
+                  (if (and rest-var (var-used? rest-var))
                       `((local.get $nargs)
-                        (i32.const ,count)
-                        ,test)))
-                  (let ((check-req
-                         (if (or elide-arity-check?
-                                 (and (not strict?) (zero? min)))
-                             '()
-                             (check min
-                                    (if (and strict? (eqv? min max))
-                                        '(i32.ne)
-                                        '(i32.lt_u)))))
-                        (check-opt
-                         (if (or elide-arity-check?
-                                 (eqv? min max) (not strict?))
-                             '()
-                             (check max '(i32.gt_u)))))
-                    (define (combine-checks a b)
-                      (cond
-                       ((null? a) b)
-                       ((null? b) a)
-                       (else `(,@a ,@b (i32.or)))))
-                    (match (combine-checks check-req check-opt)
-                      (() '())
-                      (checks
-                       `(,@checks
-                         (if #f ,void-block-type
-                             ,(if kalt
-                                  (do-branch label kalt ctx)
-                                  `(,(match func-name
-                                       (#f '(ref.null string))
-                                       (name
-                                        `(string.const
-                                          ,(symbol->string func-name))))
-                                    (local.get $arg0)
-                                    (return_call $raise-arity-error)))
-                             ()))))))
-                (define (init-positional min max)
-                  (define (add-closure n) (if has-closure? (1+ n) n))
-                  (define init-req
-                    (append-map
-                     (lambda (arg idx)
-                       (if (var-used? arg)
-                           `(,@(arg-ref idx)
-                             ,(local.set arg))
-                           '()))
-                     req-vars (iota min (add-closure 0))))
-                  (define init-opt
-                    (append-map
-                     (lambda (arg idx)
-                       (if (var-used? arg)
-                           `((local.get $nargs)
-                             (i32.const ,idx)
-                             (i32.gt_u)
-                             (if #f ,scm-block-type
-                                 (,@(arg-ref idx))
-                                 ((i32.const 57) ; undefined
-                                  (ref.i31)))
-                             ,(local.set arg))
-                           '()))
-                     opt-vars (iota (- max min) (add-closure min))))
-                  (define init-rest
-                    (if (and rest-var (var-used? rest-var))
-                        `((local.get $nargs)
-                          (local.get $arg0)
-                          (local.get $arg1)
-                          (local.get $arg2)
-                          (i32.const ,(add-closure max))
-                          (call $collect-rest-args)
-                          ,(local.set rest-var))
-                        '()))
-                  `(,@init-req ,@init-opt ,@init-rest))
-                (define (positional-prelude)
-                  `(,@(check-positional nreq (+ nreq nopt) (not rest))
-                    ,@(init-positional nreq (+ nreq nopt))))
-                (define (kw-prelude)
-                  (error "keyword args unimplemented"))
-                (define prelude
-                  (cond
-                   ((or allow-other-keys? (pair? kw))
-                    (kw-prelude))
-                   (else
-                    (positional-prelude))))
-                `(,@prelude
-                  ,@(do-branch label kbody ctx))))))))
+                        (local.get $arg0)
+                        (local.get $arg1)
+                        (local.get $arg2)
+                        (i32.const ,(add-closure max))
+                        (call $collect-rest-args)
+                        ,(local.set rest-var))
+                      '()))
+                `(,@init-req ,@init-opt ,@init-rest))
+              (define (positional-prelude)
+                `(,@(check-positional nreq (+ nreq nopt) (not rest))
+                  ,@(init-positional nreq (+ nreq nopt))))
+              (define (kw-prelude)
+                (error "keyword args unimplemented"))
+              (define prelude
+                (cond
+                 ((or allow-other-keys? (pair? kw))
+                  (kw-prelude))
+                 (else
+                  (positional-prelude))))
+              `(,@prelude
+                ,@(do-branch label kbody ctx)))))))
       (define (emit-cont label ctx)
         (match (intmap-ref cps label)
           (($ $kargs names vars term)
