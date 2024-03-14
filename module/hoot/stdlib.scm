@@ -1,5 +1,5 @@
 ;;; Standard library for Hoot runtime
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023,2024 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -1847,39 +1847,48 @@
                 (drop))))
 
      (func $arg-ref (param $n i32)
+           (param $arg0 (ref eq))
+           (param $arg1 (ref eq))
+           (param $arg2 (ref eq))
            (result (ref eq))
            (block
-            $arg-in-register
+            $n0
             (block
-             $n3
+             $n1
              (block
-              $n4
+              $n2
               (block
-               $n5
+               $n3
                (block
-                $n6
+                $n4
                 (block
-                 $n7
+                 $n5
                  (block
-                  $nv
-                  (br_table $arg-in-register
-                            $arg-in-register
-                            $arg-in-register
-                            $n3
-                            $n4
-                            $n5
-                            $n6
-                            $n7
-                            $nv
-                            (local.get $n)))
-                 (return (ref.as_non_null
-                          (table.get $argv (i32.sub (local.get $n) (i32.const 8))))))
-                (return (global.get $arg7)))
-               (return (global.get $arg6)))
-              (return (global.get $arg5)))
-             (return (global.get $arg4)))
-            (return (global.get $arg3)))
-           (unreachable))
+                  $n6
+                  (block
+                   $n7
+                   (block
+                    $nv
+                    (br_table $n0
+                              $n1
+                              $n2 
+                              $n3
+                              $n4
+                              $n5
+                              $n6
+                              $n7
+                              $nv
+                              (local.get $n)))
+                   (return (ref.as_non_null
+                            (table.get $argv (i32.sub (local.get $n) (i32.const 8))))))
+                  (return (global.get $arg7)))
+                 (return (global.get $arg6)))
+                (return (global.get $arg5)))
+               (return (global.get $arg4)))
+              (return (global.get $arg3)))
+             (return (local.get $arg2)))
+            (return (local.get $arg1)))
+           (return (local.get $arg0)))
 
      (func $collect-apply-args
            (param $nargs i32) (param $arg2 (ref eq))
@@ -1893,9 +1902,12 @@
                       (call $arg-ref
                             (local.tee $nargs
                                        (i32.sub (local.get $nargs)
-                                                (i32.const 1)))))
+                                                (i32.const 1)))
+                            (ref.i31 (i32.const 1))
+                            (ref.i31 (i32.const 1))
+                            (local.get $arg2)))
            (loop $lp
-             (if (i32.lt_u (i32.const 3) (local.get $nargs))
+             (if (i32.le_u (i32.const 3) (local.get $nargs))
                  (then
                   (local.set $ret
                              (struct.new
@@ -1904,13 +1916,13 @@
                               (call $arg-ref
                                     (local.tee $nargs
                                                (i32.sub (local.get $nargs)
-                                                        (i32.const 1))))
+                                                        (i32.const 1)))
+                                    (ref.i31 (i32.const 1))
+                                    (ref.i31 (i32.const 1))
+                                    (local.get $arg2))
                               (local.get $ret)))
                   (br $lp))))
-           (struct.new $pair
-                       (i32.const 0)
-                       (local.get $arg2)
-                       (local.get $ret)))
+           (local.get $ret))
 
      (func $apply-to-non-list (param $tail (ref eq))
            (call $die (string.const "$apply-to-non-list") (local.get $tail))
