@@ -114,15 +114,11 @@ such as @inlinefmtifelse{html,
 @url{https://www.gnu.org/software/guile/manual/html_node/Prompts.html,
 prompts}, @ref{Prompts,,,Guile Reference}}.
 
-Missing R7RS-small features include:
-
-@enumerate
-@item Complex numbers (constants are supported, math procedures are not)
-@item Environments and evaluation (@code{environment}, @code{eval}, etc.)
-@end enumerate
-
-Future releases will add support for all of R7RS-small and eventually
-full Guile-flavored Scheme.
+The largest missing pieces from Hoot's R7RS-small support are
+environments and evaluation (@code{environment}, @code{eval}, etc.)
+which would allow for runtime interpretation of Scheme.  Future
+releases will add support for all of R7RS-small and eventually full
+Guile-flavored Scheme.
 
 To compile Scheme to Wasm, Hoot takes advantage of several new Wasm
 proposals.  The most important of these new features are tail calls
@@ -145,10 +141,32 @@ proposal.
 @node Installation
 @section Installation
 
-The @emph{easiest} way to get up and running with Hoot is by using the
-@url{https://guix.gnu.org,GNU Guix} package manager for which we
-provide a @file{guix.scm} file ready for use with @command{guix
-shell}:
+@node Binary installation
+@subsection Binary installation
+
+Currently, Hoot is available from only one GNU/Linux distribution:
+@url{https://guix.gnu.org,GNU Guix}.  Guix may also be used as an
+additional package manager on top of another distribution such as
+Debian.
+
+If you have Guix, trying Hoot is easy:
+
+@example
+guix shell guile-next guile-hoot
+@end example
+
+This will create a temporary shell environment in which you can try
+Hoot.  It's important that the @code{guile-next} package is included
+because Hoot currently relies upon features in Guile that have not yet
+made it into a stable release.
+
+@node Building from source
+@subsection Building from source
+
+The @emph{easiest} way to get everything necessary to build Hoot is by
+using the @url{https://guix.gnu.org,GNU Guix} package manager for
+which we provide a @file{guix.scm} file ready for use with
+@command{guix shell}:
 
 @example
 cd guile-hoot/
@@ -217,7 +235,7 @@ If there is no error then congratulations!  Your setup is correct.
 Proceed to the tutorial for a crash course in how to use Hoot, or see
 later chapters for an API reference.
 
-@subsection Running the test suite
+@subsubsection Running the test suite
 
 This is entirely optional, but if you'd like further verification that
 your build is good (or perhaps you're packaging Hoot for
@@ -483,15 +501,23 @@ for full API documentation.
 
 In Guile's compiler tower, Scheme code goes through several
 transformations before being compiled to VM bytecode.  Scheme is
-lowered to @ref{Tree-IL,,,Guile Reference}, which is then lowered to
-@ref{Continuation Passing Style,,,Guile Reference}(CPS), and then
-finally to @ref{Bytecode,,,Guile Reference}.  Hoot adds an additional
+lowered to @inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Tree_002dIL.html,
+Tree-IL}, @ref{Tree-IL,,,Guile Reference}}, which is then lowered to
+@inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Continuation_002dPassing-Style.html,
+Continuation-passing style}, @ref{Continuation-Passing Style,,,Guile
+Reference}}(CPS), and then finally to @inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Bytecode.html,
+Bytecode}, @ref{Bytecode,,,Guile Reference}}.  Hoot adds an additional
 backend that compiles CPS to Wasm.
 
-Currently, Hoot does not use Guile's module system and instead peforms
-whole program compilation using a prelude that provides R7RS-small
-features (and also some Guile ones, like prompts.)  Support for
-modules will be added in a future release.
+In contrast to Guile's approach of compiling individual modules, Hoot
+is a whole-program compiler.  The user program and all imported
+modules are part of the same compilation unit and the result is a
+single Wasm binary.  Currently, Hoot uses the R6RS library system and
+does not support Guile's @code{define-module} form or R7RS style
+libraries.
 
 For hooking the Hoot compiler up to a build system such as GNU Make,
 invoke the @command{guild compile-wasm} tool:
@@ -499,27 +525,6 @@ invoke the @command{guild compile-wasm} tool:
 @example
 guild compile-wasm -o foo.wasm foo.scm
 @end example
-
-When writing Scheme intended to be compiled to the Wasm target, a
-special form called @code{%inline-wasm} is available for implementing
-a section of code in WAT rather than Scheme.  For example, here's how
-@code{port?} is implemented:
-
-@lisp
-(define (port? x)
-  (%inline-wasm '(func (param $obj (ref eq))
-                       (result (ref eq))
-                       (if (ref eq)
-                           (ref.test $port (local.get $obj))
-                           (then (ref.i31 (i32.const 17)))
-                           (else (ref.i31 (i32.const 1)))))
-                x))
-@end lisp
-
-An inline Wasm form specifies a single function using WAT expressions
-whose parameters and result types are all @code{(ref eq)}, as well as
-the Scheme variables that map to the parameters.  The compiler then
-transforms and splices the function body into the procedure.
 
 Like Guile's built-in compiler, the Hoot compiler can also be invoked
 within Scheme.  The @code{(hoot compile)} module provides the
@@ -551,8 +556,10 @@ When @var{emit-names?} is @code{#t} then human-readable names will be
 embedded in the resulting Wasm object.  By default, this is turned off
 as it greatly increases binary size.
 
-@xref{Compiling Scheme Code,,,Guile Reference} for more information
-about invoking Guile's compiler.
+@inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Compilation.html,
+See the Guile manual}, @xref{Compiling Scheme Code,,,Guile Reference}}
+for more information about invoking Guile's compiler.
 @end deffn
 
 @deffn {Procedure} read-and-compile port [#:import-abi? #f] [#:export-abi? #t] @
@@ -611,12 +618,16 @@ Invoke the load thunk of @var{module} and return the reflected
 result values.
 @end deffn
 
-@deffn {Procedure} compile-value exp [imports '()]
+@deffn {Procedure} compile-value exp [wasm-imports '()] [imports %default-program-imports]
 Compile @var{exp} and return the result.
 
-Optionally, @var{imports} may contain a 2-tier association list
-structure of imported functions, globals, tables, and memories.  See
-@code{hoot-instantiate} for an example of such a structure.
+Optionally, @var{imports} may specify a list of Scheme module names to
+import.  If unspecified, a default set of modules providing a basic
+Scheme environment will be imported.
+
+Optionally, @var{wasm-imports} may contain a 2-tier association list
+structure of imported Wasm functions, globals, tables, and memories.
+See @code{hoot-instantiate} for an example of such a structure.
 @end deffn
 
 @deffn {Procedure} compile-call proc-exp arg-exps ...
@@ -647,6 +658,8 @@ Return the Wasm instance of @var{reflector}.
 @deffn {Procedure} reflector-abi reflector
 Return the association list of ABI imports for @var{reflector}.
 @end deffn
+
+Below are the predicates and accessors for various Hoot heap types:
 
 @deffn {Procedure} hoot-object? obj
 Return @code{#t} if @var{obj} is a Hoot object.
@@ -2982,11 +2995,11 @@ the assembler or interpreter.  The resolver replaces named references
 with their respective integer identifiers, fills out the type table,
 and adjusts i32 and i64 constants into their canonical form.
 
-@deffn {Procedure} resolve-wasm mod [#:name-section? #f]
+@deffn {Procedure} resolve-wasm mod [#:emit-names? #f]
 Lower the Wasm module @var{mod} into a form that can be assembled or
 interpreted.  Returns a new Wasm module and does not modify @var{mod}.
 
-When @var{name-section?} is @code{#t}, the returned Wasm module will
+When @var{emit-names?} is @code{#t}, the returned Wasm module will
 include a name map that maps the original, human-readable names to the
 resolved integer identifiers.
 @end deffn
@@ -3101,7 +3114,7 @@ object.
 @deffn {Procedure} load-and-validate-wasm obj
 Load and validate the Wasm module within @var{obj} then return a
 validated Wasm object.  @var{obj} may be a @code{<wasm>} record as
-produced by @code{resolve-wasm}(@pxref{Resolver}), a bytevector
+produced by @code{resolve-wasm} (@pxref{Resolver}), a bytevector
 containing a Wasm binary, or an input port from which to read a Wasm
 binary.
 @end deffn
