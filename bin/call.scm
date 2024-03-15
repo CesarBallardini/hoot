@@ -1,5 +1,5 @@
 ;;; Test script to compile Scheme expressions to wasm, then apply via V8
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 
 (define d8 (or (getenv "D8") "d8"))
 (define srcdir (or (getenv "SRCDIR") (getcwd)))
+(define builddir (or (getenv "BUILDDIR") (getcwd)))
 
 (define (scope-file file-name)
   (in-vicinity srcdir file-name))
@@ -57,7 +58,7 @@
   (let lp ((form form) (files '()) (first? #t))
     (match form
       (()
-       (apply run-d8 (scope-file "test/test-call.js") "--" srcdir (reverse files)))
+       (apply run-d8 (scope-file "test/test-call.js") "--" srcdir builddir (reverse files)))
       ((x . form)
        (call-with-compiled-wasm-file
         (compile x #:import-abi? (not first?) #:export-abi? first?)
