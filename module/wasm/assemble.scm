@@ -1,5 +1,5 @@
 ;;; WebAssembly assembler
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -126,11 +126,11 @@
   (define (emit-block-type port bt)
     (match bt
       (#f (emit-u8 port #x40))
-      ((? exact-integer?) (emit-u32 port bt))
+      ((? exact-integer?) (emit-s32 port bt))
       ((or (? symbol?) ($ <ref-type>)) (emit-val-type port bt))
       (($ <type-use> #f ($ <func-sig> () ())) (emit-u8 port #x40))
       (($ <type-use> #f ($ <func-sig> () (vt))) (emit-val-type port vt))
-      (($ <type-use> idx) (emit-u32 port idx))))
+      (($ <type-use> idx) (emit-s32 port idx))))
 
   (define (emit-limits port limits)
     (match limits
