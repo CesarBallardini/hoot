@@ -2274,51 +2274,53 @@
              (($ $kargs names vars)
               (define nreq (length req))
               (define nopt (length opt))
+              (define (add-closure n) (if has-closure? (1+ n) n))
               (define req-vars (list-head vars nreq))
               (define opt-vars (list-head (list-tail vars nreq) nopt))
               (define rest-var
                 (and rest (car (list-tail vars (+ nreq nopt)))))
-              (define (check-positional min max strict?)
-                (define (check count test)
-                  (let ((count (if has-closure? (1+ count) count)))
-                    `((local.get $nargs)
-                      (i32.const ,count)
-                      ,test)))
-                (let ((check-req
-                       (if (or elide-arity-check?
-                               (and (not strict?) (zero? min)))
-                           '()
-                           (check min
-                                  (if (and strict? (eqv? min max))
-                                      '(i32.ne)
-                                      '(i32.lt_u)))))
-                      (check-opt
-                       (if (or elide-arity-check?
-                               (eqv? min max) (not strict?))
-                           '()
-                           (check max '(i32.gt_u)))))
-                  (define (combine-checks a b)
-                    (cond
-                     ((null? a) b)
-                     ((null? b) a)
-                     (else `(,@a ,@b (i32.or)))))
-                  (match (combine-checks check-req check-opt)
-                    (() '())
-                    (checks
-                     `(,@checks
-                       (if #f ,void-block-type
-                           ,(if kalt
-                                (do-branch label kalt ctx)
-                                `(,(match func-name
-                                     (#f '(ref.null string))
-                                     (name
-                                      `(string.const
-                                        ,(symbol->string func-name))))
-                                  (local.get $arg0)
-                                  (return_call $raise-arity-error)))
-                           ()))))))
+              (define strict? rest)
+              (define (check-nargs count test)
+                `((local.get $nargs)
+                  (i32.const ,(add-closure count))
+                  (,test)))
+              (define (branch-on-arity-mismatch checks)
+                `(,@checks
+                  (if #f ,void-block-type
+                      ,(if kalt
+                           (do-branch label kalt ctx)
+                           `(,(match func-name
+                                (#f '(ref.null string))
+                                (name
+                                 `(string.const
+                                   ,(symbol->string func-name))))
+                             (local.get $arg0)
+                             (return_call $raise-arity-error)))
+                      ())))
+              (define check-arity
+                (cond
+                 (elide-arity-check?
+                  (unless (zero? nopt)
+                    (error "unexpected optargs with unchecked arity"))
+                  (unless (null? kw)
+                    (error "unexpected kwargs with unchecked arity"))
+                  '())
+                 (rest
+                  (if (zero? nreq)
+                      '()
+                      (branch-on-arity-mismatch
+                       (check-nargs nreq 'i32.lt_u))))
+                 ((or allow-other-keys? (pair? kw))
+                  (error "keyword args not yet supported"))
+                 ((zero? nopt)
+                  (branch-on-arity-mismatch
+                   (check-nargs nreq 'i32.ne)))
+                 (else
+                  (branch-on-arity-mismatch
+                   `(,@(check-nargs nreq 'i32.lt_u)
+                     ,@(check-nargs (+ nreq nopt) 'i32.gt_u)
+                     (i32.or))))))
               (define (init-positional min max)
-                (define (add-closure n) (if has-closure? (1+ n) n))
                 (define init-req
                   (append-map
                    (lambda (arg idx)
@@ -2353,7 +2355,7 @@
                       '()))
                 `(,@init-req ,@init-opt ,@init-rest))
               (define (positional-prelude)
-                `(,@(check-positional nreq (+ nreq nopt) (not rest))
+                `(,@check-arity
                   ,@(init-positional nreq (+ nreq nopt))))
               (define (kw-prelude)
                 (error "keyword args unimplemented"))
