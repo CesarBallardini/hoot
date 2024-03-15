@@ -2796,6 +2796,24 @@ Return the symbolic ID of @var{tag}.
 Return the type of @var{tag}.
 @end deffn
 
+Tag types specify the function signature of the tags.  Since tags are
+not truly functions, their signatures must only have parameters and no
+results.
+
+@deffn {Procedure} tag-type? obj
+Return @code{#t} if @var{obj} is a tag type.
+@end deffn
+
+@deffn {Procedure} tag-type-attribute tag-type
+Return the symbolic attribute of @var{tag-type}.  Currently, there is
+only one valid attribute: @code{exception}.
+@end deffn
+
+@deffn {Procedure} tag-type-type tag-type
+Return the type of @var{tag-type}.  This is expected to be a type use
+object that refers to a function signature.
+@end deffn
+
 @subsection Custom sections
 
 Custom sections specify arbitrary data that is not covered by the Wasm
