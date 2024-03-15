@@ -2320,52 +2320,42 @@
                    `(,@(check-nargs nreq 'i32.lt_u)
                      ,@(check-nargs (+ nreq nopt) 'i32.gt_u)
                      (i32.or))))))
-              (define (init-positional min max)
-                (define init-req
-                  (append-map
-                   (lambda (arg idx)
-                     (if (var-used? arg)
-                         `(,@(arg-ref idx)
-                           ,(local.set arg))
-                         '()))
-                   req-vars (iota min (add-closure 0))))
-                (define init-opt
-                  (append-map
-                   (lambda (arg idx)
-                     (if (var-used? arg)
-                         `((local.get $nargs)
-                           (i32.const ,idx)
-                           (i32.gt_u)
-                           (if #f ,scm-block-type
-                               (,@(arg-ref idx))
-                               ((i32.const 57) ; undefined
-                                (ref.i31)))
-                           ,(local.set arg))
-                         '()))
-                   opt-vars (iota (- max min) (add-closure min))))
-                (define init-rest
-                  (if (and rest-var (var-used? rest-var))
-                      `((local.get $nargs)
-                        (local.get $arg0)
-                        (local.get $arg1)
-                        (local.get $arg2)
-                        (i32.const ,(add-closure max))
-                        (call $collect-rest-args)
-                        ,(local.set rest-var))
-                      '()))
-                `(,@init-req ,@init-opt ,@init-rest))
-              (define (positional-prelude)
-                `(,@check-arity
-                  ,@(init-positional nreq (+ nreq nopt))))
-              (define (kw-prelude)
-                (error "keyword args unimplemented"))
-              (define prelude
-                (cond
-                 ((or allow-other-keys? (pair? kw))
-                  (kw-prelude))
-                 (else
-                  (positional-prelude))))
-              `(,@prelude
+              (define init-req
+                (append-map
+                 (lambda (arg idx)
+                   (if (var-used? arg)
+                       `(,@(arg-ref idx)
+                         ,(local.set arg))
+                       '()))
+                 req-vars (iota nreq (add-closure 0))))
+              (define init-opt
+                (append-map
+                 (lambda (arg idx)
+                   (if (var-used? arg)
+                       `((local.get $nargs)
+                         (i32.const ,idx)
+                         (i32.gt_u)
+                         (if #f ,scm-block-type
+                             (,@(arg-ref idx))
+                             ((i32.const 57) ; undefined
+                              (ref.i31)))
+                         ,(local.set arg))
+                       '()))
+                 opt-vars (iota nopt (add-closure nreq))))
+              (define init-rest
+                (if (and rest-var (var-used? rest-var))
+                    `((local.get $nargs)
+                      (local.get $arg0)
+                      (local.get $arg1)
+                      (local.get $arg2)
+                      (i32.const ,(add-closure (+ nreq nopt)))
+                      (call $collect-rest-args)
+                      ,(local.set rest-var))
+                    '()))
+              `(,@check-arity
+                ,@init-req
+                ,@init-opt
+                ,@init-rest
                 ,@(do-branch label kbody ctx)))))))
       (define (emit-cont label ctx)
         (match (intmap-ref cps label)
