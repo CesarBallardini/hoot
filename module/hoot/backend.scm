@@ -2311,7 +2311,33 @@
                       (branch-on-arity-mismatch
                        (check-nargs nreq 'i32.lt_u))))
                  ((or allow-other-keys? (pair? kw))
-                  (error "keyword args not yet supported"))
+                  (define (prepend-nreq-check checks)
+                    (if (zero? nreq)
+                        checks
+                        `(,@(check-nargs nreq 'i32.lt_u)
+                          (if #f ,i32-block-type
+                              ((i32.const 1))
+                              ,checks))))
+                  (branch-on-arity-mismatch
+                   (prepend-nreq-check
+                    `((local.get $nargs)
+                      (local.get $arg0)
+                      (local.get $arg1)
+                      (local.get $arg2)
+                      (i32.const ,(add-closure nreq))
+                      (i32.const ,(add-closure (+ nreq nopt)))
+                      (call $compute-npositional/kwargs)
+                      ,@(if kalt
+                            `((local.tee $npos)
+                              (i32.const ,(add-closure (+ nreq nopt)))
+                              (i32.gt_u))
+                            ;; If there is no next clause, we should
+                            ;; fall through to issue an "expected a
+                            ;; keyword" error if there are too many
+                            ;; positional args instead of a more generic
+                            ;; "arity mismatch" error.
+                            `((local.set $npos)
+                              (i32.const 0)))))))
                  ((zero? nopt)
                   (branch-on-arity-mismatch
                    (check-nargs nreq 'i32.ne)))
@@ -2348,14 +2374,130 @@
                       (local.get $arg0)
                       (local.get $arg1)
                       (local.get $arg2)
-                      (i32.const ,(add-closure (+ nreq nopt)))
+                      ,(if (or allow-other-keys? (pair? kw))
+                           '(local.get $npos)
+                           `(i32.const ,(add-closure (+ nreq nopt))))
                       (call $collect-rest-args)
                       ,(local.set rest-var))
                     '()))
+              (define init-kw
+                (append-map
+                 (match-lambda
+                   ((kw name sym)
+                    (if (var-used? sym)
+                        `((i32.const 57) ; undefined
+                          (ref.i31)
+                          ,(local.set sym))
+                        '())))
+                 kw))
+              (define parse-kw
+                (match kw
+                  (() '())
+                  (((kw name sym) ...)
+                   `(;; Loop through arguments.
+                     (loop $next
+                       ,void-block-type
+                       ((local.get $npos)
+                        (local.get $nargs)
+                        (i32.lt_u)
+                        (if #f ,void-block-type
+                            ;; If there are arguments remaining, fetch
+                            ;; the next arg.
+                            ((local.get $npos)
+                             (local.get $arg0)
+                             (local.get $arg1)
+                             (local.get $arg2)
+                             (call $arg-ref)
+                             (local.tee $s0) ; the keyword
+                             ;; Advance npos.
+                             (local.get $npos)
+                             (i32.const 1)
+                             (i32.add)
+                             (local.set $npos)
+                             (ref.test ,(make-ref-type #f '$keyword))
+                             ;; If $s0 is not a keyword, raise an error,
+                             ;; unless we are collecting a rest
+                             ;; argument, in which case you do you,
+                             ;; sloppy joe.
+                             (if #f ,void-block-type
+                                 ,(if rest
+                                      '((br $next))
+                                      '((local.get $s0)
+                                        (call $raise-invalid-keyword-error)))
+                                 ())
+                             ;; Determine which keyword it corresponds
+                             ;; to.
+                             (local.get $s0)
+                             ,@(compile-constant kw)
+                             (call $keyword->idx)
+                             (local.set $i0) ; the keyword index, or -1
+                             ;; Raise an error if the keyword is
+                             ;; unrecognized, unless allow-other-keys?.
+                             ,@(cond
+                                (allow-other-keys?
+                                 ;; Consume the next argument (if any;
+                                 ;; may bump past the end) and loop.
+                                 '((local.get $npos)
+                                   (i32.const 1)
+                                   (i32.add)
+                                   (local.set $npos)
+                                   (br $next)))
+                                (else
+                                 `((local.get $i0)
+                                   (i32.const -1)
+                                   (i32.eq)
+                                   (if #f ,void-block-type
+                                       ((local.get $s0)
+                                        (call $raise-unrecognized-keyword-error))
+                                       ()))))
+                             ;; At this point the kw is recognized.
+                             ;; Require an argument.
+                             (local.get $npos) ; Flow to arg-ref.
+                             (local.get $npos) ; Flow to test.
+                             (local.get $npos)
+                             (i32.const 1)
+                             (i32.add)
+                             (local.set $npos)
+                             (local.get $nargs)
+                             (i32.eq)
+                             (if #f ,void-block-type
+                                 ((local.get $s0)
+                                  (call $raise-missing-kwarg-error))
+                                 ())
+                             ;; Get the argument.
+                             (local.get $arg0)
+                             (local.get $arg1)
+                             (local.get $arg2)
+                             (call $arg-ref)
+                             ;; The value flows into this dispatch
+                             ;; block, which figures out which local
+                             ;; variable to assign the value to.
+                             ,@(let* ((params (list (make-param #f scm-type)))
+                                      (results (list scm-type))
+                                      (sig (make-func-sig params results))
+                                      (block-type (make-type-use #f sig)))
+                                 (define nkw (length kw))
+                                 (let lp ((sym sym))
+                                   (match sym
+                                     (()
+                                      `((local.get $i0)
+                                        (br_table ,(reverse (iota (1- nkw) 1))
+                                                  0)))
+                                     ((s . sym)
+                                      `((block
+                                         #f ,block-type
+                                         ,(lp sym))
+                                        ,(local.set s)
+                                        ;; Break directly to the loop.
+                                        (br $next)))))))
+                            ;; Otherwise, fall through: we're done.
+                            ())))))))
               `(,@check-arity
                 ,@init-req
                 ,@init-opt
                 ,@init-rest
+                ,@init-kw
+                ,@parse-kw
                 ,@(do-branch label kbody ctx)))))))
       (define (emit-cont label ctx)
         (match (intmap-ref cps label)
@@ -2386,6 +2528,7 @@
       (define (type-for-named-temporary name)
         (match name
           ((or '$raw-sp '$scm-sp '$ret-sp '$dyn-sp) 'i32)
+          ('$npos 'i32)
           ((or '$i0 '$i1 '$i2) 'i32)
           ((or '$f0 '$f1 '$f2) 'f64)
           ('$str_iter (make-ref-type #f 'stringview_iter))

@@ -1846,6 +1846,29 @@
                             (local.get $diff))
                 (drop))))
 
+     (func $compute-npositional/kwargs (param $nargs i32)
+           (param $arg0 (ref eq))
+           (param $arg1 (ref eq))
+           (param $arg2 (ref eq))
+           (param $nreq i32)
+           (param $nreq+opt i32)
+           (result i32)
+           (unreachable))
+
+     (func $keyword->idx (param $kw (ref eq))
+           (param $all-kws (ref eq))
+           (result i32)
+           (unreachable))
+
+     (func $raise-invalid-keyword-error (param $kw (ref eq))
+           (unreachable))
+
+     (func $raise-unrecognized-keyword-error (param $kw (ref eq))
+           (unreachable))
+
+     (func $raise-missing-kwarg-error (param $kw (ref eq))
+           (unreachable))
+
      (func $arg-ref (param $n i32)
            (param $arg0 (ref eq))
            (param $arg1 (ref eq))
