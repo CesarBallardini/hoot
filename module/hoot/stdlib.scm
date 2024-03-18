@@ -1889,12 +1889,45 @@
            (param $nreq i32)
            (param $nreq+opt i32)
            (result i32)
-           (unreachable))
+           (local $npos i32)
+           (local.set $npos (local.get $nreq))
+           (loop $lp
+             (if (i32.lt_u (local.get $npos) (local.get $nargs))
+                 (then
+                  (if (i32.eqz
+                       (ref.test $keyword
+                                 (call $arg-ref
+                                       (local.get $npos)
+                                       (local.get $arg0)
+                                       (local.get $arg1)
+                                       (local.get $arg2))))
+                      (then
+                       (local.set $npos
+                                  (i32.add (local.get $npos) (i32.const 1)))
+                       (br $lp))))))
+           (local.get $npos))
 
      (func $keyword->idx (param $kw (ref eq))
            (param $all-kws (ref eq))
            (result i32)
-           (unreachable))
+           (local $idx i32)
+           (local $pair (ref $pair))
+           (loop $lp
+             (if (ref.test $pair (local.get $all-kws))
+                 (then
+                  (if (ref.eq (struct.get
+                               $pair $car
+                               (ref.cast $pair (local.get $all-kws)))
+                              (local.get $kw))
+                      (then (return (local.get $idx))))
+                  (local.set $all-kws
+                             (struct.get
+                              $pair $cdr
+                              (ref.cast $pair (local.get $all-kws))))
+                  (local.set $idx
+                             (i32.add (i32.const 1) (local.get $idx)))
+                  (br $lp))))
+           (i32.const -1))
 
      (func $arg-ref (param $n i32)
            (param $arg0 (ref eq))
