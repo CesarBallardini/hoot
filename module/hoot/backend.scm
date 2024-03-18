@@ -2358,7 +2358,9 @@
                 (append-map
                  (lambda (arg idx)
                    (if (var-used? arg)
-                       `((local.get $nargs)
+                       `(,(if (or allow-other-keys? (pair? kw))
+                              '(local.get $npos)
+                              '(local.get $nargs))
                          (i32.const ,idx)
                          (i32.gt_u)
                          (if #f ,scm-block-type
@@ -2415,6 +2417,7 @@
                              (i32.add)
                              (local.set $npos)
                              (ref.test ,(make-ref-type #f '$keyword))
+                             (i32.eqz)
                              ;; If $s0 is not a keyword, raise an error,
                              ;; unless we are collecting a rest
                              ;; argument, in which case you do you,
