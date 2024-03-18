@@ -276,6 +276,21 @@ object @var{exception}."
                          (make-exception-with-message
                           "wrong number of arguments")
                          (make-exception-with-irritants (list v)))))
+      (define-exception-constructor (make-invalid-keyword-error kw)
+        (make-exception (make-arity-violation)
+                        (make-exception-with-message
+                         "expected a keyword")
+                        (make-exception-with-irritants (list kw))))
+      (define-exception-constructor (make-unrecognized-keyword-error kw)
+        (make-exception (make-arity-violation)
+                        (make-exception-with-message
+                         "unexpected keyword")
+                        (make-exception-with-irritants (list kw))))
+      (define-exception-constructor (make-missing-keyword-argument-error kw)
+        (make-exception (make-arity-violation)
+                        (make-exception-with-message
+                         "keyword missing an argument")
+                        (make-exception-with-irritants (list kw))))
 
       (define-syntax-rule (initialize-globals (global type proc) ...)
         (%inline-wasm
@@ -298,5 +313,9 @@ object @var{exception}."
        ($make-runtime-error-with-message+irritants
         make-runtime-error-with-message+irritants)
        ($make-match-error make-match-error)
-       ($make-arity-error make-arity-error))))
+       ($make-arity-error make-arity-error)
+       ($make-invalid-keyword-error make-invalid-keyword-error)
+       ($make-unrecogized-keyword-error make-unrecognized-keyword-error)
+       ($make-missing-keyword-argument-error
+        make-missing-keyword-argument-error))))
    (else)))

@@ -444,6 +444,42 @@
                             (struct.get $proc $func
                                         (global.get $make-arity-error))))
 
+     (func $raise-invalid-keyword-error (param $kw (ref eq))
+           (call $push-raise-returned-value)
+           (return_call_ref
+            $kvarargs
+            (i32.const 2)
+            (global.get $make-invalid-keyword-error)
+            (local.get $kw)
+            (ref.i31 (i32.const 1))
+            (struct.get $proc $func
+                        (global.get $make-invalid-keyword-error)))
+           (unreachable))
+
+     (func $raise-unrecognized-keyword-error (param $kw (ref eq))
+           (call $push-raise-returned-value)
+           (return_call_ref
+            $kvarargs
+            (i32.const 2)
+            (global.get $make-unrecogized-keyword-error)
+            (local.get $kw)
+            (ref.i31 (i32.const 1))
+            (struct.get $proc $func
+                        (global.get $make-unrecogized-keyword-error)))
+           (unreachable))
+
+     (func $raise-missing-keyword-argument-error (param $kw (ref eq))
+           (call $push-raise-returned-value)
+           (return_call_ref
+            $kvarargs
+            (i32.const 2)
+            (global.get $make-missing-keyword-argument-error)
+            (local.get $kw)
+            (ref.i31 (i32.const 1))
+            (struct.get $proc $func
+                        (global.get $make-missing-keyword-argument-error)))
+           (unreachable))
+
      (func $string->bignum (import "rt" "bignum_from_string")
            (param (ref string))
            (result (ref extern)))
@@ -1858,15 +1894,6 @@
      (func $keyword->idx (param $kw (ref eq))
            (param $all-kws (ref eq))
            (result i32)
-           (unreachable))
-
-     (func $raise-invalid-keyword-error (param $kw (ref eq))
-           (unreachable))
-
-     (func $raise-unrecognized-keyword-error (param $kw (ref eq))
-           (unreachable))
-
-     (func $raise-missing-kwarg-error (param $kw (ref eq))
            (unreachable))
 
      (func $arg-ref (param $n i32)
@@ -4944,6 +4971,12 @@
      (global ,@(maybe-import '$make-match-error) (mut (ref $proc))
              ,@maybe-init-proc)
      (global ,@(maybe-import '$make-arity-error) (mut (ref $proc))
+             ,@maybe-init-proc)
+     (global ,@(maybe-import '$make-invalid-keyword-error) (mut (ref $proc))
+             ,@maybe-init-proc)
+     (global ,@(maybe-import '$make-unrecogized-keyword-error) (mut (ref $proc))
+             ,@maybe-init-proc)
+     (global ,@(maybe-import '$make-missing-keyword-argument-error) (mut (ref $proc))
              ,@maybe-init-proc))))
 
 (define (memoize f)

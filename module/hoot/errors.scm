@@ -33,6 +33,9 @@
           make-runtime-error-with-message+irritants
           make-match-error
           make-arity-error
+          make-invalid-keyword-error
+          make-unrecognized-keyword-error
+          make-missing-keyword-argument-error
 
           raise
           raise-continuable
@@ -77,6 +80,12 @@
     $make-match-error)
   (define-error-constructor (make-arity-error v who)
     $make-arity-error)
+  (define-error-constructor (make-invalid-keyword-error kw)
+    $make-invalid-keyword-error)
+  (define-error-constructor (make-unrecognized-keyword-error kw)
+    $make-unrecognized-keyword-error)
+  (define-error-constructor (make-missing-keyword-argument-error kw)
+    $make-missing-keyword-argument-error)
 
   (define (raise exn) (%raise-exception exn))
   (define (raise-continuable exn)

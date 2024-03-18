@@ -2462,7 +2462,7 @@
                              (i32.eq)
                              (if #f ,void-block-type
                                  ((local.get $s0)
-                                  (call $raise-missing-kwarg-error))
+                                  (call $raise-missing-keyword-argument-error))
                                  ())
                              ;; Get the argument.
                              (local.get $arg0)
