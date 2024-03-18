@@ -1887,7 +1887,6 @@
            (param $arg1 (ref eq))
            (param $arg2 (ref eq))
            (param $nreq i32)
-           (param $nreq+opt i32)
            (result i32)
            (local $npos i32)
            (local.set $npos (local.get $nreq))

@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -89,6 +89,50 @@
 (test-call "42" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))) 42)
 (test-call "52" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))) 42 10)
 
+(test-call "69" (lambda* (#:key (a 69)) a))
+(test-call "42" (lambda* (#:key (a 69)) a) #:a 42)
+(test-call "10" (lambda* (#:key (a 69)) a) #:a 42 #:a 10)
+
+(test-call "(69 69)" (lambda* (#:key (a 69) (b a)) (list a b)))
+(test-call "(42 42)" (lambda* (#:key (a 69) (b a)) (list a b)) #:a 42)
+(test-call "(10 10)" (lambda* (#:key (a 69) (b a)) (list a b)) #:a 42 #:a 10)
+
+(test-call "(69 42)" (lambda* (#:key (a 69) (b a)) (list a b)) #:b 42)
+(test-call "(42 69)" (lambda* (#:key (a 69) (b a)) (list a b)) #:a 42 #:b 69)
+(test-call "(10 42)" (lambda* (#:key (a 69) (b a)) (list a b)) #:b 42 #:a 10)
+
+(test-call "(1 2 3)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1)
+(test-call "(1 42 3)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1 42)
+(test-call "(1 2 42)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1 #:c 42)
+(test-call "(1 42 69)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1 42 #:c 69)
+
+(test-call "(1 2 3 ())"
+           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1)
+(test-call "(1 42 3 ())"
+           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42)
+(test-call "(1 2 42 (#:c 42))"
+           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 #:c 42)
+(test-call "(1 42 69 (#:c 69))"
+           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42 #:c 69)
+(test-call "(1 42 100 (#:c 69 #:c 100))"
+           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42 #:c 69 #:c 100)
+
+(test-call "(second 3)"
+           (case-lambda* ((a #:key (b 2)) (list 'first a b))
+                         ((#:key (c 3)) (list 'second c))))
+;; FIXME: this test passes with d8 but fails on the hoot VM.
+;;(test-call "(second 42)"
+;;           (case-lambda* ((a #:key (b 2)) (list 'first a b))
+;;                         ((#:key (c 3)) (list 'second c)))
+;;           #:c 42)
+(test-call "(first 10 2)"
+           (case-lambda* ((a #:key (b 2)) (list 'first a b))
+                         ((#:key (c 3)) (list 'second c))) 
+           10)
+(test-call "(first 10 20)"
+           (case-lambda* ((a #:key (b 2)) (list 'first a b))
+                         ((#:key (c 3)) (list 'second c))) 
+           10 #:b 20)
 
 ;; (test-call "9227465" (lambda (n)
 ;;                        (let fib ((n n))

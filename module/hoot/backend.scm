@@ -2297,6 +2297,21 @@
                              (local.get $arg0)
                              (return_call $raise-arity-error)))
                       ())))
+              (define compute-npos
+                (cond
+                 ((and (not allow-other-keys?) (null? kw))
+                  '())
+                 ((and (zero? nopt) (not rest))
+                  `((i32.const ,(add-closure nreq))
+                    (local.set $npos)))
+                 (else
+                  `((local.get $nargs)
+                    (local.get $arg0)
+                    (local.get $arg1)
+                    (local.get $arg2)
+                    (i32.const ,(add-closure nreq))
+                    (call $compute-npositional/kwargs)
+                    (local.set $npos)))))
               (define check-arity
                 (cond
                  (elide-arity-check?
@@ -2305,39 +2320,41 @@
                   (unless (null? kw)
                     (error "unexpected kwargs with unchecked arity"))
                   '())
+                 ((or allow-other-keys? (pair? kw))
+                  (define (maybe-branch-on-arity-mismatch checks)
+                    (if (null? checks)
+                        '()
+                        (branch-on-arity-mismatch checks)))
+                  (define (prepend-nreq-check checks)
+                    (if (zero? nreq)
+                        checks
+                        `(,@(check-nargs nreq 'i32.lt_u)
+                          ,@(if (null? checks)
+                                '()
+                                `((if #f ,i32-block-type
+                                      ((i32.const 1))
+                                      ,checks))))))
+                  (maybe-branch-on-arity-mismatch
+                   (prepend-nreq-check
+                    (cond
+                     (rest
+                      '())
+                     (kalt
+                      `((local.get $npos)
+                        (i32.const ,(add-closure (+ nreq nopt)))
+                        (i32.gt_u)))
+                     (else
+                      ;; If there is no next clause, we should
+                      ;; fall through to issue an "expected a
+                      ;; keyword" error if there are too many
+                      ;; positional args instead of a more generic
+                      ;; "arity mismatch" error.
+                      '())))))
                  (rest
                   (if (zero? nreq)
                       '()
                       (branch-on-arity-mismatch
                        (check-nargs nreq 'i32.lt_u))))
-                 ((or allow-other-keys? (pair? kw))
-                  (define (prepend-nreq-check checks)
-                    (if (zero? nreq)
-                        checks
-                        `(,@(check-nargs nreq 'i32.lt_u)
-                          (if #f ,i32-block-type
-                              ((i32.const 1))
-                              ,checks))))
-                  (branch-on-arity-mismatch
-                   (prepend-nreq-check
-                    `((local.get $nargs)
-                      (local.get $arg0)
-                      (local.get $arg1)
-                      (local.get $arg2)
-                      (i32.const ,(add-closure nreq))
-                      (i32.const ,(add-closure (+ nreq nopt)))
-                      (call $compute-npositional/kwargs)
-                      ,@(if kalt
-                            `((local.tee $npos)
-                              (i32.const ,(add-closure (+ nreq nopt)))
-                              (i32.gt_u))
-                            ;; If there is no next clause, we should
-                            ;; fall through to issue an "expected a
-                            ;; keyword" error if there are too many
-                            ;; positional args instead of a more generic
-                            ;; "arity mismatch" error.
-                            `((local.set $npos)
-                              (i32.const 0)))))))
                  ((zero? nopt)
                   (branch-on-arity-mismatch
                    (check-nargs nreq 'i32.ne)))
@@ -2346,6 +2363,17 @@
                    `(,@(check-nargs nreq 'i32.lt_u)
                      ,@(check-nargs (+ nreq nopt) 'i32.gt_u)
                      (i32.or))))))
+              (define clamp-npos
+                (if (and (or allow-other-keys? (pair? kw))
+                         (not (zero? nopt)))
+                    `((local.get $npos)
+                      (i32.const ,(add-closure (+ nreq nopt)))
+                      (i32.gt_u)
+                      (if #f ,void-block-type
+                          ((i32.const ,(add-closure (+ nreq nopt)))
+                           (local.set $npos))
+                          ()))
+                    '()))
               (define init-req
                 (append-map
                  (lambda (arg idx)
@@ -2377,7 +2405,7 @@
                       (local.get $arg1)
                       (local.get $arg2)
                       ,(if (or allow-other-keys? (pair? kw))
-                           '(local.get $npos)
+                           `(local.get $npos)
                            `(i32.const ,(add-closure (+ nreq nopt))))
                       (call $collect-rest-args)
                       ,(local.set rest-var))
@@ -2495,7 +2523,9 @@
                                         (br $next)))))))
                             ;; Otherwise, fall through: we're done.
                             ())))))))
-              `(,@check-arity
+              `(,@compute-npos
+                ,@check-arity
+                ,@clamp-npos
                 ,@init-req
                 ,@init-opt
                 ,@init-rest
