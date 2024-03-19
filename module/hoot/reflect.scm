@@ -748,9 +748,13 @@
 
 (define* (compile-value exp #:key
                         (imports %default-program-imports)
-                        (wasm-imports '()))
+                        (wasm-imports '())
+                        (load-path '()))
   (hoot-load
-   (hoot-instantiate (compile exp #:imports imports)
+   (hoot-instantiate (compile exp
+                              #:imports imports
+                              #:extend-load-library
+                              (library-load-path-extension load-path))
                      wasm-imports
                      (force reflect-wasm))))
 

@@ -618,12 +618,15 @@ Invoke the load thunk of @var{module} and return the reflected
 result values.
 @end deffn
 
-@deffn {Procedure} compile-value exp [wasm-imports '()] [imports %default-program-imports]
+@deffn {Procedure} compile-value exp [imports %default-program-imports] @
+                                 [load-path '()] [wasm-imports '()]
+
 Compile @var{exp} and return the result.
 
 Optionally, @var{imports} may specify a list of Scheme module names to
 import.  If unspecified, a default set of modules providing a basic
-Scheme environment will be imported.
+Scheme environment will be imported.  @var{load-path} is a list of
+file system directories to search for additional user modules.
 
 Optionally, @var{wasm-imports} may contain a 2-tier association list
 structure of imported Wasm functions, globals, tables, and memories.
