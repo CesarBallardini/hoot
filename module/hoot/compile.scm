@@ -37,7 +37,8 @@
             scheme->sealed-tree-il
             read-and-compile
             compile-file
-            compile))
+            compile
+            library-load-path-extension))
 
 (define-syntax-rule (with-hoot-target . body)
   (with-target "wasm32-unknown-hoot"
@@ -324,5 +325,34 @@
           (call-with-output-file output-file
             (lambda (out)
               (put-bytevector out bytes))))))))
+
+(define (library-load-path-extension load-path)
+  (define (read-forms-from-file filename)
+    (call-with-include-port
+     (datum->syntax #f (canonicalize-path filename))
+     (lambda (p)
+       (let lp ()
+         (match (read-syntax p)
+           ((? eof-object?) #'())
+           (x (cons x (lp))))))))
+
+  (define (load-library-from-file filename)
+    (define trusted? #f)
+    (match (read-forms-from-file filename)
+      ((form) (parse-r6rs-library form trusted?))
+      (forms (error "expected exactly one form" forms))))
+
+  (define (library-name->file-name name)
+    (string-join (map symbol->string name) file-name-separator-string))
+
+  (define (locate-library name)
+    (search-path load-path (library-name->file-name name) %load-extensions))
+
+  (lambda (load-library)
+    (lambda (name)
+      (cond
+       ((load-library name))
+       ((locate-library name) => load-library-from-file)
+       (else #f)))))
 
 (install-inline-wasm!)

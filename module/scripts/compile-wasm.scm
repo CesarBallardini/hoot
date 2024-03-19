@@ -245,39 +245,13 @@ Report bugs to <~A>.~%"
                (lambda args
                  (fail "interrupted by the user")))
 
-    (define (read-forms-from-file filename)
-      (call-with-include-port
-       (datum->syntax #f (canonicalize-path filename))
-       (lambda (p)
-         (let lp ()
-           (match (read-syntax p)
-             ((? eof-object?) #'())
-             (x (cons x (lp))))))))
-
-    (define (load-library-from-file filename)
-      (define trusted? #f)
-      (match (read-forms-from-file filename)
-        ((form) (parse-r6rs-library form trusted?))
-        (forms (error "expected exactly one form" forms))))
-
-    (define (library-name->file-name name)
-      (string-join (map symbol->string name) file-name-separator-string))
-
-    (define (locate-library name)
-      (search-path load-path (library-name->file-name name) %load-extensions))
-
     (match input-files
       (() (fail "missing input file"))
       ((input-file)
        (with-fluids ((*current-warning-prefix* ""))
          (compile-file input-file
                        #:extend-load-library
-                       (lambda (load-library)
-                         (lambda (name)
-                           (cond
-                            ((load-library name))
-                            ((locate-library name) => load-library-from-file)
-                            (else #f))))
+                       (library-load-path-extension load-path)
                        #:output-file output-file
                        #:warning-level warning-level
                        #:optimization-level optimization-level
