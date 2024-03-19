@@ -633,9 +633,14 @@ structure of imported Wasm functions, globals, tables, and memories.
 See @code{hoot-instantiate} for an example of such a structure.
 @end deffn
 
-@deffn {Procedure} compile-call proc-exp arg-exps ...
+@deffn {Procedure} compile-call proc-exp arg-exps ... @
+                                [imports %default-program-imports] @
+                                [load-path '()] [wasm-imports '()]
+
 Compile @var{proc-exp} and all @var{arg-exps}, call the procedure with
 the arguments, then return the results.
+
+See @code{compile-value} for an explanation of the keyword arguments.
 @end deffn
 
 @deffn {Procedure} hoot-module? obj

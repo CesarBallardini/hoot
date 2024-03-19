@@ -758,16 +758,36 @@
                      wasm-imports
                      (force reflect-wasm))))
 
-(define (compile-call proc-exp . arg-exps)
-  (let* ((proc-module (hoot-instantiate (compile proc-exp) '() (force reflect-wasm)))
+(define* (compile-call proc-exp
+                       #:key
+                       (imports %default-program-imports)
+                       (wasm-imports '())
+                       (load-path '())
+                       #:rest rest)
+  (let* ((extend (library-load-path-extension load-path))
+         (proc-module (hoot-instantiate (compile proc-exp
+                                                 #:imports imports
+                                                 #:extend-load-library extend)
+                                        wasm-imports
+                                        (force reflect-wasm)))
          (proc (hoot-load proc-module))
          (reflector (hoot-module-reflector proc-module))
+         ;; Filter kwargs from argument expressions.
+         (arg-exps (let loop ((rest rest))
+                     (match rest
+                       (() '())
+                       (((? keyword?) _ . rest)
+                        (loop rest))
+                       ((x . rest)
+                        (cons x (loop rest))))))
          (args (map (lambda (exp)
                       (hoot-load
                        (hoot-instantiate (compile exp
+                                                  #:imports imports
+                                                  #:extend-load-library extend
                                                   #:import-abi? #t
                                                   #:export-abi? #f)
-                                         '()
+                                         wasm-imports
                                          reflector)))
                     arg-exps)))
     (apply proc args)))
