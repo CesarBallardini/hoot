@@ -126,20 +126,16 @@
   (denom hoot-fraction-denom))
 
 (define-record-type <hoot-pair>
-  (make-hoot-pair reflector obj car cdr)
+  (make-hoot-pair reflector obj)
   hoot-pair?
   (reflector hoot-pair-reflector)
-  (obj hoot-pair-obj)
-  (car %hoot-pair-car)
-  (cdr %hoot-pair-cdr))
+  (obj hoot-pair-obj))
 
 (define-record-type <mutable-hoot-pair>
-  (make-mutable-hoot-pair reflector obj car cdr)
+  (make-mutable-hoot-pair reflector obj)
   mutable-hoot-pair?
   (reflector mutable-hoot-pair-reflector)
-  (obj mutable-hoot-pair-obj)
-  (car mutable-hoot-pair-car)
-  (cdr mutable-hoot-pair-cdr))
+  (obj mutable-hoot-pair-obj))
 
 (define-record-type <hoot-vector>
   (make-hoot-vector reflector obj)
@@ -293,11 +289,15 @@
 
 (define (hoot-pair-car pair)
   (match pair
-    ((or ($ <hoot-pair> _ _ car) ($ <mutable-hoot-pair> _ _ car)) car)))
+    ((or ($ <hoot-pair> reflector obj)
+         ($ <mutable-hoot-pair> reflector obj))
+     (wasm->guile reflector (~ reflector "car" obj)))))
 
 (define (hoot-pair-cdr pair)
   (match pair
-    ((or ($ <hoot-pair> _ _ _ cdr) ($ <mutable-hoot-pair> _ _ _ cdr)) cdr)))
+    ((or ($ <hoot-pair> reflector obj)
+         ($ <mutable-hoot-pair> reflector obj))
+     (wasm->guile reflector (~ reflector "cdr" obj)))))
 
 (define (hoot-vector-length vec)
   (match vec
@@ -480,14 +480,8 @@
                          (wasm->guile reflector (~ reflector "fraction_denom" x))))
     ("symbol" (make-hoot-symbol reflector x))
     ("keyword" (make-hoot-keyword reflector x))
-    ("pair"
-     (make-hoot-pair reflector x
-                     (wasm->guile reflector (~ reflector "car" x))
-                     (wasm->guile reflector (~ reflector "cdr" x))))
-    ("mutable-pair"
-     (make-mutable-hoot-pair reflector x
-                             (wasm->guile reflector (~ reflector "car" x))
-                             (wasm->guile reflector (~ reflector "cdr" x))))
+    ("pair" (make-hoot-pair reflector x))
+    ("mutable-pair" (make-mutable-hoot-pair reflector x))
     ("vector" (make-hoot-vector reflector x))
     ("mutable-vector" (make-mutable-hoot-vector reflector x))
     ("bytevector" (make-hoot-bytevector reflector x))
