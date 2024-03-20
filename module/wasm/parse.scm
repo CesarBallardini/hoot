@@ -263,7 +263,7 @@
                   (let lp ((catches '()) (end-tok end-tok))
                     (match end-tok
                       ('end
-                       (k `(try #f ,type ,body ,(reverse catches) #f)))
+                       (k `(try #f ,type ,body ,(reverse catches) ())))
                       ('catch
                        (let ((tag-idx (parse-idx)))
                          (let-values (((catch end-tok) (parse-body*)))
