@@ -12,6 +12,7 @@ SOURCES = 					\
   wasm/wat.scm					\
   wasm/assemble.scm				\
   wasm/dump.scm					\
+  wasm/effects.scm				\
   wasm/link.scm					\
   wasm/lower.scm				\
   wasm/lower-globals.scm			\
