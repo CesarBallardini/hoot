@@ -335,6 +335,57 @@
                  (local.get $arg0)))
     (global.set $return-values (local.get $ret)))
 
+  (func $call-with-trampoline
+        (param $nargs i32)
+        (param $arg0 (ref eq))
+        (param $arg1 (ref eq))
+        (param $arg2 (ref eq))
+        (param $func (ref $kvarargs))
+        (local $begin-ret-sp i32)
+        ;; Make a note of the height of the return stack.  We'll use
+        ;; this to determine if a 'catch' is in the right context to
+        ;; perform the trampoline.
+        (local.set $begin-ret-sp (global.get $ret-sp))
+        (loop $loop
+              (try $handler
+                   (do (call_ref $kvarargs
+                                 (local.get $nargs)
+                                 (local.get $arg0)
+                                 (local.get $arg1)
+                                 (local.get $arg2)
+                                 (local.get $func)))
+                   (catch $trampoline-tag
+                     ;; The number of return continuations pushed by
+                     ;; the thrower is on top of the stack at this
+                     ;; point, hence the single additional operand
+                     ;; below.
+                     (i32.add (local.get $begin-ret-sp))
+                     ;; It's possible that we are in a nested 'try'
+                     ;; block due to re-entrance into the Hoot ABI.
+                     ;; The correct 'catch' block is determined by
+                     ;; comparing the height of the return stack upon
+                     ;; entry to the current height of the return
+                     ;; stack. If the height upon entry is greater,
+                     ;; then we must rethrow in search of the proper
+                     ;; handler.
+                     (if (param i32 (ref eq) (ref eq) (ref eq) (ref $kvarargs))
+                         (i32.gt_s (global.get $ret-sp))
+                         (then
+                          (rethrow $handler))
+                         (else
+                          ;; The 'throw' to the $trampoline-tag tag
+                          ;; pushed a procedure call onto the stack
+                          ;; that resumes the continuation.
+                          ;; Reconfigure our locals and iterate to
+                          ;; call it in the context of a new exception
+                          ;; handler.
+                          (local.set $func)
+                          (local.set $arg2)
+                          (local.set $arg1)
+                          (local.set $arg0)
+                          (local.set $nargs)
+                          (br $loop)))))))
+
   (func $call (export "call")
         (param $proc (ref $proc)) (param $args (ref $vector))
         (result (ref $vector))
@@ -399,9 +450,11 @@
       (local.set $arg0 (array.get $raw-scmvector
                                   (local.get $vals) (i32.const 0))))
     (call $push-return (ref.func $save-values-and-return-to-host))
-    (call_ref $kvarargs (array.len (local.get $vals))
-              (local.get $arg0) (local.get $arg1) (local.get $arg2)
-              (struct.get $proc $func (local.get $proc)))
+    (call $call-with-trampoline
+          (array.len (local.get $vals))
+          (local.get $arg0) (local.get $arg1) (local.get $arg2)
+          (struct.get $proc $func (local.get $proc)))
     (local.set $vals (ref.as_non_null (global.get $return-values)))
     (global.set $return-values (ref.null $raw-scmvector))
-    (struct.new $vector (i32.const 0) (local.get $vals))))
+    (struct.new $vector (i32.const 0) (local.get $vals)))
+)

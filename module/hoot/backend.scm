@@ -116,6 +116,7 @@
           (make-export "$current-output-port" 'global '$current-output-port)
           (make-export "$current-error-port" 'global '$current-error-port)
           (make-export "$default-prompt-tag" 'global '$default-prompt-tag)
+          (make-export "$trampoline-tag" 'tag '$trampoline-tag)
           (make-export "$raw-stack" 'memory '$raw-stack)
           (make-export "$scm-stack" 'table '$scm-stack)
           (make-export "$ret-stack" 'table '$ret-stack)
@@ -2130,8 +2131,6 @@
              (f64.eq)))))
 
       (define (compile-throw src op param args)
-        ;; FIXME: Instead of dying, we need to implement exception
-        ;; handling, as in Guile.
         (match (vector op param args)
           (#('raise-type-error #(subr pos what) (val))
            `((string.const ,subr)

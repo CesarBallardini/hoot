@@ -342,8 +342,8 @@
       (match sig
         (($ <func-sig> params results)
          `(,@(map (match-lambda
-                   ((#f . vt) `(param ,(unparse-val-type vt)))
-                   ((id . vt) `(param ,id ,(unparse-val-type vt))))
+                   (($ <param> #f vt) `(param ,(unparse-val-type vt)))
+                   (($ <param> id vt) `(param ,id ,(unparse-val-type vt))))
                   params)
            (result ,@(map unparse-val-type results))))))
     (define (unfold-type-use type)
