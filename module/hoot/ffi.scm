@@ -26,7 +26,8 @@
           external-non-null?
           procedure->external
           define-foreign)
-  (import (hoot primitives)
+  (import (hoot cond-expand)
+          (hoot primitives)
           (hoot not)
           (hoot procedures)
           (hoot strings)
@@ -120,10 +121,13 @@
          (with-syntax ((iname (fresh-wasm-id "$import-"))
                        ((pname ...) (fresh-wasm-ids "$param-" #'(ptype ...))))
            #`(begin
-               (%wasm-import
-                '(func iname (import mod name)
-                       (param ptype) ...
-                       #,@(import-result-types #'rtype)))
+               (cond-expand
+                (guile-vm)
+                (hoot
+                 (%wasm-import
+                  '(func iname (import mod name)
+                         (param ptype) ...
+                         #,@(import-result-types #'rtype)))))
                (define (proc-name pname ...)
                  #,@(map (lambda (exp) (type-check exp #'proc-name))
                          #'((pname ptype) ...))
