@@ -17,6 +17,7 @@ SOURCES = 					\
   wasm/lower.scm				\
   wasm/lower-globals.scm			\
   wasm/lower-stringrefs.scm			\
+  wasm/optimize.scm				\
   wasm/parse.scm				\
   wasm/canonical-types.scm			\
   wasm/stack.scm				\
