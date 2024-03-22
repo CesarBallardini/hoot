@@ -1,5 +1,5 @@
 ;;; Stack effects for instruction validation
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -50,11 +50,19 @@
             block-result-types
             block-parent
 
+            <stack-effect>
+            stack-effect?
+            stack-effect-params
+            stack-effect-results
+            stack-effect-block-end?
+
             initial-ctx
             push-block
             lookup-block
+            lookup-tag
             compute-stack-effect
             apply-stack-effect
+            fallthrough-stack-effect
             fallthrough))
 
 (define-record-type <func-info>
@@ -855,9 +863,12 @@
                    ((result ...)
                     (make-ctx info block (append (reverse result) stack)))))))))))))
 
-(define (fallthrough ctx)
+(define (fallthrough-stack-effect ctx)
   (let ((types
          (match ctx
            (($ <unreachable-ctx> _ ($ <block> _ _ _ types)) types)
            (($ <ctx> _ ($ <block> _ _ _ types)) types))))
-    (apply-stack-effect ctx (make-stack-effect types #f #t))))
+    (make-stack-effect types #f #t)))
+
+(define (fallthrough ctx)
+  (apply-stack-effect ctx (fallthrough-stack-effect ctx)))
