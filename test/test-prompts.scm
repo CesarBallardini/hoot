@@ -67,6 +67,10 @@
 
  (test-call "4"
             (lambda ()
-              (% (+ 1 (call/cc (lambda (k) (+ 2 (k 3)))))))))
+              (+ 1 (call/cc (lambda (k) (+ 2 (k 3)))))))
+
+ (test-call "5"
+            (lambda ()
+              (+ 1 (% (+ 1 (call/cc (lambda (k) (+ 2 (k 3))))))))))
 
 (test-end* "test-prompts")

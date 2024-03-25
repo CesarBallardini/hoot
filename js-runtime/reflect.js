@@ -165,6 +165,7 @@ class Scheme {
             await instantiate_streaming('js-runtime/reflect.wasm', {
               abi,
               rt: {
+                  die(tag, data) { throw new SchemeTrapError(tag, data); },
                   wtf8_to_string(wtf8) { return wtf8_to_string(wtf8); },
                   string_to_wtf8(str) { return string_to_wtf8(str); },
               }
