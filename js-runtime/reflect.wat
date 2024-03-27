@@ -335,6 +335,54 @@
                  (local.get $arg0)))
     (global.set $return-values (local.get $ret)))
 
+  ;; Pop the top of the dynamic stack and tail call the continuation
+  ;; waiting on the return stack.
+  (func $pop-dyn-and-continue
+        (param $nargs i32)
+        (param $arg0 (ref eq))
+        (param $arg1 (ref eq))
+        (param $arg2 (ref eq))
+        (global.set $dyn-sp (i32.sub (global.get $dyn-sp) (i32.const 1)))
+        (global.set $ret-sp (i32.sub (global.get $ret-sp) (i32.const 1)))
+        (return_call_ref $kvarargs
+                         (local.get $nargs)
+                         (local.get $arg0)
+                         (local.get $arg1)
+                         (local.get $arg2)
+                         (table.get $ret-stack (global.get $ret-sp))))
+
+  ;; A duplication of default-prompt-handler in (hoot control) but in
+  ;; Wasm.  Receives a continuation and a procedure and then calls the
+  ;; procedure with the continuation as its sole argument.
+  (func $default-prompt-handler
+        (param $nargs i32)
+        (param $arg0 (ref eq))
+        (param $arg1 (ref eq))
+        (param $arg2 (ref eq))
+        (call $push-default-prompt)
+        (return_call_ref $kvarargs
+                         (i32.const 2)
+                         (local.get $arg1) ; proc
+                         (local.get $arg0) ; cont
+                         (ref.i31 (i32.const 1))
+                         (struct.get $proc $func
+                                     (ref.cast $proc (local.get $arg1)))))
+
+  ;; Push the default prompt with default handler, for call/cc.
+  (func $push-default-prompt
+        (call $push-dyn
+              (struct.new $dynprompt
+                          (global.get $raw-sp)
+                          (global.get $scm-sp)
+                          (global.get $ret-sp)
+                          (i32.const 0)
+                          (call $fluid-ref
+                                (struct.get $parameter $fluid
+                                            (ref.cast $parameter
+                                                      (global.get $default-prompt-tag))))
+                          (ref.func $default-prompt-handler)))
+        (call $push-return (ref.func $pop-dyn-and-continue)))
+
   (func $call-with-trampoline
         (param $nargs i32)
         (param $arg0 (ref eq))
@@ -346,6 +394,7 @@
         ;; this to determine if a 'catch' is in the right context to
         ;; perform the trampoline.
         (local.set $begin-ret-sp (global.get $ret-sp))
+        (call $push-default-prompt)
         (loop $loop
               (try $handler
                    (do (call_ref $kvarargs

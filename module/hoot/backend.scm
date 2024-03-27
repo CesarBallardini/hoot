@@ -2670,6 +2670,25 @@
                   (append (make-reloc name) relocs))))
              heap-constants
              '()))
+    (define maybe-init-default-prompt-tag
+      (if import-abi?
+          '()
+          '((i32.const 0)
+            (ref.func $parameter)
+            (i32.const 0)
+            (i32.const 0)
+            (i32.const 0)
+            (string.const "%")
+            (struct.new $string)
+            (i32.const 17)
+            (ref.i31)
+            (struct.new $pair)
+            (struct.new $fluid)
+            (i32.const 0)
+            (ref.func $values)
+            (struct.new $proc)
+            (struct.new $parameter)
+            (global.set $default-prompt-tag))))
     (define maybe-grow-argv
       (if (> max-args 8)
           `((i32.const ,(- max-args 8))
@@ -2678,7 +2697,8 @@
     (make-func '$start
                void-block-type
                '()
-               `(,@maybe-grow-argv
+               `(,@maybe-init-default-prompt-tag
+                 ,@maybe-grow-argv
                  (i32.const 0)
                  (ref.func ,load-function-id)
                  (struct.new $proc)
