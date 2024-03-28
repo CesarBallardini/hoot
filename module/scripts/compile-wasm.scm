@@ -33,7 +33,6 @@
   #:use-module (system base message)
   #:use-module (system base optimize)
   #:use-module (hoot compile)
-  #:use-module (hoot library-group)
   #:export (compile-wasm))
 
 (define %summary "Compile a file to WebAssembly.")
