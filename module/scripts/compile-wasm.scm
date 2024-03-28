@@ -71,6 +71,9 @@
         (option '("dump-cps") #f #f
 		(lambda (opt name arg result)
 		  (alist-cons 'dump-cps? #t result)))
+        (option '("emit-names") #f #f
+                (lambda (opt name arg result)
+		  (alist-cons 'emit-names? #t result)))
         (option '("r7rs") #f #f
 		(lambda (opt name arg result)
 		  (alist-cons 'install-r7rs? #t result)))
@@ -188,6 +191,7 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
          (optimization-level (assoc-ref options 'optimization-level))
          (dump-wasm?      (assoc-ref options 'dump-wasm?))
          (dump-cps?       (assoc-ref options 'dump-cps?))
+         (emit-names?     (assoc-ref options 'emit-names?))
          (compile-opts    `(#:warnings
                             ,(assoc-ref options 'warnings)
                             ,@(append-map
@@ -223,6 +227,7 @@ Compile the Guile source file FILE into a WebAssembly module file.
                        CPS code, before generating WebAssembly
   --dump-wasm          print a debugging representation of the generated
                        WebAssembly code
+  --emit-names         emit WebAssembly name section for debugging
 
 Report bugs to <~A>.~%"
               %guile-bug-report-address)
@@ -256,6 +261,7 @@ Report bugs to <~A>.~%"
                        #:optimization-level optimization-level
                        #:dump-cps? dump-cps?
                        #:dump-wasm? dump-wasm?
+                       #:emit-names? emit-names?
                        #:opts compile-opts))
        (format #t "wrote `~A'\n" output-file))
       (_ (fail "multiple input files not supported")))))
