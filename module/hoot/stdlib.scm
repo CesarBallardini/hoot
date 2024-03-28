@@ -3542,7 +3542,6 @@
                                 (f64.mul (struct.get $complex $imag (local.get $a))
                                          (struct.get $complex $real (local.get $b))))))
 
-     ;; TODO: Throw division by zero exceptions.
      (func $div-complex-fixnum (param $a (ref $complex)) (param $b (ref i31)) (result (ref eq))
            (local $ra f64)
            (local $ia f64)
@@ -3787,6 +3786,14 @@
                                        (f64.add
                                         (call $flonum->f64 (ref.cast $flonum (local.get $a)))
                                         (call $flonum->f64 (ref.cast $flonum (local.get $b)))))))
+                 '((ref.test $fraction (local.get $b))
+                   (return (struct.new $flonum
+                                       (i32.const 0)
+                                       (f64.add
+                                        (struct.get $flonum $val
+                                                    (ref.cast $flonum (local.get $a)))
+                                        (struct.get $flonum $val
+                                                    (call $inexact (local.get $b)))))))
                  '((ref.test $complex (local.get $b))
                    (return (call $add-complex-flonum
                                  (ref.cast $complex (local.get $b))
@@ -3807,6 +3814,14 @@
                    (return (call $add-fracnum-bignum
                                  (ref.cast $fraction (local.get $a))
                                  (ref.cast $bignum (local.get $b)))))
+                 '((ref.test $flonum (local.get $b))
+                   (return (struct.new $flonum
+                                       (i32.const 0)
+                                       (f64.add
+                                        (struct.get $flonum $val
+                                                    (call $inexact (local.get $a)))
+                                        (struct.get $flonum $val
+                                                    (ref.cast $flonum (local.get $b)))))))
                  '((ref.test $fraction (local.get $b))
                    (return (call $add-fracnum-fracnum
                                  (ref.cast $fraction (local.get $a))
@@ -3949,6 +3964,14 @@
                                        (f64.sub
                                         (call $flonum->f64 (ref.cast $flonum (local.get $a)))
                                         (call $flonum->f64 (ref.cast $flonum (local.get $b)))))))
+                 '((ref.test $fraction (local.get $b))
+                   (return (struct.new $flonum
+                                       (i32.const 0)
+                                       (f64.sub
+                                        (struct.get $flonum $val
+                                                    (ref.cast $flonum (local.get $a)))
+                                        (struct.get $flonum $val
+                                                    (call $inexact (local.get $b)))))))
                  '((ref.test $complex (local.get $b))
                    (return (call $sub-flonum-complex
                                  (ref.cast $flonum (local.get $a))
@@ -3969,6 +3992,15 @@
                    (return (call $sub-fracnum-bignum
                                  (ref.cast $fraction (local.get $a))
                                  (ref.cast $bignum (local.get $b)))))
+
+                 '((ref.test $flonum (local.get $b))
+                   (return (struct.new $flonum
+                                       (i32.const 0)
+                                       (f64.sub
+                                        (struct.get $flonum $val
+                                                    (call $inexact (local.get $a)))
+                                        (struct.get $flonum $val
+                                                    (ref.cast $flonum (local.get $b)))))))
                  '((ref.test $fraction (local.get $b))
                    (return (call $sub-fracnum-fracnum
                                  (ref.cast $fraction (local.get $a))
@@ -4115,9 +4147,10 @@
                    (return (struct.new $flonum
                                        (i32.const 0)
                                        (f64.mul
-                                        (call $flonum->f64 (ref.cast $flonum (local.get $a)))
-                                        (call $flonum->f64
-                                              (call $inexact (local.get $b)))))))
+                                        (struct.get $flonum $val
+                                                    (ref.cast $flonum (local.get $a)))
+                                        (struct.get $flonum $val
+                                                    (call $inexact (local.get $b)))))))
                  '((ref.test $complex (local.get $b))
                    (return (call $mul-complex-flonum
                                  (ref.cast $complex (local.get $b))
@@ -4142,9 +4175,10 @@
                    (return (struct.new $flonum
                                        (i32.const 0)
                                        (f64.mul
-                                        (call $flonum->f64
-                                              (call $inexact (local.get $a)))
-                                        (call $flonum->f64 (ref.cast $flonum (local.get $b)))))))
+                                        (struct.get $flonum $val
+                                                    (call $inexact (local.get $a)))
+                                        (struct.get $flonum $val
+                                                    (ref.cast $flonum (local.get $b)))))))
                  '((ref.test $fraction (local.get $b))
                    (return (call $mul-fracnum-fracnum
                                  (ref.cast $fraction (local.get $a))
@@ -4284,6 +4318,14 @@
                                        (f64.div
                                         (call $flonum->f64 (ref.cast $flonum (local.get $a)))
                                         (call $flonum->f64 (ref.cast $flonum (local.get $b)))))))
+                 '((ref.test $fraction (local.get $b))
+                   (return (struct.new $flonum
+                                       (i32.const 0)
+                                       (f64.div
+                                        (struct.get $flonum $val
+                                                    (ref.cast $flonum (local.get $a)))
+                                        (struct.get $flonum $val
+                                                    (call $inexact (local.get $b)))))))
                  '((ref.test $complex (local.get $b))
                    (return (call $div-flonum-complex
                                  (ref.cast $flonum (local.get $a))
@@ -4304,6 +4346,14 @@
                    (return (call $div-fracnum-bignum
                                  (ref.cast $fraction (local.get $a))
                                  (ref.cast $bignum (local.get $b)))))
+                 '((ref.test $flonum (local.get $b))
+                   (return (struct.new $flonum
+                                       (i32.const 0)
+                                       (f64.div
+                                        (struct.get $flonum $val
+                                                    (call $inexact (local.get $a)))
+                                        (struct.get $flonum $val
+                                                    (ref.cast $flonum (local.get $b)))))))
                  '((ref.test $fraction (local.get $b))
                    (return (call $div-fracnum-fracnum
                                  (ref.cast $fraction (local.get $a))

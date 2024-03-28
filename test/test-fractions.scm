@@ -68,6 +68,16 @@
  (test-call "2147483648" (lambda (a b) (/ a b)) (ash 1 29) 1/4)
  (test-call "1/2147483648" (lambda (a b) (/ a b)) 1/4 (ash 1 29)))
 
+;; Fraction/flonum arithmetic
+(test-call "0.5" (lambda (a b) (+ a b)) 1/4 0.25)
+(test-call "0.5" (lambda (a b) (+ a b)) 0.25 1/4)
+(test-call "0.0" (lambda (a b) (- a b)) 1/4 0.25)
+(test-call "0.0" (lambda (a b) (- a b)) 0.25 1/4)
+(test-call "0.5" (lambda (a b) (* a b)) 1/4 2.0)
+(test-call "0.5" (lambda (a b) (* a b)) 2.0 1/4)
+(test-call "0.125" (lambda (a b) (/ a b)) 1/4 2.0)
+(test-call "8.0" (lambda (a b) (/ a b)) 2.0 1/4)
+
 (test-call "#t" (lambda (a b c) (< a (/ b c))) 0 1 2)
 
 ;;; abs, floor and ceiling
