@@ -416,7 +416,8 @@
                                           ('func (func-name idx))
                                           ('table (table-name idx))
                                           ('memory (memory-name idx))
-                                          ('global (global-name idx))))))
+                                          ('global (global-name idx))
+                                          ('tag (tag-name idx))))))
                          exports))
            (start (and=> start func-name))
            (elems (map (match-lambda
@@ -433,8 +434,9 @@
                                     init)))
                        datas))
            (tags (map (match-lambda
-                       (($ <tag> id type)
-                        (make-tag (tag-name id) (visit-type-use type))))
+                       (($ <tag> id ($ <tag-type> attr type))
+                        (make-tag (tag-name id)
+                                  (make-tag-type attr (visit-type-use type)))))
                       tags)))
        (make-wasm id types imports funcs tables memories globals exports start
                   elems datas tags '() custom)))))
