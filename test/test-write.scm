@@ -61,6 +61,7 @@
 (test-write #*110110)
 (test-write "#<procedure>" (lambda () 42))
 (test-write #:foo)
+(test-write "#<port>" (open-input-string "foo"))
 ;; Not yet implemented:
 ;;   Boxes
 ;;   Atomic boxes
@@ -68,7 +69,6 @@
 ;;   Fluids
 ;;   Dynamic states
 ;;   Syntax
-;;   Ports
 ;;   Structs / records
 ;;   Parameters
 

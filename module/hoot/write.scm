@@ -199,6 +199,8 @@
       (write-string (symbol->string (keyword->symbol x)) port))
      ((record? x)
       (write-record x port write))
+     ((port? x)
+      (write-string "#<port>" port))
      (else
       (recur "unhandled object :("))))
 
