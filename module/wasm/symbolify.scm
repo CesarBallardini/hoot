@@ -71,7 +71,8 @@
                 (($ <import> mod name 'func   id kind) (add-func-name! id))
                 (($ <import> mod name 'table  id kind) (add-table-name! id))
                 (($ <import> mod name 'memory id kind) (add-memory-name! id))
-                (($ <import> mod name 'global id kind) (add-global-name! id)))
+                (($ <import> mod name 'global id kind) (add-global-name! id))
+                (($ <import> mod name 'tag    id kind) (add-tag-name! id)))
                imports)
      (for-each (match-lambda (($ <func>   id) (add-func-name!   id))) funcs)
      (for-each (match-lambda (($ <table>  id) (add-table-name!  id))) tables)
@@ -114,7 +115,8 @@
                                        ('func (func-name id))
                                        ('table (table-name id))
                                        ('memory (memory-name id))
-                                       ('global (global-name id)))))
+                                       ('global (global-name id))
+                                       ('tag (tag-name id)))))
                              (make-import mod name kind id type))))
                          imports))
            (funcs (map (match-lambda
@@ -244,6 +246,10 @@
        (match type
          (($ <global-type> mutable? type)
           (make-global-type mutable? (visit-val-type type)))))
+     (define (visit-tag-type type)
+       (match type
+         (($ <tag-type> attribute type)
+          (make-tag-type attribute (visit-type-use type)))))
      (define (visit-block-type type)
        (match type
          (#f #f)
@@ -394,7 +400,8 @@
                                          ('func (visit-type-use type))
                                          ('table (visit-table-type type))
                                          ('memory type)
-                                         ('global (visit-global-type type)))))
+                                         ('global (visit-global-type type))
+                                         ('tag (visit-tag-type type)))))
                              (make-import mod name kind id type))))
                          imports))
            (funcs (map visit-func funcs))
@@ -416,7 +423,8 @@
                                           ('func (func-name idx))
                                           ('table (table-name idx))
                                           ('memory (memory-name idx))
-                                          ('global (global-name idx))))))
+                                          ('global (global-name idx))
+                                          ('tag (tag-name idx))))))
                          exports))
            (start (and=> start func-name))
            (elems (map (match-lambda
@@ -433,8 +441,9 @@
                                     init)))
                        datas))
            (tags (map (match-lambda
-                       (($ <tag> id type)
-                        (make-tag (tag-name id) (visit-type-use type))))
+                       (($ <tag> id ($ <tag-type> attr type))
+                        (make-tag (tag-name id)
+                                  (make-tag-type attr (visit-type-use type)))))
                       tags)))
        (make-wasm id types imports funcs tables memories globals exports start
                   elems datas tags '() custom)))))
