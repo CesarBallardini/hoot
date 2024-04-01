@@ -2175,7 +2175,8 @@ way!
 @menu
 * Data types::                    Core Wasm module data types.
 * GWAT::                          Guile-flavored WebAssembly Text format.
-* Resolver::                      Lower human-readable identifiers to index values.
+* Resolver::                      Lower symbolic identifiers to integer identifiers.
+* Symbolifier::                   Lift integer identifiers to symbolic identifiers.
 * Linker::                        Add a standard library to a Wasm module.
 * Assembler::                     Create Wasm binaries.
 * Binary Parser::                 Parse Wasm binaries.
@@ -3010,6 +3011,19 @@ interpreted.  Returns a new Wasm module and does not modify @var{mod}.
 When @var{emit-names?} is @code{#t}, the returned Wasm module will
 include a name map that maps the original, human-readable names to the
 resolved integer identifiers.
+@end deffn
+
+@node Symbolifier
+@section Symbolifier
+
+The @code{(wasm symbolify)} module does the opposite of @code{(wasm
+resolve)} by giving symbolic names to all objects in a Wasm module.
+Symbolified Wasm is useful for disassembling binaries (see
+@code{wasm->wat} in @ref{GWAT}).
+
+@deffn {Procedure} symbolify-wasm wasm
+Return a new Wasm module derived from @var{wasm} where all definitions
+and uses have been given unique symbolic identifiers.
 @end deffn
 
 @node Linker
