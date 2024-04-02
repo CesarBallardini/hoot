@@ -8,7 +8,6 @@ AM_SILENT_RULES([yes])
 
 AC_CONFIG_FILES([Makefile module/Makefile])
 AC_CONFIG_FILES([pre-inst-env], [chmod +x pre-inst-env])
-AC_CONFIG_FILES([js-test], [chmod +x js-test])
 AC_CONFIG_FILES([module/hoot/config.scm])
 
 # Prepare a version of $datadir that does not contain references to
