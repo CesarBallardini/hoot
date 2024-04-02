@@ -254,7 +254,8 @@
        (match type
          (#f #f)
          (($ <type-use>) (visit-type-use type))
-         ((or ($ <ref-type>) (? symbol?)) (visit-val-type type))))
+         ((or ($ <ref-type>) (? symbol?)) (visit-val-type type))
+         ((? exact-integer?) (type-name type))))
      (define (visit-expr* expr local-name)
        (define (visit-expr expr labels)
          (define (label-name label)
