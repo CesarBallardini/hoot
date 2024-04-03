@@ -216,6 +216,18 @@ as well as string helper called `wtf8.wasm`.
 See the manual for a more in-depth tutorial and full API
 documentation!
 
+## Examples
+
+For quickly getting started with a new project, see
+`examples/project-template/README.md` for an explanation of how to use
+our project template.
+
+For more examples of using Hoot, check out a couple of our other
+repos:
+
+* https://gitlab.com/spritely/guile-hoot-ffi-demo
+* https://gitlab.com/spritely/guile-hoot-meta-repl
+
 ## Maintenance
 
 ### GitLab CI

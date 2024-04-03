@@ -6,9 +6,8 @@ SOURCES = 					\
   js-runtime/reflect.wat			\
   js-runtime/wtf8.wat
 WASMOBJECTS = $(SOURCES:%.wat=%.wasm)
-EXTRA_WAT = examples/basic-types.wat
-EXTRA_WASMOBJECTS = $(EXTRA_WAT:%.wat=%.wasm)
-CLEANFILES = $(WASMOBJECTS) $(EXTRA_WASMOBJECTS)
+EXTRA_WAT = test/basic-types.wat
+CLEANFILES = $(WASMOBJECTS)
 SUFFIXES = .wat .wasm
 
 # The mkdir is necessary for 'make distcheck' since it's building in a
@@ -22,15 +21,14 @@ $(top_builddir)/js-runtime/reflect.wasm: js-runtime/reflect.wat module/hoot/stdl
 	  $(top_builddir)/pre-inst-env $(GUILD) assemble-wasm \
 	    --stdlib="((@ (hoot stdlib) compute-stdlib) #t)" -o "$@" "$<"
 
-check_DATA = examples/basic-types.wasm
-TEST_EXTENSIONS = .js .scm
+TEST_EXTENSIONS = .scm
 SCM_LOG_COMPILER = $(top_builddir)/pre-inst-env $(GUILE)
 AM_SCM_LOG_FLAGS = --no-auto-compile -L $(top_srcdir)
 JS_LOG_COMPILER = $(top_builddir)/js-test
 AM_JS_LOG_FLAGS = $(V8_FEATURES)
-CLEANFILES += $(SCM_TESTS:test/%.scm=%.log)
+CLEANFILES += $(TESTS:test/%.scm=%.log)
 
-SCM_TESTS = 					\
+TESTS = 					\
   test/test-assignment.scm			\
   test/test-atomics.scm				\
   test/test-bitwise.scm				\
@@ -70,13 +68,6 @@ SCM_TESTS = 					\
   test/test-ffi.scm				\
   #
 
-JS_TESTS = 					\
-  examples/basic-types.js
-
-TESTS =						\
-  $(JS_TESTS)					\
-  $(SCM_TESTS)
-
 info_TEXINFOS = doc/hoot.texi
 doc_hoot_TEXINFOS = doc/hoot.texi 		\
                     doc/apache-2.0.texi
@@ -100,9 +91,6 @@ EXTRA_DIST = 					\
   bootstrap.sh					\
   guix.scm					\
   COPYING					\
-  examples/hof.gwat				\
-  examples/README.md				\
-  examples/test-lib.js				\
   hoot.png					\
   README.md					\
   test/basic-types.wasm				\
