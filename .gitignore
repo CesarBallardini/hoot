@@ -20,3 +20,4 @@ Makefile.in
 /doc/.dirstamp
 /module/hoot/char-prelude.scm
 /module/hoot/config.scm
+/examples/project-template/hello.wasm
