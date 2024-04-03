@@ -100,4 +100,13 @@ EXTRA_DIST = 					\
   test/utils.scm				\
   test/fixtures/hello				\
   doc/build-html.scm				\
-  doc/hoot.css
+  doc/hoot.css					\
+  examples/project-template/hello.js		\
+  examples/project-template/hello.scm		\
+  examples/project-template/index.html		\
+  examples/project-template/Makefile		\
+  examples/project-template/manifest.scm	\
+  examples/project-template/hello/document.scm	\
+  examples/project-template/hello/element.scm	\
+  examples/project-template/README.md		\
+  examples/project-template/web-server.scm
