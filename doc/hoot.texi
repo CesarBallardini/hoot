@@ -249,7 +249,7 @@ To skip all of that trouble and just run the tests against the
 built-in interpreter, run:
 
 @example
-make check Wasm_HOST=hoot
+make check WASM_HOST=hoot
 @end example
 
 @node Tutorial
