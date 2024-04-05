@@ -1923,10 +1923,11 @@ exists.
 Hoot extends the R7RS @code{define-record-type} form with additional
 features such as inheritance and opaque types.
 
-@deffn {Syntax} define-record-type name constructor predicate @
-       (field field-ref [field-set]) ... @
+@deffn {Syntax} define-record-type name @
        [#:printer] [#:parent] [#:uid] [#:extensible? #t] [#:opaque? #f] @
-       [#:allow-duplicate-field-names? #f]
+       [#:allow-duplicate-field-names? #f] @
+       constructor predicate @
+       (field field-ref [field-set]) ...
 
 Define a new record type descriptor bound to @var{name}.  Define a
 constructor procedure bound to @var{constructor} and a predicate
