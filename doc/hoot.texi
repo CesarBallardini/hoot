@@ -531,8 +531,10 @@ within Scheme.  The @code{(hoot compile)} module provides the
 interface to the Wasm compiler backend.
 
 @deffn {Procedure} compile exp [#:import-abi? #f] [#:export-abi? #t] @
-                   [#:from (current-language)] @
                    [#:imports %default-program-imports] @
+                   [#:include-file %include-from-path] @
+                   [#:extend-load-library (lambda (f) f)] @
+                   [#:load-library (extend-load-library (builtin-module-loader import-abi?))] @
                    [#:optimization-level (default-optimization-level)] @
                    [#:warning-level (default-warning-level)] @
                    [#:dump-cps? #f] [#:dump-wasm? #f] [#:emit-names? #f] @
@@ -543,7 +545,8 @@ module.
 
 The environment in which @var{exp} is evaluated is defined by
 @var{imports}, a list of module names such as @code{(scheme time)} or
-@code{(hoot ffi)}.
+@code{(hoot ffi)}.  If not specified, a default list of imports will
+be used.
 
 When @var{import-abi?} is @code{#t}, the Wasm module will be built
 such that it needs to import its ABI from another module.  When
@@ -556,6 +559,42 @@ When @var{emit-names?} is @code{#t} then human-readable names will be
 embedded in the resulting Wasm object.  By default, this is turned off
 as it greatly increases binary size.
 
+Associating module names with source code is handled by
+@var{load-library}, a procedure that receives the module name as its
+only argument and returns the source code as an s-expression, or
+@code{#f} if there is no such module.  The default loader is capable
+of loading modules from Hoot's standard library.  It is generally
+recommended to leave @var{load-library} alone and use the default.
+
+To load additional modules, specify @var{extend-load-library} instead.
+@var{extend-load-library} is a procedure that receives one argument,
+@var{load-library}, and returns a procedure with the same signature as
+@var{load-library}.  Through this extension mechanism, users can load
+their own modules.
+
+Most of the time, loading user modules from the file system is all
+that is needed.  Hoot has a built-in
+@code{library-load-path-extension} extension procedure for this
+purpose.  To demonstrate, let's first assume that the code below is
+saved to @file{example.scm} in the current directory:
+
+@lisp
+(library (example)
+  (export double)
+  (import (scheme base))
+  (define (double x) (* x 2)))
+@end lisp
+
+The compiler can then be extended to load modules from the current
+directory like so:
+
+@lisp
+(compile '(double 42)
+         #:imports '((scheme base) (example))
+         #:extend-load-library
+         (library-load-path-extension '(".")))
+@end lisp
+
 @inlinefmtifelse{html,
 @url{https://www.gnu.org/software/guile/manual/html_node/Compilation.html,
 See the Guile manual}, @xref{Compiling Scheme Code,,,Guile Reference}}
@@ -563,7 +602,9 @@ for more information about invoking Guile's compiler.
 @end deffn
 
 @deffn {Procedure} read-and-compile port [#:import-abi? #f] [#:export-abi? #t] @
-                   [#:from (current-language)] @
+                   [#:include-file %include-from-path] @
+                   [#:extend-load-library (lambda (f) f)] @
+                   [#:load-library (extend-load-library (builtin-module-loader import-abi?))] @
                    [#:optimization-level (default-optimization-level)] @
                    [#:warning-level (default-warning-level)] @
                    [#:dump-cps? #f] [#:dump-wasm? #f] [#:emit-names? #f] @
@@ -579,9 +620,10 @@ will be imported.  It is highly recommended to be explicit and use
 
 @end deffn
 
-@deffn {Procedure} compile-file input-file [#:import-abi? #f] @
-                   [#:export-abi? #t] @
-                   [#:from (current-language)] @
+@deffn {Procedure} compile-file input-file [#:import-abi? #f] [#:export-abi? #t] @
+                   [#:include-file %include-from-path] @
+                   [#:extend-load-library (lambda (f) f)] @
+                   [#:load-library (extend-load-library (builtin-module-loader import-abi?))] @
                    [#:optimization-level (default-optimization-level)] @
                    [#:warning-level (default-warning-level)] @
                    [#:dump-cps? #f] [#:dump-wasm? #f] [#:emit-names? #f] @
