@@ -523,7 +523,7 @@ For hooking the Hoot compiler up to a build system such as GNU Make,
 invoke the @command{guild compile-wasm} tool:
 
 @example
-guild compile-wasm -o foo.wasm foo.scm
+guild compile-wasm --load-path=. --output=foo.wasm foo.scm
 @end example
 
 Like Guile's built-in compiler, the Hoot compiler can also be invoked
