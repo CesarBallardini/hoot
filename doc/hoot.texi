@@ -2170,7 +2170,7 @@ Valid parameter types are:
 @item f64: 64-bit float
 @item (ref string): a string
 @item (ref extern): a non-null external value
-@item (ref null extern): a possible null external value
+@item (ref null extern): a possibly null external value
 @item (ref eq): any Scheme value
 @end itemize
 
