@@ -15,18 +15,19 @@ documentation.](https://spritely.institute/files/docs/guile-hoot/latest/Status.h
 ## Project goals and timeframe
 
 Hoot aims to be an ahead-of-time compiler for all of [R7RS-small
-Scheme](https://small.r7rs.org/) to WebAssembly (aka WASM).  Hoot uses
-several WASM extensions such as tail calls and garbage collection.
-The good news is that these extensions are already available in
-nightly releases of major browsers and will soon be making their way
-into stable browser releases everywhere!
+Scheme](https://small.r7rs.org/) to WebAssembly (aka Wasm).  Hoot uses
+several Wasm extensions such as tail calls and garbage collection.
+The good news is that these extensions are already available in major
+browsers such as Mozilla Firefox and Google Chrome, and will soon be
+making their way into stable browser releases everywhere!
 
 After completing R7RS-small support, we will move on to supporting all
 of Guile.  We are keeping this end-goal in mind as we build the early
 deliverable.
 
-Resulting code should all run on stock Guile.  We may need to upstream
-some patches to Guile, and will do so as it seems appropriate.
+Resulting code should all run on stock Guile.  Currently, we require a
+Guile built from the main branch of Git as we have upstreamed several
+changes to Guile that have not yet been released.
 
 ## The shape of things
 
@@ -49,9 +50,8 @@ program include the whole of Guile's standard library.
 
 We thought this project deserved a cute project name and mascot, and
 everyone at the time agreed an owl was nice, and Christine
-Lemmer-Webber had recently just drawn up this owl pixel art, and
-so it became the mascot.
-The name naturally flowed from there.
+Lemmer-Webber had recently just drawn up this owl pixel art, and so it
+became the mascot.  The name naturally flowed from there.
 
 ## Project updates
 
