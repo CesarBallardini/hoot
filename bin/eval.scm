@@ -1,5 +1,5 @@
 ;;; Test script to compile a Scheme expression to wasm, then run via V8
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@
 
 (define d8 (or (getenv "D8") "d8"))
 (define srcdir (or (getenv "SRCDIR") (getcwd)))
+(define builddir (or (getenv "BUILDDIR") (getcwd)))
 
 (define (scope-file file-name)
   (in-vicinity srcdir file-name))
@@ -57,7 +58,7 @@
   (call-with-compiled-wasm-file
    (compile expr)
    (lambda (wasm-file-name)
-     (run-d8 (scope-file "test/load-wasm-and-print.js") "--" srcdir wasm-file-name))))
+     (run-d8 (scope-file "test/load-wasm-and-print.js") "--" srcdir builddir wasm-file-name))))
 
 (define (read1 str)
   (call-with-input-string
