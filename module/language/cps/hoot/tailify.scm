@@ -1,6 +1,6 @@
 ;;; Continuation-passing style (CPS) intermediate language (IL)
 
-;; Copyright (C) 2021, 2023 Free Software Foundation, Inc.
+;; Copyright (C) 2021, 2023, 2024 Free Software Foundation, Inc.
 
 ;;;; This library is free software; you can redistribute it and/or
 ;;;; modify it under the terms of the GNU Lesser General Public
@@ -719,10 +719,40 @@ calls."
                                               primcall-raw-representations)))
       (tailify-tails cps winds live-in constants reprs tails joins)))))
 
+(define (split-returns cps)
+  (persistent-intmap
+   (with-fresh-name-state cps
+     (intmap-fold
+      (lambda (label cont cps)
+        (match cont
+          (($ $kargs names vars
+              ($ $continue k src (and expr
+                                      (or ($ $call) ($ $callk) ($ $calli)))))
+           (match (intmap-ref cps k)
+             (($ $kargs result-names result-vars _)
+              ;; Here we have a call where the return arity is known.
+              ;; However the continuation of the call may also be a
+              ;; branch target for some other cont in this function,
+              ;; making it a join point also.  Ensure this is not the
+              ;; case by inserting a trampoline.  Un-needed trampolines
+              ;; will be removed later on.
+              (let ((result-vars* (map (lambda (_) (fresh-var)) result-vars)))
+                (with-cps cps
+                  (letk ktrampoline
+                        ($kargs result-names result-vars*
+                          ($continue k src ($values result-vars*))))
+                  (setk label
+                        ($kargs names vars
+                          ($continue ktrampoline src ,expr))))))
+             (_ cps)))
+          (_ cps)))
+      cps
+      cps))))
+
 (define* (tailify cps #:key (primcall-raw-representations
                              primcall-raw-representations))
   ;; Renumber so that label order is topological order.
-  (let ((cps (renumber cps)))
+  (let ((cps (renumber (split-returns cps))))
     (with-fresh-name-state cps
       (intmap-fold
        (lambda (kfun body cps)
