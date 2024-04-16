@@ -160,9 +160,13 @@
  ;; Weak key hashtables
  (test-call "42"
             (lambda ()
-              (let ((table (make-weak-key-hashtable)))
-                (weak-key-hashtable-set! table 'foo 42)
-                (weak-key-hashtable-ref table 'foo))))
+              (let ((table (make-weak-key-hashtable))
+                    (a (list 1 2 3))
+                    (b (list 1 2 3)))
+                (weak-key-hashtable-set! table a 42)
+                (weak-key-hashtable-set! table b 13)
+                (weak-key-hashtable-ref table a))))
+
  (test-call "uh-oh"
             (lambda ()
               (let ((table (make-weak-key-hashtable)))
