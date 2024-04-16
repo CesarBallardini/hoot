@@ -39,50 +39,75 @@
     (hoot match)
     (hoot bitwise))
 
-  (define-syntax-rule (%make-vtable nfields printer name constructor properties
-                                    parents mutable-fields compare)
-    ((cond-expand
-      (guile-vm vector)
-      (else %inline-wasm))
-     '(func (param $nfields (ref eq))
-            (param $printer (ref eq))
-            (param $name (ref eq))
-            (param $constructor (ref eq))
-            (param $properties (ref eq))
-            (param $parents (ref eq))
-            (param $mutable-fields (ref eq))
-            (param $compare (ref eq))
-            (result (ref eq))
-            (struct.new $vtable
-                        (i32.const 0)
-                        (global.get $root-vtable)
-                        (local.get $nfields)
-                        (local.get $printer)
-                        (local.get $name)
-                        (local.get $constructor)
-                        (local.get $properties)
-                        (local.get $parents)
-                        (local.get $mutable-fields)
-                        (local.get $compare)))
-     nfields printer name constructor properties parents mutable-fields
-     compare))
+  (define-syntax-rule (%make-vtable nfields field-names printer name
+                                    constructor properties parents
+                                    mutable-fields compare)
+    (cond-expand
+     (guile-vm
+      (let ()
+        (define (assq-ref alist k)
+          (and (pair? alist)
+               (if (eq? (caar alist) k)
+                   (cdar alist)
+                   (assq-ref (cdr alist) k))))
+        (guile:make-record-type
+         name
+         field-names
+         (and printer
+              (lambda (s p)
+                (error "guile-side I/O not implemented")))
+         ;; Rely on define-record-type to do lazy initialization.
+         #:parent (if (vector? parents) #f parents)
+         #:uid (assq-ref properties 'uid)
+         #:extensible? (assq-ref properties 'extensible?)
+         #:allow-duplicate-field-names? #t
+         #:opaque? (assq-ref properties 'opaque?))))
+     (else
+      (%inline-wasm
+       '(func (param $nfields (ref eq))
+              (param $printer (ref eq))
+              (param $name (ref eq))
+              (param $constructor (ref eq))
+              (param $properties (ref eq))
+              (param $parents (ref eq))
+              (param $mutable-fields (ref eq))
+              (param $compare (ref eq))
+              (result (ref eq))
+              (struct.new $vtable
+                          (i32.const 0)
+                          (global.get $root-vtable)
+                          (local.get $nfields)
+                          (local.get $printer)
+                          (local.get $name)
+                          (local.get $constructor)
+                          (local.get $properties)
+                          (local.get $parents)
+                          (local.get $mutable-fields)
+                          (local.get $compare)))
+       nfields printer name constructor properties parents mutable-fields
+       compare))))
 
   (define (record-type-parents rtd)
-    (match (%inline-wasm
-            '(func (param $vtable (ref $vtable)) (result (ref eq))
-                   (struct.get $vtable $parents (local.get $vtable)))
-            rtd)
-      ((? vector? parentv) parentv)
-      (parent
-       (let ((grandparents (record-type-parents parent)))
-         (define parents (make-vector (1+ (vector-length grandparents)) parent))
-         (vector-copy! parents 0 grandparents 0)
-         (%inline-wasm
-          '(func (param $vtable (ref $vtable)) (param $parentv (ref eq))
-                 (struct.set $vtable $parents (local.get $vtable)
-                             (local.get $parentv)))
-          rtd parents)
-         parents))))
+    (cond-expand
+     (guile-vm
+      (guile:record-type-parents rtd))
+     (else
+      (match (%inline-wasm
+              '(func (param $vtable (ref $vtable)) (result (ref eq))
+                     (struct.get $vtable $parents (local.get $vtable)))
+              rtd)
+        ((? vector? parentv) parentv)
+        (parent
+         (let ((grandparents (record-type-parents parent)))
+           (define parents
+             (make-vector (1+ (vector-length grandparents)) parent))
+           (vector-copy! parents 0 grandparents 0)
+           (%inline-wasm
+            '(func (param $vtable (ref $vtable)) (param $parentv (ref eq))
+                   (struct.set $vtable $parents (local.get $vtable)
+                               (local.get $parentv)))
+            rtd parents)
+           parents))))))
   (define-syntax define-record-type
     (lambda (stx)
       (define (acons x y z) (cons (cons x y) z))
@@ -193,6 +218,7 @@
                (define vtable
                  (%make-vtable
                   #,(length #'(cfield ...))
+                  '(cfield ...)
                   #,(syntax-case printer ()
                       (#f
                        (syntax-case opaque? ()

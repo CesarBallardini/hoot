@@ -50,7 +50,8 @@
                  make-struct/simple struct? struct-vtable
                  struct-ref struct-set!
                  gensym
-                 string-utf8-length))
+                 string-utf8-length
+                 make-record-type record-type-parents))
   #:use-module ((system syntax internal) #:select (syntax-local-binding))
   #:use-module ((system base target) #:select (target-runtime))
   ;; A bug in Guile: the public interface of (guile) uses (ice-9 ports),
@@ -217,6 +218,9 @@
    target-runtime
    gensym
    lambda* case-lambda* define*
+
+   (make-record-type . guile:make-record-type)
+   (record-type-parents . guile:record-type-parents)
 
    ;; R7RS control
    (dynamic-wind . %dynamic-wind)
