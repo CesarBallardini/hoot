@@ -25,4 +25,7 @@
     (hoot syntax))
 
   (define (dynamic-wind wind body unwind)
-    (%dynamic-wind wind body unwind)))
+    (%dynamic-wind
+     (lambda () (wind))
+     (lambda () (body))
+     (lambda () (unwind)))))
