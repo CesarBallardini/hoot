@@ -70,6 +70,9 @@
 
 (test-call "20" (lambda (f . args) (apply f args)) (lambda (x y) (+ x y)) 12 8)
 (test-call "12\n8" (lambda (f . args) (apply f args)) values 12 8)
+(test-call "(1 2 3)"
+           (lambda (thunk) (call-with-values thunk list))
+           (lambda () (values 1 2 3)))
 
 (test-call "52" (lambda (f) ((f 42))) (lambda (n) (lambda () (+ n 10))))
 

@@ -29,6 +29,8 @@
       (syntax-case stx (lambda)
         ((_ producer (lambda args body0 body ...))
          #'(%call-with-values producer (lambda args body0 body ...)))
+        ((_ producer consumer)
+         #'(%call-with-values producer (lambda args (apply consumer args))))
         (id (identifier? #'id)
             #'(lambda (producer consumer)
                 (let ((p producer) (c consumer))
