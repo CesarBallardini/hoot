@@ -82,6 +82,7 @@ NOCOMP_SOURCES = 				\
   hoot/r7rs-write.scm				\
   hoot/read.scm					\
   hoot/records.scm				\
+  hoot/srfi-9.scm				\
   hoot/strings.scm				\
   hoot/symbols.scm				\
   hoot/syntax.scm				\
