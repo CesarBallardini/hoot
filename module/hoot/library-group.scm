@@ -319,7 +319,7 @@ not residualized into the compilation unit."
   (save-module-excursion
    (lambda ()
      (set-current-module mod)
-     (primitive-eval (macroexpand form 'e '(expand eval)))
+     (primitive-eval (macroexpand form 'e '(compile eval)))
      (call-with-target
       (lambda () (macroexpand form 'c '()))))))
 
@@ -332,7 +332,7 @@ not residualized into the compilation unit."
    (lambda ()
      (set-current-module mod)
      (call-with-target
-      (lambda () (macroexpand form 'c '(expand)))))))
+      (lambda () (macroexpand form 'c '(compile)))))))
 
 (define* (expand-library-group group #:key
                                (call-with-target (lambda (f) (f)))

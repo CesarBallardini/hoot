@@ -34,10 +34,13 @@ TESTS = 					\
   test/test-bitwise.scm				\
   test/test-bytevectors.scm			\
   test/test-char-prelude.scm			\
-  test/test-constants.scm			\
-  test/test-exceptions.scm			\
-  test/test-flonums.scm				\
   test/test-complex.scm				\
+  test/test-constants.scm			\
+  test/test-disassemble.scm			\
+  test/test-exceptions.scm			\
+  test/test-expander.scm			\
+  test/test-ffi.scm				\
+  test/test-flonums.scm				\
   test/test-fluids.scm				\
   test/test-fractions.scm			\
   test/test-hash-tables.scm			\
@@ -45,11 +48,10 @@ TESTS = 					\
   test/test-ints.scm				\
   test/test-keywords.scm			\
   test/test-library-group.scm			\
-  test/test-lower.scm				\
   test/test-lower-globals.scm			\
   test/test-lower-stringrefs.scm		\
+  test/test-lower.scm				\
   test/test-number-to-string.scm		\
-  test/test-string-to-number.scm		\
   test/test-numeric.scm                         \
   test/test-pairs.scm				\
   test/test-ports.scm				\
@@ -58,14 +60,13 @@ TESTS = 					\
   test/test-prompts.scm				\
   test/test-read.scm				\
   test/test-records.scm				\
+  test/test-string-to-number.scm		\
   test/test-strings.scm				\
   test/test-symbols.scm				\
   test/test-vectors.scm				\
   test/test-vm.scm				\
   test/test-wasm-assembler.scm			\
-  test/test-disassemble.scm			\
   test/test-write.scm				\
-  test/test-ffi.scm				\
   #
 
 info_TEXINFOS = doc/hoot.texi
