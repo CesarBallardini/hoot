@@ -1770,6 +1770,7 @@
            (local $ret-sp-adjust i32)
            (local $i i32)
            (local $dyn (ref $raw-dynvector))
+           (local $d (ref $dynwind))
            (local $args (ref eq))
            (global.set $raw-sp (i32.sub (global.get $raw-sp) (i32.const 16)))
            (local.set $raw-sp-adjust
@@ -1788,12 +1789,16 @@
                              (table.get $scm-stack
                                         (i32.add (global.get $scm-sp)
                                                  (i32.const 1)))))
+           (local.set $d (ref.cast $dynwind
+                                   (array.get $raw-dynvector
+                                              (local.get $dyn) (local.get $i))))
+           (call $push-dyn (local.get $d))
            (return_call $rewind
                         (local.get $raw-sp-adjust)
                         (local.get $scm-sp-adjust)
                         (local.get $ret-sp-adjust)
                         (local.get $dyn)
-                        (local.get $i)
+                        (i32.add (local.get $i) (i32.const 1))
                         (local.get $args)))
 
      (func $unwind-to-prompt
