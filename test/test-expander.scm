@@ -31,4 +31,12 @@
                     y)
                   "42")
 
+(test-compilation (begin
+                    (define-record-type <samp>
+                      (make-samp x)
+                      samp?
+                      (x samp-x))
+                    (samp-x (make-samp 42)))
+                  "42")
+
 (test-end* "test-expander")
