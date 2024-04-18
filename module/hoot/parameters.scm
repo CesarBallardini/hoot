@@ -22,40 +22,48 @@
 (library (hoot parameters)
   (export make-parameter parameterize)
   (import (hoot primitives)
+    (hoot cond-expand)
     (hoot fluids)
     (hoot errors))
 
-  (define* (make-parameter init #:optional (conv (lambda (x) x)))
-    (let ((fluid (make-fluid (conv init))))
-      (%inline-wasm
-       '(func (param $fluid (ref eq))
-              (param $convert (ref eq))
-              (result (ref eq))
-              (struct.new $parameter
-                          (i32.const 0)
-                          (ref.func $parameter)
-                          (ref.cast $fluid (local.get $fluid))
-                          (ref.cast $proc (local.get $convert))))
-       fluid conv)))
+  (cond-expand
+   (guile-vm
+    (define make-parameter guile:make-parameter)
+    (define parameter? guile:parameter?)
+    (define parameter-fluid guile:parameter-fluid)
+    (define parameter-convert guile:parameter-converter))
+   (else
+    (define* (make-parameter init #:optional (conv (lambda (x) x)))
+      (let ((fluid (make-fluid (conv init))))
+        (%inline-wasm
+         '(func (param $fluid (ref eq))
+                (param $convert (ref eq))
+                (result (ref eq))
+                (struct.new $parameter
+                            (i32.const 0)
+                            (ref.func $parameter)
+                            (ref.cast $fluid (local.get $fluid))
+                            (ref.cast $proc (local.get $convert))))
+         fluid conv)))
 
-  (define (parameter? x)
-    (%inline-wasm
-     '(func (param $x (ref eq)) (result (ref eq))
-            (if (ref eq)
-                (ref.test $parameter (local.get $x))
-                (then (ref.i31 (i32.const 17)))
-                (else (ref.i31 (i32.const 1)))))
-     x))
-  (define (parameter-fluid x)
-    (%inline-wasm
-     '(func (param $param (ref $parameter)) (result (ref eq))
-            (struct.get $parameter $fluid (local.get $param)))
-     x))
-  (define (parameter-convert x)
-    (%inline-wasm
-     '(func (param $param (ref $parameter)) (result (ref eq))
-            (struct.get $parameter $convert (local.get $param)))
-     x))
+    (define (parameter? x)
+      (%inline-wasm
+       '(func (param $x (ref eq)) (result (ref eq))
+              (if (ref eq)
+                  (ref.test $parameter (local.get $x))
+                  (then (ref.i31 (i32.const 17)))
+                  (else (ref.i31 (i32.const 1)))))
+       x))
+    (define (parameter-fluid x)
+      (%inline-wasm
+       '(func (param $param (ref $parameter)) (result (ref eq))
+              (struct.get $parameter $fluid (local.get $param)))
+       x))
+    (define (parameter-convert x)
+      (%inline-wasm
+       '(func (param $param (ref $parameter)) (result (ref eq))
+              (struct.get $parameter $convert (local.get $param)))
+       x))))
                
   (define-syntax parameterize
     (lambda (x)

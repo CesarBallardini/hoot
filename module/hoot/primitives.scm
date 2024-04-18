@@ -51,7 +51,8 @@
                  struct-ref struct-set!
                  gensym
                  string-utf8-length
-                 make-record-type record-type-parents))
+                 make-record-type record-type-parents
+                 make-parameter parameter? parameter-fluid parameter-converter))
   #:use-module ((system syntax internal) #:select (syntax-local-binding))
   #:use-module ((system base target) #:select (target-runtime))
   ;; A bug in Guile: the public interface of (guile) uses (ice-9 ports),
@@ -98,7 +99,6 @@
                  include include-ci
                  define-syntax let-syntax letrec-syntax
                  syntax-rules syntax-error
-                 parameterize
                  guard
 
                  ;; R7RS control
@@ -153,8 +153,6 @@
 
                  ;; R7RS ports
                  eof-object?
-
-                 ;; Parameters
 
                  ;; R7RS equality
                  eq?
@@ -221,6 +219,10 @@
 
    (make-record-type . guile:make-record-type)
    (record-type-parents . guile:record-type-parents)
+   (make-parameter . guile:make-parameter)
+   (parameter? . guile:parameter?)
+   (parameter-fluid . guile:parameter-fluid)
+   (parameter-converter . guile:parameter-converter)
 
    ;; R7RS control
    (dynamic-wind . %dynamic-wind)
