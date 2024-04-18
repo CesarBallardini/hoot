@@ -161,9 +161,17 @@ class Scheme {
     }
 
     static async reflect(abi) {
+        let debug = {
+            debug_str(x) { console.log(`reflect debug: ${x}`); },
+            debug_str_i32(x, y) { console.log(`reflect debug: ${x}: ${y}`); },
+            debug_str_scm: (x, y) => {
+                console.log(`reflect debug: ${x}: #<scm>`);
+            },
+        };
         let { module, instance } =
             await instantiate_streaming('js-runtime/reflect.wasm', {
               abi,
+              debug,
               rt: {
                   die(tag, data) { throw new SchemeTrapError(tag, data); },
                   wtf8_to_string(wtf8) { return wtf8_to_string(wtf8); },
@@ -619,7 +627,7 @@ class SchemeModule {
             debug_str(x) { console.log(`debug: ${x}`); },
             debug_str_i32(x, y) { console.log(`debug: ${x}: ${y}`); },
             debug_str_scm(x, y) { console.log(`debug: ${x}: #<scm>`); },
-        }
+        };
     }
     static async fetch_and_instantiate(path, imported_abi, user_imports = {}) {
         await load_wtf8_helper_module();
