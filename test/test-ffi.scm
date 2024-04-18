@@ -100,6 +100,23 @@
     (("echo" . ,(lambda (x) x))))))
 
 (test-ffi
+ "extern param"
+ #t
+ (begin
+   (define-foreign special-value
+     "host" "getSpecialValue"
+     -> (ref extern))
+   (define-foreign %special-value?
+     "host" "isSpecialValue"
+     (ref extern) -> i32)
+   (define (special-value? x)
+     (= (%special-value? x) 1))
+   (special-value? (special-value)))
+ (let ((special '(special value)))
+   `(("host" . (("getSpecialValue" . ,(lambda () special))
+                ("isSpecialValue"  . ,(lambda (x) (eq? x special))))))))
+
+(test-ffi
  "external?"
  #t
  (let ()
