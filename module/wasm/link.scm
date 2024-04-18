@@ -1,5 +1,5 @@
 ;;; WebAssembly linker
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -654,7 +654,7 @@
                    (fold1 visit-global globals
                           (reverse datas))))))
 
-  (define (compute-tags funcs tags)
+  (define (compute-tags funcs exports tags)
     (define (add-tag tag tags)
       (define (lookup name tags)
         (simple-lookup
@@ -679,8 +679,16 @@
       (match func
         (($ <func> id type locals body)
          (visit-body body tags))))
+    (define (visit-export export tags)
+      (match export
+        (($ <export> name kind id)
+         (if (eq? kind 'tag)
+             (add-tag id tags)
+             tags))))
     (reverse
-     (fold1 visit-func funcs (reverse tags))))
+     (fold1 visit-export exports
+            (fold1 visit-func funcs
+                   (reverse tags)))))
 
   (match wasm
     (($ <wasm> id types imports funcs tables memories globals exports
@@ -724,7 +732,7 @@
                   (= (length globals') (length globals)))
              (let* ((datas (compute-datas funcs tables globals datas))
                     (memories (compute-memories funcs memories exports datas))
-                    (tags (compute-tags funcs tags)))
+                    (tags (compute-tags funcs exports tags)))
                (let ((imports (compute-imports imports funcs tables memories
                                                globals exports elems tags))
                      (types (compute-types types imports funcs tables globals
