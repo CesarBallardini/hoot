@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -72,17 +72,18 @@
                      (lambda (port)
                        (write (make-q 42) port)))))
 
-(test-call "\"#<q>\"" (lambda ()
-                    (define-record-type q
-                      #:opaque? #t
-                      (make-q a) q? (a q-a))
-                    (define (call-with-output-string f)
-                      (let ((p (open-output-string)))
-                        (f p)
-                        (get-output-string p)))
-                    (call-with-output-string
-                     (lambda (port)
-                       (write (make-q 42) port)))))
+(with-additional-imports ((prefix (hoot records) hoot:))
+  (test-call "\"#<q>\"" (lambda ()
+                          (hoot:define-record-type q
+                            #:opaque? #t
+                            (make-q a) q? (a q-a))
+                          (define (call-with-output-string f)
+                            (let ((p (open-output-string)))
+                              (f p)
+                              (get-output-string p)))
+                          (call-with-output-string
+                           (lambda (port)
+                             (write (make-q 42) port))))))
 
 (test-call "\"#<big a: 1 b: 2 c: 3 d: 4 e: 5 f: 6 g: 7 h: 8 i: 9 j: 10>\""
            (lambda ()
@@ -107,23 +108,24 @@
               (lambda (port)
                 (write (make-big 1 2 3 4 5 6 7 8 9 10) port)))))
 
-(test-call "\"#<marmot 42>\""
-           (lambda ()
-             (define-record-type q
-               #:printer (lambda (x port)
-                           (write-string "#<marmot " port)
-                           (write (q-a x) port)
-                           (write-string ">" port))
-               (make-q a)
-               q?
-               (a q-a))
-             (define (call-with-output-string f)
-               (let ((p (open-output-string)))
-                 (f p)
-                 (get-output-string p)))
-             (call-with-output-string
-              (lambda (port)
-                (write (make-q 42) port)))))
+(with-additional-imports ((prefix (hoot records) hoot:))
+  (test-call "\"#<marmot 42>\""
+             (lambda ()
+               (hoot:define-record-type q
+                 #:printer (lambda (x port)
+                             (write-string "#<marmot " port)
+                             (write (q-a x) port)
+                             (write-string ">" port))
+                 (make-q a)
+                 q?
+                 (a q-a))
+               (define (call-with-output-string f)
+                 (let ((p (open-output-string)))
+                   (f p)
+                   (get-output-string p)))
+               (call-with-output-string
+                (lambda (port)
+                  (write (make-q 42) port))))))
 
 (test-call "#t"
            (lambda ()
@@ -141,39 +143,49 @@
                     (not (equal? b c))
                     (not (equal? a c))))))
 
-(test-call "#t"
-           (lambda ()
-             (define-record-type q #:opaque? #t (make-q a) q? (a q-a))
-             (let ((a (make-q 42))
-                   (b (make-q 42))
-                   (c (make-q 69)))
-               (and (eq? a a) (eq? b b) (eq? c c)
-                    (eqv? a a) (eqv? b b) (eqv? c c)
-                    (equal? a a) (equal? b b) (equal? c c)
-                    (not (eqv? a b))
-                    (not (eqv? b c))
-                    (not (eqv? a c))
-                    (not (equal? a b))
-                    (not (equal? b c))
-                    (not (equal? a c))))))
+(with-additional-imports ((prefix (hoot records) hoot:))
+  (test-call "#t"
+             (lambda ()
+               (hoot:define-record-type q #:opaque? #t (make-q a) q? (a q-a))
+               (let ((a (make-q 42))
+                     (b (make-q 42))
+                     (c (make-q 69)))
+                 (and (eq? a a) (eq? b b) (eq? c c)
+                      (eqv? a a) (eqv? b b) (eqv? c c)
+                      (equal? a a) (equal? b b) (equal? c c)
+                      (not (eqv? a b))
+                      (not (eqv? b c))
+                      (not (eqv? a c))
+                      (not (equal? a b))
+                      (not (equal? b c))
+                      (not (equal? a c))))))
 
-(test-call "#t"
-           (lambda ()
-             (define-record-type x #:extensible? #t (make-x a) x? (a x-a))
-             (define-record-type y #:extensible? #t #:parent x (make-y a b) y? (b y-b))
-             (define-record-type z #:parent y (make-z a b c) z? (c z-c))
-             (let ((q (make-y 42 69))
-                   (r (make-z 42 69 420)))
-               (and (x? q)
-                    (y? q)
-                    (not (z? q))
-                    (eq? (x-a q) 42)
-                    (eq? (y-b q) 69)
-                    (x? r)
-                    (y? r)
-                    (z? r)
-                    (eq? (x-a r) 42)
-                    (eq? (y-b r) 69)
-                    (eq? (z-c r) 420)))))
+  (test-call "#t"
+             (lambda ()
+               (hoot:define-record-type x #:extensible? #t (make-x a) x? (a x-a))
+               (hoot:define-record-type y #:extensible? #t #:parent x (make-y a b) y? (b y-b))
+               (hoot:define-record-type z #:parent y (make-z a b c) z? (c z-c))
+               (let ((q (make-y 42 69))
+                     (r (make-z 42 69 420)))
+                 (and (x? q)
+                      (y? q)
+                      (not (z? q))
+                      (eq? (x-a q) 42)
+                      (eq? (y-b q) 69)
+                      (x? r)
+                      (y? r)
+                      (z? r)
+                      (eq? (x-a r) 42)
+                      (eq? (y-b r) 69)
+                      (eq? (z-c r) 420))))))
+
+(test-call "(#f 42)" (lambda ()
+                  (define-record-type <foo>
+                    (make-foo y)
+                    foo?
+                    (x foo-x)
+                    (y foo-y))
+                  (define foo (make-foo 42))
+                  (list (foo-x foo) (foo-y foo))))
 
 (test-end* "test-records")

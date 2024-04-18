@@ -164,6 +164,7 @@
      ((hoot procedures) (<- "hoot/procedures"))
      ((hoot read) (<- "hoot/read"))
      ((hoot records) (<- "hoot/records"))
+     ((hoot srfi-9) (<- "hoot/srfi-9"))
      ((hoot strings) (<- "hoot/strings"))
      ((hoot symbols) (<- "hoot/symbols"))
      ((hoot syntax) (<- "hoot/syntax"))

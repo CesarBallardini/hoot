@@ -275,7 +275,7 @@
           (hoot errors)
           (only (hoot read) string->number)
           (only (hoot primitives) apply)
-          (hoot records)
+          (hoot srfi-9)
           (hoot exceptions)
           (hoot equal)
           (hoot lists)

@@ -21,7 +21,8 @@
 
 (library (scheme lazy)
   (export delay force promise? delay-force make-promise)
-  (import (scheme base)
+  (import (except (scheme base) define-record-type)
+    (hoot records)
     (hoot match)
     (only (hoot primitives) define-syntax-rule))
 
