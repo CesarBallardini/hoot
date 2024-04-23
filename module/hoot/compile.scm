@@ -295,7 +295,7 @@
            #:opts opts))
 
 (define* (compile-file input-file #:key
-                       (output-file (error "missing output file"))
+                       (output-file #f)
                        (import-abi? #f)
                        (export-abi? #t)
                        (optimization-level (default-optimization-level))
@@ -322,10 +322,12 @@
                                     #:dump-wasm? dump-wasm?
                                     #:emit-names? emit-names?
                                     #:opts opts)))
-        (let ((bytes (assemble-wasm wasm)))
-          (call-with-output-file output-file
-            (lambda (out)
-              (put-bytevector out bytes))))))))
+        (when output-file
+          (let ((bytes (assemble-wasm wasm)))
+            (call-with-output-file output-file
+              (lambda (out)
+                (put-bytevector out bytes)))))
+        wasm))))
 
 (define (library-load-path-extension load-path)
   (define (read-forms-from-file filename)
