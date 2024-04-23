@@ -110,4 +110,4 @@ EXTRA_DIST = 					\
   examples/project-template/hello/document.scm	\
   examples/project-template/hello/element.scm	\
   examples/project-template/README.md		\
-  examples/project-template/web-server.scm
+  #

@@ -429,59 +429,15 @@ The file tree in @file{hoot-tutorial} should look like this:
 @end example
 
 Finally, we need a local web server to serve the files.  Fortunately,
-Guile includes all the building blocks we need to make a minimal one
-for the purposes of this tutorial.  Save the following to
-@file{web-server.scm}:
-
-@lisp
-(use-modules (ice-9 binary-ports) (ice-9 format) (ice-9 match)
-             (web server) (web request) (web response) (web uri))
-
-(define (extension file)
-  (match (string-split file #\.)
-    (() #f)
-    ((_ ... ext) ext)))
-
-(define (mime-type file-name)
-  (or (assoc-ref '(("js" . application/javascript)
-                   ("html" . text/html)
-                   ("wasm" . application/wasm))
-                 (extension file-name))
-      'text/plain))
-
-(define (render-file file-name)
-  (values `((content-type . (,(mime-type file-name))))
-          (call-with-input-file file-name get-bytevector-all)))
-
-(define (not-found path)
-  (values (build-response #:code 404) (string-append "Not found: " path)))
-
-(define (directory? file-name)
-  (eq? (stat:type (stat file-name)) 'directory))
-
-(define (serve-file path)
-  (let ((f (string-append (getcwd) (uri-decode path))))
-    (if (and (file-exists? f) (not (directory? f)))
-        (render-file f)
-        (not-found path))))
-
-(define (handle-request request body)
-  (let ((method (request-method request))
-        (path (uri-path (request-uri request))))
-    (format #t "~a ~a\n" method path)
-    (serve-file path)))
-
-(run-server handle-request 'http '(#:port 8080))
-@end lisp
-
-Start the web server like so:
+Hoot includes a simple web server for development purposes.  Start the
+web server like so:
 
 @example
-guile web-server.scm
+guile -c '((@ (hoot web-server) serve))'
 @end example
 
-Visit @url{http://localhost:8080/index.html} in your web browser, and
-if it is new enough to have Wasm GC enabled, you should see the text
+Visit @url{http://localhost:8080/index.html} in your web browser.  If
+it supports Wasm GC and tail calls then you should see the text
 ``Hello, world!'' printed in the developer console.
 
 We hope this tutorial has helped you get started with Hoot!  Read on
