@@ -251,7 +251,8 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
 (define (run/js wasm-file js)
   ;; system* rather than execlp, to give us a chance to remove any
   ;; temporary output file.
-  (exit (status:exit-val (system* js "--" srcdir builddir wasm-file))))
+  (define runner (in-vicinity srcdir "test/load-wasm-and-print.js"))
+  (exit (status:exit-val (system* js runner "--" srcdir builddir wasm-file))))
 
 (define (compile-wasm . args)
   (let* ((options         (parse-args args))
