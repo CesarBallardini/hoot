@@ -81,6 +81,9 @@
         (option '("dump-cps") #f #f
 		(lambda (opt name arg result)
 		  (alist-cons 'dump-cps? #t result)))
+        (option '("dump-tree-il") #f #f
+		(lambda (opt name arg result)
+		  (alist-cons 'dump-tree-il? #t result)))
         (option '("run") #f #t
 		(lambda (opt name arg result)
 		  (alist-cons 'vm
@@ -261,6 +264,7 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
          (optimization-level (assoc-ref options 'optimization-level))
          (dump-wasm?      (assoc-ref options 'dump-wasm?))
          (dump-cps?       (assoc-ref options 'dump-cps?))
+         (dump-tree-il?   (assoc-ref options 'dump-tree-il?))
          (emit-names?     (assoc-ref options 'emit-names?))
          (compile-opts    `(#:warnings
                             ,(assoc-ref options 'warnings)
@@ -299,6 +303,8 @@ Compile the Guile source file FILE into a WebAssembly module file.
   --run, --run=JS      run the compiled wasm; by default, in Hoot
                        virtual machine, otherwise using a JavaScript shell
 
+  --dump-tree-il       print a debugging representation of the high-level
+                       expanded and optimized Scheme code
   --dump-cps           print a debugging representation of the low-level
                        CPS code, before generating WebAssembly
   --dump-wasm          print a debugging representation of the generated
@@ -334,6 +340,7 @@ Report bugs to <~A>.~%"
                             (library-load-path-extension load-path)
                             #:warning-level warning-level
                             #:optimization-level optimization-level
+                            #:dump-tree-il? dump-tree-il?
                             #:dump-cps? dump-cps?
                             #:dump-wasm? dump-wasm?
                             #:emit-names? emit-names?

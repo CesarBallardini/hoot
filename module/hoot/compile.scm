@@ -222,6 +222,7 @@
                    (extend-load-library (builtin-module-loader import-abi?)))
                   (optimization-level (default-optimization-level))
                   (warning-level (default-warning-level))
+                  (dump-tree-il? #f)
                   (dump-cps? #f)
                   (dump-wasm? #f)
                   (emit-names? #f)
@@ -235,7 +236,10 @@
    (define cps
      (%compile tree-il #:env #f #:from 'tree-il #:to 'cps
                #:optimization-level optimization-level
-               #:warning-level warning-level))
+               #:warning-level warning-level
+               #:opts (if dump-tree-il?
+                          (cons* #:dump-optimized-tree-il? #t opts)
+                          opts)))
    (high-level-cps->wasm cps
                          #:import-abi? import-abi?
                          #:export-abi? export-abi?
@@ -255,6 +259,7 @@
                            (extend-load-library (lambda (f) f))
                            (load-library
                             (extend-load-library (builtin-module-loader import-abi?)))
+                           (dump-tree-il? #f)
                            (dump-cps? #f)
                            (dump-wasm? #f)
                            (emit-names? #f)
@@ -289,6 +294,7 @@
            #:optimization-level optimization-level
            #:warning-level warning-level
            #:load-library load-library
+           #:dump-tree-il? dump-tree-il?
            #:dump-cps? dump-cps?
            #:dump-wasm? dump-wasm?
            #:emit-names? emit-names?
@@ -304,6 +310,7 @@
                        (extend-load-library (lambda (f) f))
                        (load-library
                         (extend-load-library (builtin-module-loader import-abi?)))
+                       (dump-tree-il? #f)
                        (dump-cps? #f)
                        (dump-wasm? #f)
                        (emit-names? #f)
@@ -318,6 +325,7 @@
                                     #:warning-level warning-level
                                     #:include-file include-file
                                     #:load-library load-library
+                                    #:dump-tree-il? dump-tree-il?
                                     #:dump-cps? dump-cps?
                                     #:dump-wasm? dump-wasm?
                                     #:emit-names? emit-names?
