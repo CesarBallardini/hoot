@@ -28,16 +28,26 @@
                                                 default-optimization-level))
   #:use-module (ice-9 format)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 binary-ports)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-37)
   #:use-module (system base message)
   #:use-module (system base optimize)
   #:use-module (hoot compile)
+  #:use-module (hoot reflect)
+  #:use-module (wasm assemble)
   #:export (compile-wasm))
 
 (define %summary "Compile a file to WebAssembly.")
 
 
+(define srcdir
+  (or (getenv "SRCDIR")
+      (dirname (dirname (dirname (current-filename))))))
+(define builddir
+  (or (getenv "BUILDDIR")
+      srcdir))
+
 (define (fail message . args)
   (format (current-error-port) "error: ~?~%" message args)
   (exit 1))
@@ -71,6 +81,11 @@
         (option '("dump-cps") #f #f
 		(lambda (opt name arg result)
 		  (alist-cons 'dump-cps? #t result)))
+        (option '("run") #f #t
+		(lambda (opt name arg result)
+		  (alist-cons 'vm
+                              (match arg (#f 'hoot) ("hoot" 'hoot) (arg arg))
+                              result)))
         (option '("emit-names") #f #f
                 (lambda (opt name arg result)
 		  (alist-cons 'emit-names? #t result)))
@@ -184,6 +199,60 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
   (format #t "everything.  The default is equivalent to `-O2'.")
   (format #t "~%"))
 
+(define (unwind-protect body unwind)
+  (call-with-values
+      (lambda ()
+        (with-exception-handler
+         (lambda (exn)
+           (unwind)
+           (raise-exception exn))
+         body))
+    (lambda vals
+      (unwind)
+      (apply values vals))))
+
+(define (call-with-named-output-file output-file f k)
+  (call-with-values (lambda () (call-with-output-file output-file f))
+    (lambda vals
+      (format #t "wrote `~A'\n" output-file)
+      (apply k output-file vals))))
+
+(define (call-with-temp-output-file f k)
+  (let* ((wasm-port (mkstemp "/tmp/tmp-wasm-XXXXXX"))
+         (wasm-file-name (port-filename wasm-port)))
+    (call-with-values (lambda () (f wasm-port))
+      (lambda vals
+        (close-port wasm-port)
+        (unwind-protect
+         (lambda () (apply k wasm-file-name vals))
+         (lambda () (delete-file wasm-file-name)))))))
+
+(define (call-with-no-output-file f k)
+  (call-with-values (lambda () (f #f))
+    (lambda vals
+      (apply k #f vals))))
+
+(define* (call-with-output-file-as-needed f k
+                                          #:key named-output-file needs-file?)
+  (cond
+   (named-output-file (call-with-named-output-file named-output-file f k))
+   (needs-file?       (call-with-temp-output-file f k))
+   (else              (call-with-no-output-file f k))))
+
+(define (run/hoot wasm)
+  (call-with-values (lambda ()
+                      (hoot-load (hoot-instantiate wasm)))
+    (lambda vals
+      (for-each (lambda (x)
+                  ((@@ (hoot reflect) %hoot-print) x (current-output-port))
+                  (newline))
+                vals))))
+
+(define (run/js wasm-file js)
+  ;; system* rather than execlp, to give us a chance to remove any
+  ;; temporary output file.
+  (exit (status:exit-val (system* js "--" srcdir builddir wasm-file))))
+
 (define (compile-wasm . args)
   (let* ((options         (parse-args args))
          (help?           (assoc-ref options 'help?))
@@ -202,7 +271,10 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
                                options)))
          (input-files     (assoc-ref options 'input-files))
 	 (output-file     (assoc-ref options 'output-file))
-	 (load-path       (assoc-ref options 'load-path)))
+	 (vm              (or (assoc-ref options 'vm)
+                              (and (not output-file)
+                                   'hoot)))
+         (load-path       (assoc-ref options 'load-path)))
     (when (or help? (null? input-files))
       (format #t "Usage: compile-wasm [OPTION] FILE
 Compile the Guile source file FILE into a WebAssembly module file.
@@ -223,6 +295,9 @@ Compile the Guile source file FILE into a WebAssembly module file.
                        specific Scheme standards; see \"R6RS Support\"
                        and \"R7RS Support\" in the manual, for full details
 
+  --run, --run=JS      run the compiled wasm; by default, in Hoot
+                       virtual machine, otherwise using a JavaScript shell
+
   --dump-cps           print a debugging representation of the low-level
                        CPS code, before generating WebAssembly
   --dump-wasm          print a debugging representation of the generated
@@ -238,9 +313,6 @@ Report bugs to <~A>.~%"
     (when (assoc-ref options 'install-r7rs?)
       (install-r7rs!))
 
-    (unless output-file
-      (fail "missing output file (pass `-o FILE')"))
-
     ;; Install a SIGINT handler.  As a side effect, this gives unwind
     ;; handlers an opportunity to run upon SIGINT; this includes that of
     ;; 'call-with-output-file/atomic', called by 'compile-file', which
@@ -252,18 +324,30 @@ Report bugs to <~A>.~%"
     (match input-files
       (() (fail "missing input file"))
       ((input-file)
-       (with-fluids ((*current-warning-prefix* ""))
-         (compile-file input-file
-                       #:extend-load-library
-                       (library-load-path-extension load-path)
-                       #:output-file output-file
-                       #:warning-level warning-level
-                       #:optimization-level optimization-level
-                       #:dump-cps? dump-cps?
-                       #:dump-wasm? dump-wasm?
-                       #:emit-names? emit-names?
-                       #:opts compile-opts))
-       (format #t "wrote `~A'\n" output-file))
+       (call-with-output-file-as-needed
+        (lambda (out)
+          (define wasm
+            (with-fluids ((*current-warning-prefix* ""))
+              (compile-file input-file
+                            #:extend-load-library
+                            (library-load-path-extension load-path)
+                            #:warning-level warning-level
+                            #:optimization-level optimization-level
+                            #:dump-cps? dump-cps?
+                            #:dump-wasm? dump-wasm?
+                            #:emit-names? emit-names?
+                            #:opts compile-opts)))
+          (when out
+            (put-bytevector out (assemble-wasm wasm)))
+          wasm)
+        (lambda (output-file wasm)
+          (match vm
+            (#f (values))
+            ('hoot (run/hoot wasm))
+            (js (run/js output-file js))))
+        #:named-output-file output-file
+        #:needs-file? (not (eq? vm 'hoot)))
+       #t)
       (_ (fail "multiple input files not supported")))))
 
 (define main compile-wasm)
