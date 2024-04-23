@@ -32,6 +32,7 @@ SOURCES = 					\
   hoot/stdlib.scm				\
   hoot/reflect.scm				\
   hoot/repl.scm					\
+  hoot/web-server.scm				\
   scripts/assemble-wasm.scm			\
   scripts/compile-wasm.scm
 
