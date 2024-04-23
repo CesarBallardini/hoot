@@ -118,6 +118,7 @@
         (map (lambda (_) (fresh-wasm-id prefix)) lst))
       (syntax-case x (->)
         ((_ proc-name mod name ptype ... -> rtype)
+         (and (string? (syntax->datum #'mod)) (string? (syntax->datum #'name)))
          (with-syntax ((iname (fresh-wasm-id "$import-"))
                        ((pname ...) (fresh-wasm-ids "$param-" #'(ptype ...))))
            #`(begin
