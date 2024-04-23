@@ -119,6 +119,11 @@
             (with-fluids ((%exception-handler (cons running? handler)))
               (thunk))))))
 
+      (define (raise-non-continuable-exception)
+        (raise (make-exception (make-non-continuable-violation)
+                               (make-exception-with-message
+                                "unhandled non-continuable exception"))))
+
       ;; FIXME: Use #:key instead
       (define* (raise-exception exn #:optional keyword continuable?)
         (let lp ((depth 0))
@@ -139,7 +144,7 @@
               exn))
             ((#t . prompt-tag)
              (abort-to-prompt prompt-tag exn)
-             (raise (make-non-continuable-violation)))
+             (raise-non-continuable-exception))
             ((running? . handler)
              (if (fluid-ref running?)
                  (begin
@@ -150,7 +155,7 @@
                      (handler exn))
                     (else
                      (handler exn)
-                     (raise (make-non-continuable-violation))))))))))
+                     (raise-non-continuable-exception)))))))))
 
       (define-syntax-rule (initialize-globals (global type proc) ...)
         (%inline-wasm
