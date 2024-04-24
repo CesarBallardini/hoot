@@ -21,7 +21,9 @@
 ;;; Code:
 
 (library (hoot hashtables)
-  (export make-eq-hashtable
+  (export hashq
+
+          make-eq-hashtable
           make-eqv-hashtable
           make-hashtable
 
@@ -46,12 +48,22 @@
   (import (hoot primitives)
           (hoot pairs)
           (hoot numbers)
+          (hoot bitwise)
           (hoot eq)
           (hoot procedures)
           (hoot values)
           (hoot vectors)
           (hoot lists)
           (hoot errors))
+
+  (define (hashq key size)
+    (check-size size (1- (ash 1 32)) 'hashq)
+    (%inline-wasm
+     '(func (param $key (ref eq)) (param $size i64) (result i64)
+            (i64.rem_u (i64.extend_i32_u
+                        (call $hashq (local.get $key)))
+                       (local.get $size)))
+     key size))
 
   (define* (make-eq-hashtable)
     (%inline-wasm
@@ -180,7 +192,7 @@
   ;; TODO: non-eq hashtables
   (define (hashtable-hash-function hashtable)
     (check-type hashtable hashtable? 'hashtable-hash-function)
-    %hashq)
+    hashq)
 
   (define (equal-hash obj)
     (raise (make-unimplemented-error 'equal-hash)))
@@ -214,13 +226,6 @@
                   (local.get $key)
                   (ref.i31 (i32.const 1))))
      table key))
-
-  (define (%hashq key size)
-    (%inline-wasm
-     '(func (param $v (ref eq))
-            (result (ref eq))
-            (call $i32->fixnum (call $hashq (local.get $v))))
-     key))
 
   (define (%buckets-length table)
     (%inline-wasm

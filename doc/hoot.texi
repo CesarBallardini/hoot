@@ -1915,6 +1915,14 @@ Remove the association with @var{key} in @var{hashtable}, if one
 exists.
 @end deffn
 
+The underlying hash functions are also available.
+
+@deffn {Procedure} hashq key size
+Return a hash value for @var{key} suitable for using in a table
+containing @var{size} buckets.  The returned hash value will be in the
+range [0, @var{size}).
+@end deffn
+
 @node Records
 @section Records
 
