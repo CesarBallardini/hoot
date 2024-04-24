@@ -331,30 +331,29 @@ Report bugs to <~A>.~%"
     (match input-files
       (() (fail "missing input file"))
       ((input-file)
-       (call-with-output-file-as-needed
-        (lambda (out)
-          (define wasm
-            (with-fluids ((*current-warning-prefix* ""))
-              (compile-file input-file
-                            #:extend-load-library
-                            (library-load-path-extension load-path)
-                            #:warning-level warning-level
-                            #:optimization-level optimization-level
-                            #:dump-tree-il? dump-tree-il?
-                            #:dump-cps? dump-cps?
-                            #:dump-wasm? dump-wasm?
-                            #:emit-names? emit-names?
-                            #:opts compile-opts)))
-          (when out
-            (put-bytevector out (assemble-wasm wasm)))
-          wasm)
-        (lambda (output-file wasm)
-          (match vm
-            (#f (values))
-            ('hoot (run/hoot wasm))
-            (js (run/js output-file js))))
-        #:named-output-file output-file
-        #:needs-file? (not (eq? vm 'hoot)))
+       (let ((wasm (with-fluids ((*current-warning-prefix* ""))
+                     (compile-file input-file
+                                   #:extend-load-library
+                                   (library-load-path-extension load-path)
+                                   #:warning-level warning-level
+                                   #:optimization-level optimization-level
+                                   #:dump-tree-il? dump-tree-il?
+                                   #:dump-cps? dump-cps?
+                                   #:dump-wasm? dump-wasm?
+                                   #:emit-names? emit-names?
+                                   #:opts compile-opts))))
+         (call-with-output-file-as-needed
+          (lambda (out)
+            (when out
+              (put-bytevector out (assemble-wasm wasm)))
+            wasm)
+          (lambda (output-file wasm)
+            (match vm
+              (#f (values))
+              ('hoot (run/hoot wasm))
+              (js (run/js output-file js))))
+          #:named-output-file output-file
+          #:needs-file? (not (eq? vm 'hoot))))
        #t)
       (_ (fail "multiple input files not supported")))))
 
