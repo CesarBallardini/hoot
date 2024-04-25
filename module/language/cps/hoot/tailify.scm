@@ -746,18 +746,25 @@ calls."
                   (setk label
                         ($kfun src meta self ktail ktrampoline)))))
              (_ cps)))
-          (($ $kclause arity kentry kalt)
+          (($ $kclause ($ $arity req opt rest kw allow-other-keys?) kentry kalt)
            (match (intmap-ref cps kentry)
              (($ $kargs arg-names arg-vars _)
               ;; Likewise, the entry of an arity-checking function can
               ;; also be a join point.
-              (let ((arg-vars* (map (lambda (_) (fresh-var)) arg-vars)))
+              (let* ((arg-vars* (map (lambda (_) (fresh-var)) arg-vars))
+                     (kw* (reverse
+                           (map (lambda (kw var)
+                                  (match kw
+                                    ((key name old-var) `(,key ,name ,var))))
+                                (reverse kw)
+                                (list-head (reverse arg-vars*) (length kw))))))
                 (with-cps cps
                   (letk ktrampoline
                         ($kargs arg-names arg-vars*
                           ($continue kentry #f ($values arg-vars*))))
                   (setk label
-                        ($kclause ,arity ktrampoline kalt)))))))
+                        ($kclause (req opt rest kw* allow-other-keys?)
+                          ktrampoline kalt)))))))
           (($ $kargs names vars
               ($ $continue k src (and expr
                                       (or ($ $call) ($ $callk) ($ $calli)))))
