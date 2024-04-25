@@ -712,12 +712,19 @@ module with a fresh name will be defined for the purposes of expanding "
          (expand-program call-with-target ctmod #`(begin . #,body)))
        (tree-il->reversed-bindings expanded modname imports '() bindings))))
 
+  (define (ensure-tail-expression reversed-bindings)
+    (match reversed-bindings
+      ((($ <statement>) . _) reversed-bindings)
+      (_
+       (cons (make-statement (make-void #f)) reversed-bindings))))
+
   (define reversed-bindings
     (match group
       (($ <library-group> src libraries program)
-       (program->reversed-bindings
-        program
-        (fold library->reversed-bindings '() libraries)))))
+       (ensure-tail-expression
+        (program->reversed-bindings
+         program
+         (fold library->reversed-bindings '() libraries))))))
 
   (match reversed-bindings
     ((($ <statement> tail) . bindings)
