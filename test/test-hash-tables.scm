@@ -176,7 +176,10 @@
               (let ((table (make-weak-key-hashtable)))
                 (weak-key-hashtable-set! table 'foo 42)
                 (weak-key-hashtable-delete! table 'foo)
-                (weak-key-hashtable-ref table 'foo)))))
+                (weak-key-hashtable-ref table 'foo))))
+
+ ;; Hash functions
+ (test-call "6" (lambda () (hashq 42 37))))
 
 
 (test-end* "test-hash-tables")
