@@ -289,21 +289,25 @@ be rewritten to continue to the tail's ktail."
   ;; tail, and notably must happen before pushing saved state for a
   ;; non-tail-call continuation.
   (define (maybe-unwind-prompt cps label term)
-    (define (not-a-prompt-unwind) (with-cps cps term))
-    (define (pop-prompt kh)
-      (call-with-values (lambda () (compute-saved-vars fresh-names kh))
-        (lambda (reprs vars)
-          (with-cps cps
-            (letk kterm ($kargs () () ,term))
-            (build-term ($continue kterm #f
-                          ($primcall 'drop reprs ())))))))
     (cond
      ((intmap-ref winds label (lambda (_) #f))
       => (lambda (wind)
            (match (intmap-ref cps wind)
-             (($ $prompt k kh) (pop-prompt kh))
-             (_ (not-a-prompt-unwind)))))
-     (else (not-a-prompt-unwind))))
+             (($ $kargs _ _ ($ $continue _ _ ($ $primcall 'save reprs vals)))
+              ;; Since we are visiting the term after rewrites, the
+              ;; label holding the $prompt was already rewritten to a
+              ;; save primcall for the values that we need to pop off.
+              ;; We know that the prompt is already visited because it
+              ;; dominates the unwind and conts are visited in
+              ;; topological sort order (even across multiple tails).
+              (with-cps cps
+                (letk kterm ($kargs () () ,term))
+                (build-term ($continue kterm #f
+                              ($primcall 'drop reprs ())))))
+             (_ (with-cps cps term)))))
+     (else
+      ;; Not an unwinding term.
+      (with-cps cps term))))
 
   ;; The entry for the current tail has already been rewritten, so here
   ;; we just rewrite all the body conts.
