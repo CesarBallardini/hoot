@@ -89,6 +89,15 @@
 		  (alist-cons 'vm
                               (match arg (#f 'hoot) ("hoot" 'hoot) (arg arg))
                               result)))
+        (option '("mode") #t #f
+		(lambda (opt name arg result)
+                  (acons 'mode
+                         (cond
+                          ((string=? arg "primary") 'primary)
+                          ((string=? arg "standalone") 'standalone)
+                          ((string=? arg "secondary") 'secondary)
+                          (else (fail "unexpected `--mode' argument")))
+                         result)))
         (option '("emit-names") #f #f
                 (lambda (opt name arg result)
 		  (alist-cons 'emit-names? #t result)))
@@ -160,7 +169,8 @@ options."
 	       (load-path)
                (warning-level . ,(default-warning-level))
                (optimization-level . ,(default-optimization-level))
-               (warnings unsupported-warning))))
+               (warnings unsupported-warning)
+               (mode . primary))))
 
 (define (show-version)
   (format #t "compile-wasm ~A~%" (version))
@@ -262,6 +272,12 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
          (help?           (assoc-ref options 'help?))
          (warning-level   (assoc-ref options 'warning-level))
          (optimization-level (assoc-ref options 'optimization-level))
+         (import-abi?     (match (assq-ref options 'mode)
+                            ((or 'standalone 'primary) #f)
+                            ('secondary #t)))
+         (export-abi?     (match (assq-ref options 'mode)
+                            ('primary #t)
+                            ((or 'standalone 'secondary) #f)))
          (dump-wasm?      (assoc-ref options 'dump-wasm?))
          (dump-cps?       (assoc-ref options 'dump-cps?))
          (dump-tree-il?   (assoc-ref options 'dump-tree-il?))
@@ -303,6 +319,16 @@ Compile the Guile source file FILE into a WebAssembly module file.
   --run, --run=JS      run the compiled wasm; by default, in Hoot
                        virtual machine, otherwise using a JavaScript shell
 
+  --mode=primary       compile a main module: one which defines run-time
+                       facilities and which by default makes them
+                       available to secondary modules.  The default mode.
+  --mode=standalone    like `--mode=primary', but without the
+                       possibility of sharing run-time facilities with
+                       secondary modules
+  --mode=secondary     compile an auxiliary module: one which imports
+                       runtime facilities instead of defining and exporting
+                       them.
+
   --dump-tree-il       print a debugging representation of the high-level
                        expanded and optimized Scheme code
   --dump-cps           print a debugging representation of the low-level
@@ -337,6 +363,8 @@ Report bugs to <~A>.~%"
                                    (library-load-path-extension load-path)
                                    #:warning-level warning-level
                                    #:optimization-level optimization-level
+                                   #:import-abi? import-abi?
+                                   #:export-abi? export-abi?
                                    #:dump-tree-il? dump-tree-il?
                                    #:dump-cps? dump-cps?
                                    #:dump-wasm? dump-wasm?
