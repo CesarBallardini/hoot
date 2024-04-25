@@ -729,17 +729,42 @@ calls."
      (intmap-fold
       (lambda (label cont cps)
         (match cont
+          (($ $kfun src meta self ktail kentry)
+           (match (intmap-ref cps kentry)
+             (($ $kargs arg-names arg-vars _)
+              ;; Here we have a call to a well-known function where all
+              ;; callers pass the right arity.  However the entry may
+              ;; also be a branch target for some other cont in this
+              ;; function, making it a join point also.  Ensure this is
+              ;; not the case by inserting a trampoline.  Un-needed
+              ;; trampolines will be removed later on.
+              (let ((arg-vars* (map (lambda (_) (fresh-var)) arg-vars)))
+                (with-cps cps
+                  (letk ktrampoline
+                        ($kargs arg-names arg-vars*
+                          ($continue kentry src ($values arg-vars*))))
+                  (setk label
+                        ($kfun src meta self ktail ktrampoline)))))
+             (_ cps)))
+          (($ $kclause arity kentry kalt)
+           (match (intmap-ref cps kentry)
+             (($ $kargs arg-names arg-vars _)
+              ;; Likewise, the entry of an arity-checking function can
+              ;; also be a join point.
+              (let ((arg-vars* (map (lambda (_) (fresh-var)) arg-vars)))
+                (with-cps cps
+                  (letk ktrampoline
+                        ($kargs arg-names arg-vars*
+                          ($continue kentry #f ($values arg-vars*))))
+                  (setk label
+                        ($kclause ,arity ktrampoline kalt)))))))
           (($ $kargs names vars
               ($ $continue k src (and expr
                                       (or ($ $call) ($ $callk) ($ $calli)))))
+           ;; Return points of calls can also be join points.
            (match (intmap-ref cps k)
              (($ $kargs result-names result-vars _)
-              ;; Here we have a call where the return arity is known.
-              ;; However the continuation of the call may also be a
-              ;; branch target for some other cont in this function,
-              ;; making it a join point also.  Ensure this is not the
-              ;; case by inserting a trampoline.  Un-needed trampolines
-              ;; will be removed later on.
+              ;; Return site with known arity.
               (let ((result-vars* (map (lambda (_) (fresh-var)) result-vars)))
                 (with-cps cps
                   (letk ktrampoline
@@ -748,7 +773,21 @@ calls."
                   (setk label
                         ($kargs names vars
                           ($continue ktrampoline src ,expr))))))
-             (_ cps)))
+             (($ $kreceive ($ $arity req () rest () #f) kargs)
+              ;; Arity-checking return site.
+              (match (intmap-ref cps kargs)
+                (($ $kargs result-names result-vars _)
+                 (let ((result-vars* (map (lambda (_) (fresh-var)) result-vars)))
+                   (with-cps cps
+                     (letk ktrampoline
+                           ($kargs result-names result-vars*
+                             ($continue kargs src ($values result-vars*))))
+                     (letk kreceive*
+                           ($kreceive req rest ktrampoline))
+                     (setk label
+                           ($kargs names vars
+                             ($continue kreceive* src ,expr))))))))
+             (($ $ktail) cps)))
           (_ cps)))
       cps
       cps))))
