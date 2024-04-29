@@ -26,19 +26,27 @@
 
 (test-begin "test-library-group")
 
-(define (parse-and-expand exp)
+(define* (parse-and-expand exp #:key (includes '()))
+  (define (include-file file)
+    (or (assoc-ref includes file)
+        (error "library-group include clause forbidden" file)))
   (tree-il->scheme
-   (expand-library-group (parse-library-group exp)
-                         #:primitives '(hoot primitives))))
+   (expand-library-group
+    (parse-library-group exp #:include-file include-file)
+    #:primitives '(hoot primitives))))
 
-(define-syntax-rule (test-library-group exp expanded)
-  (test-equal 'exp 'expanded (parse-and-expand 'exp)))
+(define-syntax-rule (test-library-group exp expanded (file form ...) ...)
+  (test-equal 'exp 'expanded
+              (parse-and-expand 'exp #:includes '((file form ...) ...))))
 
-(define-syntax-rule (test-invalid-library-group exp)
-  (test-assert 'exp
-               (catch #t
-                      (lambda () (parse-and-expand 'exp) #f)
-                      (lambda _ #t))))
+(define-syntax-rule (test-invalid-library-group exp (file form ...) ...)
+  (test-assert
+   'exp
+   (catch #t
+          (lambda ()
+            (parse-and-expand 'exp #:includes '((file form ...) ...))
+            #f)
+          (lambda _ #t))))
 
 (test-invalid-library-group 42)
 (test-invalid-library-group ())
@@ -192,5 +200,18 @@
  ;; A very silly tree-il->scheme rendering, but it is correct.
  (let inc ((x 42))
    (+ x 1)))
+
+(test-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ (let ()
+   (define bar 42)
+   bar)
+ ("foo" (library (foo)
+          (export bar)
+          (import (hoot primitives))
+          (define bar 42))))
 
 (test-end* "test-library-group")
