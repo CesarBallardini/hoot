@@ -214,4 +214,130 @@
           (import (hoot primitives))
           (define bar 42))))
 
+;; Basic guile module.
+(test-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ (let ()
+   (define bar 42)
+   bar)
+ ("foo"
+  (define-module (foo)
+    #:use-module (hoot primitives)
+    #:pure
+    #:export (bar))
+  (define bar 42)))
+
+;; Renaming export.
+(test-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ (let ()
+   (define baz 42)
+   baz)
+ ("foo"
+  (define-module (foo)
+    #:use-module (hoot primitives)
+    #:pure
+    #:export ((baz . bar)))
+  (define baz 42)))
+
+;; Selecting a specific imports.
+(test-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ (let ()
+   (define bar (+ 42 69))
+   bar)
+ ("foo"
+  (define-module (foo)
+    #:use-module ((hoot primitives) #:select (define %+))
+    #:pure
+    #:export (bar))
+  (define bar (%+ 42 69))))
+
+;; Renaming a specific imports.
+(test-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ (let ()
+   (define bar (+ 42 69))
+   bar)
+ ("foo"
+  (define-module (foo)
+    #:use-module ((hoot primitives) #:select (define (%+ . +)))
+    #:pure
+    #:export (bar))
+  (define bar (+ 42 69))))
+
+;; Prefix.
+(test-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ (let ()
+   (define bar (+ 42 69))
+   bar)
+ ("foo"
+  (define-module (foo)
+    #:use-module ((hoot primitives) #:select (define (%+ . +)) #:prefix base:)
+    #:pure
+    #:export (bar))
+  (base:define bar (base:+ 42 69))))
+
+;; symbol-prefix-proc
+(test-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ (let ()
+   (define bar (+ 42 69))
+   bar)
+ ("foo"
+  (define-module (foo)
+    #:use-module ((hoot primitives) #:select (define (%+ . +))
+                  #:renamer (symbol-prefix-proc 'base:))
+    #:pure
+    #:export (bar))
+  (base:define bar (base:+ 42 69))))
+
+;; Hiding definitions.
+(test-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ (let ()
+   (define (%* n y)
+     (if (eq? y 1) n (+ n (%* n (- y 1)))))
+   (define bar (%* 42 10)) bar)
+ ("foo"
+  (define-module (foo)
+    #:use-module ((hoot primitives) #:hide (%*))
+    #:pure
+    #:export (bar))
+  (define (%* n y) (if (%eq? y 1) n (%+ n (%* n (%- y 1)))))
+  (define bar (%* 42 10))))
+
+;; The (guile) module, added for impure modules, is not yet supported.
+(test-invalid-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ ("foo"
+  (define-module (foo)
+    #:export (bar))
+  (define bar 42)))
+
 (test-end* "test-library-group")

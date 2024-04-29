@@ -180,6 +180,254 @@ imports and exports to a @code{library}."
        (make-library src modname version trusted? exports imports
                      #'(body ...))))))
 
+(define (convert-sloppy-keyword x)
+  (if (symbol? x)
+      (let ((str (symbol->string x)))
+        (if (string-prefix? ":" str)
+            (symbol->keyword (string->symbol (substring str 1)))
+            x))
+      x))
+
+(define (parse-guile-import ispec)
+  (define (parse-args args)
+    (let lp ((args args) (select #f) (hide #f) (prefix #f) (version #f))
+      (match args
+        (()
+         (values select (or hide '()) prefix (or version '())))
+        (((= convert-sloppy-keyword kw) . args)
+         (unless (keyword? kw)
+           (syntax-violation 'use-module "expected a keyword argument" ispec
+                             (datum->syntax ispec kw)))
+         (match args
+           ((val . args)
+            (match kw
+              (#:select
+               (when select
+                 (syntax-violation 'use-module "too many #:select clauses"
+                                   ispec))
+               (lp args
+                   (match val
+                     (((or (? id?) ((? id?) . (? id?))) ...) val)
+                     (_
+                      (syntax-violation 'use-module "bad #:select declaration"
+                                        ispec val)))
+                   hide prefix version))
+              (#:hide
+               (when hide
+                 (syntax-violation 'use-module "too many #:hide clauses"
+                                   ispec))
+               (lp args select
+                   (match val
+                     (((or (? id?) ((? id?) . (? id?))) ...) val)
+                     (_
+                      (syntax-violation 'use-module "bad #:select declaration"
+                                        ispec val)))
+                   prefix version))
+              (#:renamer
+               (when prefix
+                 (syntax-violation 'use-module "too many #:renamer/#:prefix clauses"
+                                   ispec))
+               (lp args select hide
+                   (match val
+                     (#f #f)
+                     (('symbol-prefix-proc ('quote prefix)) prefix)
+                     (else
+                      (syntax-violation 'use-module "unsupported #:renamer clause"
+                                        ispec val)))
+                   version))
+              (#:prefix
+               (when prefix
+                 (syntax-violation 'use-module "too many #:renamer/#:prefix clauses"
+                                   ispec))
+               (lp args select hide
+                   (match val
+                     (#f #f)
+                     ((? id?) val)
+                     (else
+                      (syntax-violation 'use-module "invalid #:prefix"
+                                        ispec val)))
+                   version))
+              (#:version
+               (when version
+                 (syntax-violation 'use-module "too many #:version clauses"
+                                   ispec))
+               (lp args select hide prefix
+                   (match val
+                     (((? version-component?) ...) val)
+                     (else
+                      (syntax-violation 'use-module "invalid #:version"
+                                        ispec val)))))
+              (_
+               (syntax-violation 'use-module "unrecognized keyword arg"
+                                 ispec kw))))
+           (_
+            (syntax-violation 'use-module "missing keyword argument" ispec
+                              kw)))))))
+  (match (syntax->datum ispec)
+    (((? id? mod) ...)
+     (make-iset-library mod '()))
+    ((((? id? mod) ...) arg ...)
+     (call-with-values (lambda () (parse-args arg))
+       (lambda (select hide prefix version)
+         (let* ((iset (make-iset-library mod version))
+                (iset (if (null? hide)
+                          iset
+                          (make-iset-except iset hide)))
+                (iset (if select
+                          (make-iset-only
+                           iset
+                           (map (match-lambda
+                                  ((from . to) from)
+                                  (var var))
+                                select))
+                          iset))
+                (iset (if (and select (or-map pair? select))
+                          (make-iset-rename
+                           iset
+                           (filter pair? select))
+                          iset))
+                (iset (if prefix
+                          (make-iset-prefix iset prefix)
+                          iset)))
+           iset))))
+    (_
+     (syntax-violation 'use-module "invalid guile module import" ispec))))
+
+(define* (finish-guile-imports imports #:key pure?)
+  (if pure?
+      imports
+      (cons (make-iset-library '(guile) '()) imports)))
+
+(define (parse-guile-library head body trusted?)
+  (define (parse-exports exports)
+    ;; -> ((local . public) ...)
+    (map (match-lambda
+           ((? id? id) (cons id id))
+           (((? id? from) . (? id? to)) (cons from to)))
+         exports))
+
+  (define (parse-autoload modname bindings)
+    (match (syntax->datum modname)
+      (((? id? modname) ...)
+       (match (syntax->datum bindings)
+         (((? id? bindings) ...)
+          (make-iset-only (make-iset-library modname '()) bindings))
+         (_
+          (syntax-violation 'define-module "bad #:autoload bindings"
+                            head bindings))))
+      (_
+       (syntax-violation 'define-module "bad #:autoload module name"
+                         head modname))))
+
+  (define (parse-define-module-args args)
+    (let parse ((args args)
+                (imports '()) (exports '()) (version #f) (pure? #f))
+      (syntax-case args ()
+        (()
+         (values (finish-guile-imports (reverse imports) #:pure? pure?)
+                 (reverse exports)
+                 version))
+        ((kw . args)
+         (match (convert-sloppy-keyword (syntax->datum #'kw))
+           (#:pure
+            (parse #'args imports exports version #t))
+           (#:no-backtrace
+            ;; Ignore.
+            (parse #'args imports exports version pure?))
+           ((? keyword? kw')
+            (syntax-case #'args ()
+              ((val . args)
+               (match kw'
+                 (#:version
+                  (when version
+                    (syntax-violation 'define-module "duplicate #:version"
+                                      head #'val))
+                  (match (syntax->datum #'val)
+                    (((? version-component? version) ...)
+                     (parse #'args imports exports version pure?))
+                    (_
+                     (syntax-violation 'define-module "invalid #:version"
+                                       head #'val))))
+                 (#:duplicates
+                  (syntax-violation 'define-module
+                                    "#:duplicates not yet implemented"
+                                    head #'val))
+                 (#:filename
+                  ;; Ignore.
+                  (parse #'args imports exports version pure?))
+                 (#:declarative?
+                  (syntax-case #'val ()
+                    (#t (parse #'args imports exports version pure?))
+                    (_
+                     (syntax-violation
+                      'define-module
+                      "library-group only supports modules with #:declarative? #t"
+                      head #'val))))
+                 (#:use-module
+                  (let ((ispec (parse-guile-import #'val)))
+                    (parse #'args (cons ispec imports) exports version pure?)))
+                 (#:use-syntax
+                  (syntax-violation 'define-module "#:use-syntax not supported"
+                                    head #'val))
+                 ((or #:export #:re-export
+                      #:export-syntax #:re-export-syntax
+                      #:replace #:replace-syntax
+                      #:re-export-and-replace)
+                  (syntax-case #'val ()
+                    ((spec ...)
+                     (parse
+                      #'args imports
+                      (fold
+                       (lambda (spec exports)
+                         (syntax-case spec ()
+                           (id
+                            (id? (syntax->datum #'id))
+                            (acons (syntax->datum #'id) (syntax->datum #'id)
+                                   exports))
+                           ((from . to)
+                            (and (id? (syntax->datum #'from))
+                                 (id? (syntax->datum #'to)))
+                            (acons (syntax->datum #'from) (syntax->datum #'to)
+                                   exports))
+                           (_
+                            (syntax-violation 'define-module "invalid export"
+                                              head spec))))
+                       exports #'(spec ...))
+                      version pure?))
+                    (_
+                     (syntax-violation 'define-module "invalid export list"
+                                       head #'val))))
+                 (#:autoload
+                  (syntax-case #'args ()
+                    ((bindings . args)
+                     (let ((ispec (parse-autoload #'val #'bindings)))
+                       (parse #'args (cons ispec imports) exports version pure?)))
+                    (_
+                     (syntax-violation 'define-module "missing #:autoload bindings"
+                                       head #'(val . args)))))
+                 (_
+                  (syntax-violation 'define-module "unrecognized keyword arg"
+                                    head #'kw))))
+              (_
+               (syntax-violation 'define-module "missing value for keyword arg"
+                                 head #'kw))))
+           (_
+            (syntax-violation 'define-module "expected a keyword arg"
+                              head #'kw))))
+        (_ (syntax-violation 'define-module "invalid form" head)))))
+
+  (syntax-case head ()
+    ((define-module (modname ...) arg ...)
+     (and-map id? (syntax->datum #'(modname ...)))
+     (call-with-values (lambda () (parse-define-module-args #'(arg ...)))
+       (lambda (imports exports version)
+         (define src
+           (and (syntax? #'define-module) (syntax-sourcev #'define-module)))
+         (make-library src (syntax->datum #'(modname ...)) version trusted?
+                       exports imports body))))
+    (_
+     (syntax-violation 'define-module "invalid define-module form" head))))
+
 (define* (parse-library-group form #:key (include-file includes-forbidden))
   "Parse a @code{library-group} form to a @code{<library-group>} record,
 processing includes.  No other expansion or analysis is performed beyond
@@ -205,14 +453,33 @@ program."
           (error "R7RS libraries not yet supported"))
          ((include filename)
           (symbolic-match? include)
-          (parse (append (include-file (syntax->datum #'filename)) #'forms)
-                 libraries #:trusted? trusted?))
+          (let ((included (include-file (syntax->datum #'filename))))
+            (syntax-case included ()
+              (((define-module modname . modargs) . body)
+               (symbolic-match? define-module)
+               (parse #'forms
+                      (cons (parse-guile-library
+                             #'(define-module modname . modargs) #'body
+                             trusted?)
+                            libraries)
+                      #:trusted? trusted?))
+              (_
+               (parse (append included #'forms) libraries
+                      #:trusted? trusted?)))))
          ((import import-spec ...)
           (symbolic-match? import)
           (values (reverse libraries)
                   (make-program #f trusted?
                                 (parse-imports
                                  (syntax->datum #'(import-spec ...)))
+                                #'forms)))
+         ((use-modules import-spec ...)
+          (symbolic-match? use-modules)
+          (values (reverse libraries)
+                  (make-program #f trusted?
+                                (finish-guile-imports
+                                 (map parse-guile-import #'(import-spec ...))
+                                 #:pure? #f)
                                 #'forms)))))))
 
   (syntax-case form ()
