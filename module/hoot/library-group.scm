@@ -27,7 +27,6 @@
   #:use-module (srfi srfi-9)
   #:use-module ((system syntax internal) #:select (syntax? syntax-sourcev))
   #:export (library-group?
-            parse-r6rs-library
             parse-library
             parse-library-group
             link-library-group
