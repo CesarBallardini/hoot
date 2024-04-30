@@ -52,6 +52,7 @@
                  gensym
                  string-utf8-length
                  make-record-type record-type-parents
+                 make-fluid
                  make-parameter parameter? parameter-fluid parameter-converter))
   #:use-module ((system syntax internal) #:select (syntax-local-binding))
   #:use-module ((system base target) #:select (target-runtime))
@@ -219,6 +220,7 @@
 
    (make-record-type . guile:make-record-type)
    (record-type-parents . guile:record-type-parents)
+   (make-fluid . guile:make-fluid)
    (make-parameter . guile:make-parameter)
    (parameter? . guile:parameter?)
    (parameter-fluid . guile:parameter-fluid)
