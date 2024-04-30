@@ -436,9 +436,9 @@ web server like so:
 guile -c '((@ (hoot web-server) serve))'
 @end example
 
-Visit @url{http://localhost:8080/index.html} in your web browser.  If
-it supports Wasm GC and tail calls then you should see the text
-``Hello, world!'' printed in the developer console.
+Visit @url{http://localhost:8088} in your web browser.  If it supports
+Wasm GC and tail calls then you should see the text ``Hello, world!''
+printed in the developer console.
 
 We hope this tutorial has helped you get started with Hoot!  Read on
 for full API documentation.
