@@ -21,3 +21,5 @@
 /module/hoot/char-prelude.scm
 /module/hoot/config.scm
 /examples/project-template/hello.wasm
+/module/Makefile
+/module/Makefile.in
