@@ -282,6 +282,9 @@
       (((import . imports) . body)
        (symbolic-match? import)
        (parse-library-group #'(library-group (import . imports) . body)))
+      (((use-modules . imports) . body)
+       (symbolic-match? use-modules)
+       (parse-library-group #'(library-group (use-modules . imports) . body)))
       (_
        (parse-library-group
         `(library-group (import . ,%default-program-imports) . ,forms)))))
