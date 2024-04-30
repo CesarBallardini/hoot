@@ -160,4 +160,19 @@
  `(("host" .
     (("callback" . ,(lambda (f) (f) *unspecified*))))))
 
+(test-ffi
+ "define-external-type"
+ #t
+ (begin
+   (define-foreign make-widget
+     "host" "makeWidget"
+     -> (ref extern))
+   (define-external-type <widget>
+     widget? wrap-widget unwrap-widget)
+   (define w (wrap-widget (make-widget)))
+   (and (widget? w)
+        (external? (unwrap-widget w))))
+ `(("host" .
+    (("makeWidget" . ,(lambda () (list 'widget)))))))
+
 (test-end* "test-ffi")
