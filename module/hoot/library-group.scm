@@ -27,7 +27,7 @@
   #:use-module (srfi srfi-9)
   #:use-module ((system syntax internal) #:select (syntax? syntax-sourcev))
   #:export (library-group?
-            parse-r6rs-library
+            parse-library
             parse-library-group
             link-library-group
             expand-library-group))
@@ -427,6 +427,19 @@ imports and exports to a @code{library}."
                        exports imports body))))
     (_
      (syntax-violation 'define-module "invalid define-module form" head))))
+
+(define (parse-library forms trusted?)
+  "Parse @var{forms} to a @code{<library>} record."
+  (syntax-case forms ()
+    (((library . body))
+     (symbolic-match? library)
+     (parse-r6rs-library #'(library . body) trusted?))
+    (((define-module modname . modargs) . body)
+     (symbolic-match? define-module)
+     (parse-guile-library #'(define-module modname . modargs) #'body
+                          trusted?))
+    (_
+     (error "invalid module forms" forms))))
 
 (define* (parse-library-group form #:key (include-file includes-forbidden))
   "Parse a @code{library-group} form to a @code{<library-group>} record,

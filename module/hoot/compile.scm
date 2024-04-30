@@ -110,9 +110,7 @@
 (define (builtin-module-loader import-abi?)
   (define (load-module-from-path filename)
     (define trusted? #t)
-    (match (%include-from-path filename)
-      ((form) (parse-r6rs-library form trusted?))
-      (forms (error "expected exactly one form" forms))))
+    (parse-library (%include-from-path filename) trusted?))
 
   (define <- load-module-from-path)
 
@@ -127,12 +125,12 @@
      name
      ((hoot features)
       (let ((trusted? #t))
-        (parse-r6rs-library
-         `(library (hoot features)
-            (export features)
-            (import (hoot syntax))
-            (define (features)
-              ',(hoot-features #:import-abi? import-abi?)))
+        (parse-library
+         `((library (hoot features)
+             (export features)
+             (import (hoot syntax))
+             (define (features)
+               ',(hoot-features #:import-abi? import-abi?))))
          trusted?)))
      ((hoot assoc) (<- "hoot/assoc"))
      ((hoot atomics) (<- "hoot/atomics"))
@@ -284,6 +282,9 @@
       (((import . imports) . body)
        (symbolic-match? import)
        (parse-library-group #'(library-group (import . imports) . body)))
+      (((use-modules . imports) . body)
+       (symbolic-match? use-modules)
+       (parse-library-group #'(library-group (use-modules . imports) . body)))
       (_
        (parse-library-group
         `(library-group (import . ,%default-program-imports) . ,forms)))))
@@ -349,9 +350,7 @@
 
   (define (load-library-from-file filename)
     (define trusted? #f)
-    (match (read-forms-from-file filename)
-      ((form) (parse-r6rs-library form trusted?))
-      (forms (error "expected exactly one form" forms))))
+    (parse-library (read-forms-from-file filename) trusted?))
 
   (define (library-name->file-name name)
     (string-join (map symbol->string name) file-name-separator-string))
