@@ -20,6 +20,7 @@
 ;;; Code:
 
 (define-module (hoot repl)
+  #:use-module (hoot compile)
   #:use-module (hoot reflect)
   #:use-module (ice-9 control)
   #:use-module (ice-9 match)
@@ -32,6 +33,11 @@
   #:use-module (wasm dump)
   #:use-module (wasm types)
   #:use-module (wasm vm))
+
+
+;;;
+;;; Wasm VM tools
+;;;
 
 (define (for-each/index proc lst)
   (let loop ((lst lst) (i 0))
@@ -77,7 +83,7 @@
                     (wasm-runtime-error-instance e)))
                   (wasm-runtime-error-position e)))
 
-(define-syntax-rule (with-exception-handling body ...)
+(define-syntax-rule (with-wasm-error-handling body ...)
   (with-exception-handler (lambda (e) (print-runtime-error e))
     (lambda () body ...)
     #:unwind? #t
@@ -310,7 +316,7 @@ Display information about WASM, or the current WASM instance when debugging."
 (define-meta-command ((wasm-trace wasm) repl exp)
   "wasm-trace EXP
 Evaluate EXP with verbose WASM tracing enabled."
-  (with-exception-handling
+  (with-wasm-error-handling
    (parameterize ((current-instruction-listener wasm-trace))
      (call-with-values (lambda () (repl-eval repl exp))
        (lambda vals
@@ -326,7 +332,7 @@ Evaluate EXP and count how many times each WASM instruction is evaluated."
       (match instr
         ((op . _)
          (hashq-set! histogram op (+ (hashq-ref histogram op 0) 1)))))
-    (with-exception-handling
+    (with-wasm-error-handling
      (parameterize ((current-instruction-listener wasm-stats))
        (call-with-values (lambda () (repl-eval repl exp))
          (lambda vals
@@ -401,3 +407,45 @@ Set WASM execution to pause before each instruction."
    (current-instruction-listener wasm-step)
    (when (current-wasm-debug)
      (continue))))
+
+
+;;;
+;;; Scheme tools
+;;;
+
+(define-meta-command ((hoot-compile hoot) repl exp . opts)
+  "hoot-compile EXP OPTS ...
+Compile EXP and return a Wasm module."
+  (let ((exp (repl-parse repl exp))
+        (opts (map (lambda (opt) (repl-eval repl opt)) opts)))
+    (repl-print repl (apply compile exp opts))))
+
+(define-meta-command ((hoot-compile-file hoot) repl file . opts)
+  "hoot-compile-file FILE OPTS ...
+Compile FILE and return a Wasm module."
+  (let ((file (repl-eval repl file))
+        (opts (map (lambda (opt) (repl-eval repl opt)) opts)))
+    (repl-print repl (apply compile-file file opts))))
+
+(define (run-wasm-and-print-results repl wasm)
+  (call-with-values (lambda ()
+                      (with-wasm-error-handling
+                       (hoot-load (hoot-instantiate wasm))))
+    (lambda vals
+      (for-each (lambda (val)
+                  (repl-print repl val))
+                vals))))
+
+(define-meta-command ((hoot-run hoot) repl exp . opts)
+  "hoot-run EXP OPTS ...
+Compile and run EXP in the Wasm interpreter."
+  (let ((exp (repl-parse repl exp))
+        (opts (map (lambda (opt) (repl-eval repl opt)) opts)))
+    (run-wasm-and-print-results repl (apply compile exp opts))))
+
+(define-meta-command ((hoot-run-file hoot) repl file . opts)
+  "hoot-run FILE OPTS ...
+Compile and run FILE in the Wasm interpreter."
+  (let ((file (repl-eval repl file))
+        (opts (map (lambda (opt) (repl-eval repl opt)) opts)))
+    (run-wasm-and-print-results repl (apply compile-file file opts))))
