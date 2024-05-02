@@ -37,6 +37,7 @@ SOURCES = 					\
   scripts/assemble-wasm.scm			\
   scripts/compile-wasm.scm
 
+
 SUFFIXES = .scm .go
 GOBJECTS = $(SOURCES:%.scm=%.go)
 CLEANFILES = $(GOBJECTS)

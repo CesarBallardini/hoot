@@ -89,8 +89,7 @@
     (cons (if import-abi? 'hoot-aux 'hoot-main) features)))
 
 (define %default-program-imports
-  '((hoot match)
-    (scheme base)
+  '((scheme base)
     (scheme case-lambda)
     (scheme char)
     (scheme complex)
@@ -105,6 +104,7 @@
     (scheme process-context)
     (scheme time)
     (scheme write)
+    (ice-9 match)
     (only (hoot syntax) lambda* case-lambda* define* define-syntax-rule)
     (only (hoot primitives) %inline-wasm %wasm-export)
     (only (hoot numbers) 1+ 1-)

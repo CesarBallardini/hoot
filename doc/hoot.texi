@@ -1969,72 +1969,11 @@ appear more than once in the fields section.
 @node Pattern matching
 @section Pattern matching
 
-The @code{(hoot match)} module provides a @code{match} form that
-supports a subset of what Guile's @code{(ice-9 match)} can do.  See
-@inlinefmtifelse{html,
+Hoot provides a port of Guile's @code{(ice-9 match)} module for
+pattern matching.  See @inlinefmtifelse{html,
 @url{https://www.gnu.org/software/guile/manual/html_node/Pattern-Matching.html,
-the Guile manual}, @ref{Pattern Matching,,,Guile Reference}} for more
-detailed information.
-
-@deffn {Syntax} match exp clause1 clause2 ...
-Match object @var{exp} against the patterns in @var{clause1}
-@var{clause2} @dots{} in the order in which they appear.  Return the
-value produced by the first matching clause.  If no clause matches,
-throw a match error.
-
-Each clause has the form @code{(pattern body1 body2 ...)}.
-
-The following patterns are supported:
-
-@table @code
-
-@item identifier
-Matches anything and binds @code{identifier}.
-
-@item _
-Matches anything.
-
-@item ()
-Matches the empty list.
-
-@item #t
-Matches @code{#t}.
-
-@item #f
-Matches @code{#f}.
-
-@item 'symbol
-Matches a symbol.
-
-@item fixnum
-Matches a fixnum such as @code{42}.
-
-@item (not pattern)
-Matches if sub-pattern does not match.
-
-@item (and pattern ...)
-Matches if every sub-pattern matches.
-
-@item (or pattern ...)
-Matches if any sub-pattern matches.
-
-@item (? predicate)
-Matches if @code{(predicate exp)} returns true.
-
-@item (? predicate identifier)
-Matches if @code{(predicate exp)} returns true and binds
-@code{identifier}.
-
-@item (car-pattern . cdr-pattern)
-Matches a pair if the car/cdr match their respective sub-patterns.
-
-@item #(pattern ...)
-Matches a vector of n elements if each element matches its respective
-sub-pattern.
-
-@end table
-
-@end deffn
+Pattern Matching} in the Guile manual, @ref{Pattern Matching,,, guile,
+GNU Guile Reference Manual}} for more information.
 
 @node Foreign function interface
 @section Foreign function interface
