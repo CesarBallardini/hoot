@@ -160,7 +160,7 @@ class Scheme {
         this.#abi = abi;
     }
 
-    static async reflect(abi) {
+    static async reflect(abi, {reflect_wasm_dir = '.'}) {
         let debug = {
             debug_str(x) { console.log(`reflect debug: ${x}`); },
             debug_str_i32(x, y) { console.log(`reflect debug: ${x}: ${y}`); },
@@ -168,16 +168,14 @@ class Scheme {
                 console.log(`reflect debug: ${x}: #<scm>`);
             },
         };
+        let reflect_wasm = reflect_wasm_dir + '/reflect.wasm';
+        let rt = {
+            die(tag, data) { throw new SchemeTrapError(tag, data); },
+            wtf8_to_string(wtf8) { return wtf8_to_string(wtf8); },
+            string_to_wtf8(str) { return string_to_wtf8(str); },
+        };
         let { module, instance } =
-            await instantiate_streaming('js-runtime/reflect.wasm', {
-              abi,
-              debug,
-              rt: {
-                  die(tag, data) { throw new SchemeTrapError(tag, data); },
-                  wtf8_to_string(wtf8) { return wtf8_to_string(wtf8); },
-                  string_to_wtf8(str) { return string_to_wtf8(str); },
-              }
-            });
+            await instantiate_streaming(reflect_wasm, { abi, debug, rt });
         return new Scheme(instance, abi);
     }
 
@@ -200,13 +198,14 @@ class Scheme {
         let proc = new Procedure(this, mod.get_export('$load').value);
         return proc.call();
     }
-    static async load_main(path, abi, user_imports = {}) {
-        let mod = await SchemeModule.fetch_and_instantiate(path, abi, user_imports);
-        let reflect = await mod.reflect();
+    static async load_main(path, opts = {}) {
+        let mod = await SchemeModule.fetch_and_instantiate(path, opts);
+        let reflect = await mod.reflect(opts);
         return reflect.#init_module(mod);
     }
-    async load_extension(path, user_imports = {}) {
-        let mod = await SchemeModule.fetch_and_instantiate(path, this.#abi, user_imports);
+    async load_extension(path, opts = {}) {
+        opts = Object.assign({ abi: this.#abi }, opts);
+        let mod = await SchemeModule.fetch_and_instantiate(path, opts);
         return this.#init_module(mod);
     }
 
@@ -388,9 +387,10 @@ function string_to_wtf8(str) {
     return finish_builder(builder);
 }
 
-async function load_wtf8_helper_module() {
+async function load_wtf8_helper_module(reflect_wasm_dir = '') {
     if (wtf8_helper) return;
-    let { module, instance } = await instantiate_streaming("js-runtime/wtf8.wasm");
+    let wtf8_wasm = reflect_wasm_dir + "/wtf8.wasm";
+    let { module, instance } = await instantiate_streaming(wtf8_wasm);
     wtf8_helper = instance;
 }
 
@@ -629,8 +629,9 @@ class SchemeModule {
             debug_str_scm(x, y) { console.log(`debug: ${x}: #<scm>`); },
         };
     }
-    static async fetch_and_instantiate(path, imported_abi, user_imports = {}) {
-        await load_wtf8_helper_module();
+    static async fetch_and_instantiate(path, { abi, reflect_wasm_dir = '.',
+                                               user_imports = {} }) {
+        await load_wtf8_helper_module(reflect_wasm_dir);
         let io = {
             write_stdout(str) { mod.#io_handler.write_stdout(str); },
             write_stderr(str) { mod.#io_handler.write_stderr(str); },
@@ -660,8 +661,7 @@ class SchemeModule {
         };
         let imports = {
           rt: SchemeModule.#rt,
-          abi: imported_abi,
-          debug, io, ffi, ...user_imports
+          abi, debug, io, ffi, ...user_imports
         };
         let { module, instance } = await instantiate_streaming(path, imports);
         let mod = new SchemeModule(instance);
@@ -692,8 +692,8 @@ class SchemeModule {
             return this.all_exports()[name];
         throw new Error(`unknown export: ${name}`)
     }
-    async reflect() {
-        return await Scheme.reflect(this.exported_abi());
+    async reflect(opts = {}) {
+        return await Scheme.reflect(this.exported_abi(), opts);
     }
 }
 

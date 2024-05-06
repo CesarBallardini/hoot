@@ -33,6 +33,7 @@
   #:use-module (srfi srfi-37)
   #:use-module (system base message)
   #:use-module (system base optimize)
+  #:use-module (hoot config)
   #:use-module (hoot compile)
   #:use-module (hoot reflect)
   #:use-module (wasm assemble)
@@ -41,13 +42,6 @@
 (define %summary "Compile a file to WebAssembly.")
 
 
-(define srcdir
-  (or (getenv "SRCDIR")
-      (dirname (dirname (dirname (current-filename))))))
-(define builddir
-  (or (getenv "BUILDDIR")
-      srcdir))
-
 (define (fail message . args)
   (format (current-error-port) "error: ~?~%" message args)
   (exit 1))
@@ -264,8 +258,10 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
 (define (run/js wasm-file js)
   ;; system* rather than execlp, to give us a chance to remove any
   ;; temporary output file.
-  (define runner (in-vicinity srcdir "test/load-wasm-and-print.js"))
-  (exit (status:exit-val (system* js runner "--" srcdir builddir wasm-file))))
+  (define runner (in-vicinity %js-runner-dir "load.js"))
+  (exit (status:exit-val
+         (system* js runner "--" %reflect-js-dir %reflect-wasm-dir
+                  wasm-file))))
 
 (define (compile-wasm . args)
   (let* ((options         (parse-args args))

@@ -1,5 +1,5 @@
 ;;; WebAssembly binary parser
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@
              (test utils))
 
 (define (scope-file file-name)
-  (string-append (getenv "SRCDIR") "/test/" file-name))
+  (in-vicinity (getenv "HOOT_TEST_DATA_DIR") file-name))
 
 (test-begin "test-wasm-assembler")
 

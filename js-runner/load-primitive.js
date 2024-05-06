@@ -38,7 +38,7 @@ if (args[0] == '--') {
 }
 
 if (args.length < 2) {
-  logErr('usage: load-wasm-and-print-primitive.js FOO.WASM FUNC [ARGS ...]');
+  logErr('usage: load-primitive.js FOO.WASM FUNC [ARGS ...]');
   _exit(1);
 }
 

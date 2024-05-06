@@ -37,34 +37,21 @@ if (args[0] == '--') {
     args.shift();
 }
 
-if (args.length < 3) {
-    logErr('usage: test-call.js SRCDIR BUILDDIR PROC.WASM ARG.WASM...');
+if (args.length != 3) {
+    logErr('usage: load.js REFLECT_JS_DIR REFLECT_WASM_DIR FOO.WASM');
     _exit(1);
 }
 
-async function runTest(call) {
+async function runTest(wasmFile, opts) {
     try {
-        let [procFile, ...argFiles] = call;
-        let [proc] = await Scheme.load_main(procFile);
-        let argPromises =
-            argFiles.map(file => proc.reflector.load_extension(file));
-        let args = [];
-        for (let p of argPromises) {
-            let [arg] = await p;
-            args.push(arg);
-        }
-        for (let result of proc.call(...args))
-            log(repr(result));
+        for (let obj of await Scheme.load_main(wasmFile, opts))
+            log(repr(obj));
     } catch (e) {
-        log(`error: ${e} (${e.stack})`);
+        log(`error: ${e}`);
         _exit(1);
     }
 }
 
-var srcdir = args[0];
-var builddir = args[1];
-os.chdir(builddir);
-load(`${srcdir}/js-runtime/reflect.js`);
-args.shift();
-args.shift();
-waitFor(runTest(args));
+var [reflect_js_dir, reflect_wasm_dir, test_wasm] = args;
+load(`${reflect_js_dir}/reflect.js`);
+waitFor(runTest(test_wasm, {reflect_wasm_dir}));

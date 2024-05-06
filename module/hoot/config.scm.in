@@ -1,5 +1,6 @@
 ;;; WebAssembly compiler
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
+;;; Copyright (C) 2024 Andy Wingo <wingo@igalia.com>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -20,7 +21,25 @@
 ;;; Code:
 
 (define-module (hoot config)
-  #:export (%hoot-datadir))
+  #:export (%version
+            %js-runner-dir
+            %reflect-js-dir
+            %reflect-wasm-dir
+            %d8))
 
-(define %hoot-datadir
-  (or (getenv "HOOT_DATADIR") "@hoot_datadir@/guile-hoot"))
+(define %version "@PACKAGE_VERSION@")
+(define %datadir "@hoot_datadir@/@PACKAGE@/@PACKAGE_VERSION@")
+
+(define %js-runner-dir
+  (or (getenv "HOOT_JS_RUNNER_DIR")
+      (in-vicinity %datadir "js-runner")))
+
+(define %reflect-js-dir
+  (or (getenv "HOOT_REFLECT_JS_DIR")
+      (in-vicinity %datadir "reflect-js")))
+
+(define %reflect-wasm-dir
+  (or (getenv "HOOT_REFLECT_WASM_DIR")
+      (in-vicinity %datadir "reflect-wasm")))
+
+(define %d8 "@D8@")

@@ -15,18 +15,12 @@
 
 (use-modules (wasm assemble)
              (hoot compile)
+             (hoot config)
              (ice-9 binary-ports)
              (ice-9 match)
              (ice-9 popen)
              (ice-9 textual-ports)
              (srfi srfi-64))
-
-(define d8 (or (getenv "D8") "d8"))
-(define srcdir (or (getenv "SRCDIR") (getcwd)))
-(define builddir (or (getenv "BUILDDIR") (getcwd)))
-
-(define (scope-file file-name)
-  (in-vicinity srcdir file-name))
 
 (define (unwind-protect body unwind)
   (call-with-values
@@ -50,8 +44,7 @@
      (lambda () (delete-file wasm-file-name)))))
 
 (define (run-d8 . args)
-  (let* ((args (cons* d8 "--experimental-wasm-stringref" args))
-         (pid (spawn d8 args)))
+  (let ((pid (spawn %d8 (cons %d8 args))))
     (exit (status:exit-val (cdr (waitpid pid))))))
 
 (define* (compile-and-run input-file #:key dump-cps? dump-wasm? emit-names?
@@ -65,8 +58,8 @@
                          #:emit-names? emit-names?
                          #:opts compile-opts)))
    (lambda (wasm-file-name)
-     (run-d8 (scope-file "test/load-wasm-and-print.js") "--"
-             srcdir builddir wasm-file-name))))
+     (define runner (in-vicinity %js-runner-dir "load.js"))
+     (run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir wasm-file-name))))
 
 (when (batch-mode?)
   (match (program-arguments)

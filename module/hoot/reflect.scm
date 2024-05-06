@@ -737,7 +737,7 @@
 
 (define reflect-wasm
   (delay
-    (call-with-input-file (string-append %hoot-datadir "/js-runtime/reflect.wasm")
+    (call-with-input-file (in-vicinity %reflect-wasm-dir "reflect.wasm")
       parse-wasm)))
 
 (define* (compile-value exp #:key

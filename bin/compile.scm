@@ -1,5 +1,5 @@
 ;;; Test script to compile a Scheme expression to wasm
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -17,12 +17,6 @@
              (hoot compile)
              (ice-9 binary-ports)
              (ice-9 match))
-
-(define d8 (or (getenv "D8") "d8"))
-(define srcdir (or (getenv "SRCDIR") (getcwd)))
-
-(define (scope-file file-name)
-  (in-vicinity srcdir file-name))
 
 (define* (compile-expr expr out #:key import-abi? export-abi?)
   (let ((bytes (assemble-wasm

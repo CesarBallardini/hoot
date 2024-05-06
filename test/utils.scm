@@ -21,6 +21,7 @@
 (define-module (test utils)
   #:use-module (wasm assemble)
   #:use-module (wasm parse)
+  #:use-module (hoot config)
   #:use-module (hoot compile)
   #:use-module (hoot reflect)
   #:use-module (ice-9 binary-ports)
@@ -28,13 +29,9 @@
   #:use-module (ice-9 popen)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-64)
-  #:export (d8
-            srcdir
-            builddir
-            use-d8?
+  #:export (use-d8?
             use-hoot-vm?
             unwind-protect
-            scope-file
             call-with-compiled-wasm-file
             compile-call*
             test-compilation
@@ -44,15 +41,9 @@
             with-imports
             with-additional-imports))
 
-(define d8 (or (getenv "D8") "d8"))
-(define srcdir (or (getenv "SRCDIR") (getcwd)))
-(define builddir (or (getenv "BUILDDIR") (getcwd)))
 (define test-hosts (string-split (or (getenv "WASM_HOST") "d8,hoot") #\,))
 (define use-d8? (member "d8" test-hosts))
 (define use-hoot-vm? (member "hoot" test-hosts))
-
-(define (scope-file file-name)
-  (string-append srcdir "/" file-name))
 
 (define (unwind-protect body unwind)
   (call-with-values
@@ -76,23 +67,26 @@
      (lambda () (delete-file wasm-file-name)))))
 
 (define (run-d8 . args)
-  (let* ((args (cons* "--experimental-wasm-stringref" args))
-         (port (apply open-pipe* OPEN_READ d8 args))
+  (let* ((port (apply open-pipe* OPEN_READ %d8 args))
          (output (get-string-all port)))
     (close-port port)
     (string-trim-both output)))
 
 (define (compile-value/d8 wasm)
+  (define runner (in-vicinity %js-runner-dir "load.js"))
   (call-with-compiled-wasm-file
    wasm
    (lambda (wasm-file-name)
-     (run-d8 (scope-file "test/load-wasm-and-print.js") "--" srcdir builddir wasm-file-name))))
+     (run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir
+             wasm-file-name))))
 
 (define (compile-call/d8 proc . args)
+  (define runner (in-vicinity %js-runner-dir "call.js"))
   (let lp ((modules (cons proc args)) (files '()) (first? #t))
     (match modules
       (()
-       (apply run-d8 (scope-file "test/test-call.js") "--" srcdir builddir (reverse files)))
+       (apply run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir
+              (reverse files)))
       ((module . rest)
        (call-with-compiled-wasm-file
         module

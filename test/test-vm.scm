@@ -1,5 +1,5 @@
 ;;; WebAssembly virtual machine
-;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
+;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@
              (ice-9 textual-ports)
              (srfi srfi-64)
              (test utils)
+             (hoot config)
              (wasm wat)
              (wasm lower)
              (wasm assemble)
@@ -34,8 +35,8 @@
 (define s64-overflow (@@ (wasm vm) s64-overflow))
 
 (define (run-d8 read args)
-  (let* ((args (cons* "--experimental-wasm-stringref" args))
-         (port (apply open-pipe* OPEN_READ d8 args))
+  (let* ((port (apply open-pipe* OPEN_READ
+                      %d8 "--experimental-wasm-stringref" args))
          (result (string-trim-both (get-string-all port))))
     (if (zero? (close-pipe port))
         (call-with-input-string result read)
@@ -46,7 +47,7 @@
    wasm
    (lambda (wasm-file-name)
      (run-d8 read
-             (cons* (scope-file "test/load-wasm-and-print-primitive.js")
+             (cons* (in-vicinity %js-runner-dir "load-primitive.js")
                     "--" wasm-file-name func
                     (map (lambda (arg) (format #f "~a" arg)) args))))))
 

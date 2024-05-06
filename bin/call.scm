@@ -15,18 +15,12 @@
 
 (use-modules (wasm assemble)
              (hoot compile)
+             (hoot config)
              (ice-9 binary-ports)
              (ice-9 match)
              (ice-9 popen)
              (ice-9 textual-ports)
              (srfi srfi-64))
-
-(define d8 (or (getenv "D8") "d8"))
-(define srcdir (or (getenv "SRCDIR") (getcwd)))
-(define builddir (or (getenv "BUILDDIR") (getcwd)))
-
-(define (scope-file file-name)
-  (in-vicinity srcdir file-name))
 
 (define (unwind-protect body unwind)
   (call-with-values
@@ -50,15 +44,16 @@
      (lambda () (delete-file wasm-file-name)))))
 
 (define (run-d8 . args)
-  (let* ((args (cons* d8 "--experimental-wasm-stringref" args))
-         (pid (spawn d8 args)))
+  (let ((pid (spawn %d8 (cons %d8 args))))
     (exit (status:exit-val (cdr (waitpid pid))))))
 
 (define (compile-call form)
   (let lp ((form form) (files '()) (first? #t))
     (match form
       (()
-       (apply run-d8 (scope-file "test/test-call.js") "--" srcdir builddir (reverse files)))
+       (define runner (in-vicinity %js-runner-dir "call.js"))
+       (apply run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir
+              (reverse files)))
       ((x . form)
        (call-with-compiled-wasm-file
         (compile x #:import-abi? (not first?) #:export-abi? first?)

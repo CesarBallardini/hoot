@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -160,7 +160,8 @@ approach to bootstrap our knowledge.")))
 
 ;; We cannot test file ports against d8 because it lacks a sufficient
 ;; filesystem API.
-(define input-fixture (string-append srcdir "/test/fixtures/hello"))
+(define input-fixture
+ (in-vicinity (getenv "HOOT_TEST_DATA_DIR") "fixtures/hello"))
 
 (test-call/hoot-vm
  "(hello and welcome back to scheme)"
