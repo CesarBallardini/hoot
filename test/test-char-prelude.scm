@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 ;;; Code:
 
 (use-modules (srfi srfi-64)
+             (hoot config)
              (ice-9 format)
              (test utils))
 
@@ -34,6 +35,9 @@
   success)
 
 (test-begin "test-char-prelude")
+
+(eval-when (expand)
+  (set! %load-path (append %stdlib-path %load-path)))
 
 (define-syntax-rule (define-char-prelude-procedures (name name*) ...)
   (define-values (name* ...)

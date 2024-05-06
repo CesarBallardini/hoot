@@ -24,9 +24,11 @@
 
 (define-module (hoot primitives)
   #:pure
+  #:use-module (hoot frontend)
   #:use-module ((guile)
                 #:select
-                (include-from-path
+                (canonicalize-path
+                 search-path
                  define-syntax-rule
                  syntax-case syntax quasisyntax unsyntax unsyntax-splicing
                  syntax->datum datum->syntax identifier?
@@ -207,7 +209,6 @@
    ;; `apply`, `abort-to-prompt`, and `values`.
 
    ;; Guile syntax extensions
-   include-from-path
    define-syntax-rule
    syntax-case syntax quasisyntax unsyntax unsyntax-splicing
    syntax->datum datum->syntax
@@ -381,7 +382,7 @@
    (struct-vtable . %struct-vtable)
    (struct-ref . %struct-ref)
    (struct-set! . %struct-set!))
-  #:export (%inline-wasm %wasm-import)
+  #:export (%inline-wasm %wasm-import include-from-path)
   ;; Mark as non-declarative, as we should not have inlinable exports.
   #:declarative? #f)
 
@@ -398,5 +399,22 @@ number of result values is also determined from the function signature."
 expressed in WebAssembly's s-expression syntax.  The backend expects the
 parsed module to contain a single import."
   (error "target-only primitive"))
+
+(define-syntax include-from-path
+  (lambda (x)
+    (syntax-case x ()
+      ((k filename)
+       (let ((fn (syntax->datum #'filename)))
+         (with-syntax ((fn (datum->syntax
+                            #'filename
+                            (canonicalize-path
+                             (or (search-path (append (hoot-system-load-path)
+                                                      (hoot-load-path))
+                                              fn
+                                              (hoot-load-extensions))
+                                 (syntax-violation 'include-from-path
+                                                   "file not found in path"
+                                                   x #'filename))))))
+           #'(include fn)))))))
 
 ;(add-interesting-primitive! '%inline-asm)

@@ -25,6 +25,7 @@
             %js-runner-dir
             %reflect-js-dir
             %reflect-wasm-dir
+            %stdlib-path
             %d8))
 
 (define %version "@PACKAGE_VERSION@")
@@ -41,5 +42,10 @@
 (define %reflect-wasm-dir
   (or (getenv "HOOT_REFLECT_WASM_DIR")
       (in-vicinity %datadir "reflect-wasm")))
+
+(define %stdlib-path
+  (cond
+   ((getenv "HOOT_STDLIB_PATH") => parse-path)
+   (else (list (in-vicinity %datadir "lib")))))
 
 (define %d8 "@D8@")

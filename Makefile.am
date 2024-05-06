@@ -1,4 +1,4 @@
-SUBDIRS = module
+SUBDIRS = module lib
 
 js_runnerdir = $(pkgdatadir)/$(VERSION)/js-runner
 js_runner_DATA = \
@@ -94,6 +94,7 @@ EXTRA_DIST = 					\
   bin/eval.scm					\
   bin/call.scm					\
   bin/compile.scm				\
+  bin/generate-char-prelude.scm			\
   bootstrap.sh					\
   guix.scm					\
   COPYING					\

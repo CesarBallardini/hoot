@@ -9,6 +9,7 @@ export GUILE_LOAD_PATH="$abs_top_builddir/module:$abs_top_srcdir/module${GUILE_L
 export HOOT_JS_RUNNER_DIR="$abs_top_srcdir/js-runner"
 export HOOT_REFLECT_JS_DIR="$abs_top_srcdir/reflect-js"
 export HOOT_REFLECT_WASM_DIR="$abs_top_builddir/reflect-wasm"
+export HOOT_STDLIB_PATH="$abs_top_builddir/lib:$abs_top_srcdir/lib"
 export HOOT_TEST_DATA_DIR="$abs_top_srcdir/test"
 
 exec "$@"

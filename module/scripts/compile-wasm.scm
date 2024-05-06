@@ -35,6 +35,7 @@
   #:use-module (system base optimize)
   #:use-module (hoot config)
   #:use-module (hoot compile)
+  #:use-module (hoot frontend)
   #:use-module (hoot reflect)
   #:use-module (wasm assemble)
   #:export (compile-wasm))
@@ -58,9 +59,8 @@
 
 	(option '(#\L "load-path") #t #f
 		(lambda (opt name arg result)
-		  (let ((load-path (assoc-ref result 'load-path)))
-		    (alist-cons 'load-path (cons arg load-path)
-				result))))
+                  (hoot-load-path (cons arg (hoot-load-path)))
+                  result))
 	(option '(#\o "output") #t #f
 		(lambda (opt name arg result)
 		  (if (assoc-ref result 'output-file)
@@ -100,7 +100,7 @@
 		  (alist-cons 'install-r7rs? #t result)))
         (option '(#\x) #t #f
                 (lambda (opt name arg result)
-                  (set! %load-extensions (cons arg %load-extensions))
+                  (hoot-load-extensions (cons arg (hoot-load-extensions)))
                   result))
 
         (option '(#\W "warn") #t #f
@@ -160,8 +160,7 @@ options."
 
 	     ;; default option values
              `((input-files)
-	       (load-path)
-               (warning-level . ,(default-warning-level))
+	       (warning-level . ,(default-warning-level))
                (optimization-level . ,(default-optimization-level))
                (warnings unsupported-warning)
                (mode . primary))))
@@ -290,8 +289,7 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
 	 (output-file     (assoc-ref options 'output-file))
 	 (vm              (or (assoc-ref options 'vm)
                               (and (not output-file)
-                                   'hoot)))
-         (load-path       (assoc-ref options 'load-path)))
+                                   'hoot))))
     (when (or help? (null? input-files))
       (format #t "Usage: compile-wasm [OPTION] FILE
 Compile the Guile source file FILE into a WebAssembly module file.
@@ -356,7 +354,7 @@ Report bugs to <~A>.~%"
        (let ((wasm (with-fluids ((*current-warning-prefix* ""))
                      (compile-file input-file
                                    #:extend-load-library
-                                   (library-load-path-extension load-path)
+                                   (library-load-path-extension (hoot-load-path))
                                    #:warning-level warning-level
                                    #:optimization-level optimization-level
                                    #:import-abi? import-abi?

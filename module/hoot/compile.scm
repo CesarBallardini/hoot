@@ -32,6 +32,8 @@
   #:use-module (hoot library-group)
   #:use-module (hoot inline-wasm)
   #:use-module (hoot backend)
+  #:use-module (hoot frontend)
+  #:use-module (hoot config)
   #:use-module (wasm assemble)
   #:export (%default-program-imports
             scheme->sealed-tree-il
@@ -48,7 +50,9 @@
 
 (define (%include-from-path filename)
   (let ((filename
-         (or (%search-load-path filename)
+         (or (search-path (append (hoot-system-load-path) (hoot-load-path))
+                          filename
+                          (hoot-load-extensions))
              (error 'include "file not found in path" filename))))
     (call-with-include-port
      (datum->syntax #f (canonicalize-path filename))
@@ -107,84 +111,66 @@
     (only (hoot pairs) cons*)
     (only (hoot debug) pk)))
 
-(define (builtin-module-loader import-abi?)
-  (define (load-module-from-path filename)
-    (define trusted? #t)
-    (parse-library (%include-from-path filename) trusted?))
-
-  (define <- load-module-from-path)
-
-  (define-syntax-rule (library-name-case x (name exp) ...)
-    (cond
-     ((equal? x 'name) exp)
-     ...
-     (else #f)))
-
+(define (features-module-loader import-abi?)
   (lambda (name)
-    (library-name-case
-     name
-     ((hoot features)
-      (let ((trusted? #t))
-        (parse-library
-         `((library (hoot features)
-             (export features)
-             (import (hoot syntax))
-             (define (features)
-               ',(hoot-features #:import-abi? import-abi?))))
-         trusted?)))
-     ((hoot assoc) (<- "hoot/assoc"))
-     ((hoot atomics) (<- "hoot/atomics"))
-     ((hoot bitvectors) (<- "hoot/bitvectors"))
-     ((hoot bitwise) (<- "hoot/bitwise"))
-     ((hoot boxes) (<- "hoot/boxes"))
-     ((hoot bytevectors) (<- "hoot/bytevectors"))
-     ((hoot char) (<- "hoot/char"))
-     ((hoot cond-expand) (<- "hoot/cond-expand"))
-     ((hoot control) (<- "hoot/control"))
-     ((hoot debug) (<- "hoot/debug"))
-     ((hoot dynamic-wind) (<- "hoot/dynamic-wind"))
-     ((hoot eq) (<- "hoot/eq"))
-     ((hoot equal) (<- "hoot/equal"))
-     ((hoot error-handling) (<- "hoot/error-handling"))
-     ((hoot errors) (<- "hoot/errors"))
-     ((hoot exceptions) (<- "hoot/exceptions"))
-     ((hoot ffi) (<- "hoot/ffi"))
-     ((hoot fluids) (<- "hoot/fluids"))
-     ((hoot hashtables) (<- "hoot/hashtables"))
-     ((hoot keywords) (<- "hoot/keywords"))
-     ((hoot lists) (<- "hoot/lists"))
-     ((hoot match) (<- "hoot/match"))
-     ((hoot not) (<- "hoot/not"))
-     ((hoot numbers) (<- "hoot/numbers"))
-     ((hoot pairs) (<- "hoot/pairs"))
-     ((hoot parameters) (<- "hoot/parameters"))
-     ((hoot ports) (<- "hoot/ports"))
-     ((hoot procedures) (<- "hoot/procedures"))
-     ((hoot read) (<- "hoot/read"))
-     ((hoot records) (<- "hoot/records"))
-     ((hoot srfi-9) (<- "hoot/srfi-9"))
-     ((hoot strings) (<- "hoot/strings"))
-     ((hoot symbols) (<- "hoot/symbols"))
-     ((hoot syntax) (<- "hoot/syntax"))
-     ((hoot values) (<- "hoot/values"))
-     ((hoot vectors) (<- "hoot/vectors"))
-     ((hoot write) (<- "hoot/write"))
-     ((scheme base) (<- "hoot/r7rs-base"))
-     ((scheme case-lambda) (<- "hoot/r7rs-case-lambda"))
-     ((scheme char) (<- "hoot/r7rs-char"))
-     ((scheme complex) (<- "hoot/r7rs-complex"))
-     ((scheme cxr) (<- "hoot/r7rs-cxr"))
-     ((scheme eval) (<- "hoot/r7rs-eval"))
-     ((scheme file) (<- "hoot/r7rs-file"))
-     ((scheme inexact) (<- "hoot/r7rs-inexact"))
-     ((scheme lazy) (<- "hoot/r7rs-lazy"))
-     ((scheme load) (<- "hoot/r7rs-load"))
-     ((scheme process-context) (<- "hoot/r7rs-process-context"))
-     ((scheme r5rs) (<- "hoot/r7rs-r5rs"))
-     ((scheme read) (<- "hoot/r7rs-read"))
-     ((scheme repl) (<- "hoot/r7rs-repl"))
-     ((scheme time) (<- "hoot/r7rs-time"))
-     ((scheme write) (<- "hoot/r7rs-write")))))
+    (and (equal? name '(hoot features))
+         (let ((trusted? #t))
+           (parse-library
+            `((library (hoot features)
+                (export features)
+                (import (hoot syntax))
+                (define (features)
+                  ',(hoot-features #:import-abi? import-abi?))))
+            trusted?)))))
+
+(define* (%library-load-path-extension load-path #:key (trusted? #f))
+  (define (read-forms-from-file filename)
+    (call-with-include-port
+     (datum->syntax #f (canonicalize-path filename))
+     (lambda (p)
+       (let lp ()
+         (match (read-syntax p)
+           ((? eof-object?) #'())
+           (x (cons x (lp))))))))
+
+  (define (load-library-from-file filename)
+    (parse-library (read-forms-from-file filename) trusted?))
+
+  (define (name-component->string x)
+    (cond
+     ((symbol? x)
+      (let ((str (symbol->string x)))
+        (when (or (equal? str "")
+                  (equal? str ".")
+                  (equal? str "..")
+                  (string-any file-name-separator? str)
+                  (absolute-file-name? str))
+          (error "invalid name component" x))
+        str))
+     ((and (exact-integer? x) (not (negative? x)))
+      (number->string x))
+     (else
+      (error "invalid name component" x))))
+
+  (define (library-name->file-name name)
+    (string-join (map name-component->string name) file-name-separator-string))
+
+  (define (locate-library name)
+    (search-path load-path (library-name->file-name name) %load-extensions))
+
+  (lambda (load-library)
+    (lambda (name)
+      (cond
+       ((load-library name))
+       ((locate-library name) => load-library-from-file)
+       (else #f)))))
+
+(define (builtin-module-loader import-abi?)
+  ((%library-load-path-extension %stdlib-path #:trusted? #t)
+   (features-module-loader import-abi?)))
+
+(define (library-load-path-extension load-path)
+  (%library-load-path-extension load-path))
 
 (define* (scheme->sealed-tree-il expr #:key
                                  (imports %default-program-imports)
@@ -215,7 +201,8 @@
                   (import-abi? #f)
                   (export-abi? #t)
                   (include-file %include-from-path)
-                  (extend-load-library (lambda (f) f))
+                  (extend-load-library
+                   (library-load-path-extension (hoot-load-path)))
                   (load-library
                    (extend-load-library (builtin-module-loader import-abi?)))
                   (optimization-level (default-optimization-level))
@@ -337,32 +324,5 @@
               (lambda (out)
                 (put-bytevector out bytes)))))
         wasm))))
-
-(define (library-load-path-extension load-path)
-  (define (read-forms-from-file filename)
-    (call-with-include-port
-     (datum->syntax #f (canonicalize-path filename))
-     (lambda (p)
-       (let lp ()
-         (match (read-syntax p)
-           ((? eof-object?) #'())
-           (x (cons x (lp))))))))
-
-  (define (load-library-from-file filename)
-    (define trusted? #f)
-    (parse-library (read-forms-from-file filename) trusted?))
-
-  (define (library-name->file-name name)
-    (string-join (map symbol->string name) file-name-separator-string))
-
-  (define (locate-library name)
-    (search-path load-path (library-name->file-name name) %load-extensions))
-
-  (lambda (load-library)
-    (lambda (name)
-      (cond
-       ((load-library name))
-       ((locate-library name) => load-library-from-file)
-       (else #f)))))
 
 (install-inline-wasm!)

@@ -1,0 +1,66 @@
+SOURCES = 					\
+  hoot/assoc.scm				\
+  hoot/atomics.scm				\
+  hoot/bitvectors.scm				\
+  hoot/bitwise.scm				\
+  hoot/boxes.scm				\
+  hoot/bytevectors.scm				\
+  hoot/char.scm					\
+  hoot/cond-expand.scm				\
+  hoot/control.scm				\
+  hoot/debug.scm				\
+  hoot/dynamic-wind.scm				\
+  hoot/eq.scm					\
+  hoot/equal.scm				\
+  hoot/error-handling.scm			\
+  hoot/errors.scm				\
+  hoot/exceptions.scm				\
+  hoot/ffi.scm					\
+  hoot/fluids.scm				\
+  hoot/hashtables.scm				\
+  hoot/keywords.scm				\
+  hoot/lists.scm				\
+  hoot/match.scm				\
+  hoot/not.scm					\
+  hoot/numbers.scm				\
+  hoot/pairs.scm				\
+  hoot/parameters.scm				\
+  hoot/ports.scm				\
+  hoot/procedures.scm				\
+  hoot/read.scm					\
+  hoot/records.scm				\
+  hoot/srfi-9.scm				\
+  hoot/strings.scm				\
+  hoot/symbols.scm				\
+  hoot/syntax.scm				\
+  hoot/values.scm				\
+  hoot/vectors.scm				\
+  hoot/write.scm				\
+  scheme/base.scm				\
+  scheme/case-lambda.scm			\
+  scheme/char.scm				\
+  scheme/complex.scm				\
+  scheme/cxr.scm				\
+  scheme/eval.scm				\
+  scheme/file.scm				\
+  scheme/inexact.scm				\
+  scheme/lazy.scm				\
+  scheme/load.scm				\
+  scheme/process-context.scm			\
+  scheme/r5rs.scm				\
+  scheme/read.scm				\
+  scheme/repl.scm				\
+  scheme/time.scm				\
+  scheme/write.scm
+
+GENERATED_SOURCES = 				\
+  hoot/char-prelude.scm
+
+hoot/char-prelude.scm: $(top_srcdir)/bin/generate-char-prelude.scm
+	$(AM_V_GEN)$(MKDIR_P) $(dir $@) && \
+	  $(top_builddir)/pre-inst-env $(GUILE) $< > "$@"
+
+CLEANFILES = $(GENERATED_SOURCES)
+EXTRA_DIST = $(SOURCES)
+moddir=$(pkgdatadir)/$(PACKAGE_VERSION)/lib
+nobase_mod_DATA = $(SOURCES) $(GENERATED_SOURCES)
