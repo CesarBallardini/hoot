@@ -60,6 +60,7 @@ TESTS = 					\
   test/test-lower-globals.scm			\
   test/test-lower-stringrefs.scm		\
   test/test-lower.scm				\
+  test/test-match.scm				\
   test/test-number-to-string.scm		\
   test/test-numeric.scm                         \
   test/test-pairs.scm				\
