@@ -1,4 +1,12 @@
 SOURCES = 					\
+  fibers.scm					\
+  fibers/channels.scm				\
+  fibers/conditions.scm				\
+  fibers/operations.scm				\
+  fibers/promises.scm				\
+  fibers/scheduler.scm				\
+  fibers/timers.scm				\
+  fibers/waiter-queue.scm			\
   hoot/assoc.scm				\
   hoot/atomics.scm				\
   hoot/bitvectors.scm				\

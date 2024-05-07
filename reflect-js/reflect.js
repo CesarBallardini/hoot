@@ -487,6 +487,9 @@ class SchemeModule {
         current_jiffy() { return performance.now() * 1000; },
         current_second() { return Date.now() / 1000; },
 
+        schedule_task(thunk, jiffies) { setTimeout(thunk, jiffies * 0.001); },
+        promise_then(p, kt, kf) { p.then(kt, kf); },
+
         // Wrap in functions to allow for lazy loading of the wtf8
         // module.
         wtf8_to_string(wtf8) { return wtf8_to_string(wtf8); },
