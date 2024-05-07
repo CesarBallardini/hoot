@@ -1320,7 +1320,8 @@
                        (local.tee $sp (i32.sub (global.get $dyn-sp)
                                                (i32.const 1))))
            (return_call $wind-dynstate
-                        (ref.as_non_null (global) (table.get $dy)) (local.get $dynstate)))
+                        (ref.cast $dynstate
+                                  (table.get $dyn-stack (local.get $sp)))))
 
      (func $wind-dynfluid (param $dynfluid (ref $dynfluid))
            (local $fluid (ref $fluid))

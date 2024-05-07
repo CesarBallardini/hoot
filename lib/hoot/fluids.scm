@@ -24,7 +24,6 @@
           fluid-ref
           fluid-set!
           with-fluid*
-          with-dynamic-state
           with-fluids)
   (import (hoot primitives)
           (hoot cond-expand))
@@ -42,7 +41,6 @@
   (define (fluid-ref x) (%fluid-ref x))
   (define (fluid-set! x y) (%fluid-set! x y))
   (define (with-fluid* fluid val thunk) (%with-fluid* fluid val thunk))
-  (define (with-dynamic-state state thunk) (%with-dynamic-state state thunk))
 
   (define-syntax with-fluids
     (lambda (stx)

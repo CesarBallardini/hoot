@@ -37,4 +37,25 @@
                 (fluid-set! fluid 100)
                 (list v (fluid-ref fluid))))))
 
+(with-additional-imports
+ ((hoot fluids)
+  (hoot dynamic-states))
+ (test-call "#t"
+            (lambda ()
+              (dynamic-state? (current-dynamic-state)))))
+
+(with-additional-imports
+ ((hoot fluids)
+  (hoot dynamic-states))
+ (test-call "(42 42 69 42)"
+            (lambda ()
+              (let* ((fluid (make-fluid 42))
+                     (a (fluid-ref fluid))
+                     (b (with-fluid* fluid 69
+                          (lambda () (current-dynamic-state))))
+                     (c (fluid-ref fluid))
+                     (d (with-dynamic-state b (lambda () (fluid-ref fluid))))
+                     (e (fluid-ref fluid)))
+                (list a c d e)))))
+
 (test-end* "test-fluids")

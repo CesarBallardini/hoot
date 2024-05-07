@@ -9,6 +9,7 @@ SOURCES = 					\
   hoot/cond-expand.scm				\
   hoot/control.scm				\
   hoot/debug.scm				\
+  hoot/dynamic-states.scm			\
   hoot/dynamic-wind.scm				\
   hoot/eq.scm					\
   hoot/equal.scm				\
