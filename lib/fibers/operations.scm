@@ -39,7 +39,7 @@
             make-base-operation))
 
 ;; Two possible values: #f (waiting), or #t (completed).
-(define-inlinable (make-op-state) (make-box #f))
+(define (make-op-state) (make-box #f))
 (define (op-state-completed? state) (box-ref state))
 (define (op-state-complete! state)
   (let ((prev (op-state-completed? state)))
@@ -100,6 +100,10 @@ succeeds, will succeed with one and only one of the sub-operations
   (match (flatten ops)
     ((base-op) base-op)
     (base-ops (make-choice-operation (list->vector base-ops)))))
+
+(define (random n)
+  ;; FIXME!!!
+  0)
 
 (define (perform-operation op)
   "Perform the operation @var{op} and return the resulting values.  If

@@ -48,6 +48,7 @@ TESTS = 					\
   test/test-exceptions.scm			\
   test/test-expander.scm			\
   test/test-ffi.scm				\
+  test/test-fibers-operations.scm		\
   test/test-fibers-scheduler.scm		\
   test/test-flonums.scm				\
   test/test-fluids.scm				\

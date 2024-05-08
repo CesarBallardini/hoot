@@ -275,7 +275,6 @@
           (hoot errors)
           (only (hoot read) string->number)
           (only (hoot primitives) apply)
-          (hoot srfi-9)
           (hoot exceptions)
           (hoot equal)
           (hoot lists)
@@ -286,7 +285,8 @@
           (hoot symbols)
           (hoot write)
           (hoot values)
-          (hoot vectors))
+          (hoot vectors)
+          (srfi srfi-9))
 
   ;; Here we should have definitions of procedures that aren't generally
   ;; useful: they only exist for conformity with R7RS.

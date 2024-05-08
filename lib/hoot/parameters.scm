@@ -20,7 +20,7 @@
 ;;; Code:
 
 (library (hoot parameters)
-  (export make-parameter parameterize)
+  (export make-parameter parameter? parameterize)
   (import (hoot primitives)
     (hoot cond-expand)
     (hoot fluids)

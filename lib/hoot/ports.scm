@@ -43,6 +43,7 @@
           output-port?
           binary-port?
           textual-port?
+          port-open?
           input-port-open?
           output-port-open?
           close-input-port
@@ -367,6 +368,9 @@
   (define (output-port? x) (and (port? x) (%port-write x) #t))
   (define (binary-port? x) (port? x))
   (define (textual-port? x) (port? x))
+  (define (port-open? x)
+    (check-type x port? 'port-open?)
+    (%port-open? x))
   (define (input-port-open? x)
     (check-type x input-port? 'input-port-open?)
     (%port-open? x))

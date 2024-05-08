@@ -19,7 +19,7 @@
 ;;;
 ;;; Code:
 
-(library (hoot srfi-9)
+(library (srfi srfi-9)
   (export define-record-type)
   (import (hoot primitives)
     (prefix (hoot records) hoot:))

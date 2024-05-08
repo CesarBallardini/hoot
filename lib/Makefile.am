@@ -7,6 +7,7 @@ SOURCES = 					\
   fibers/scheduler.scm				\
   fibers/timers.scm				\
   fibers/waiter-queue.scm			\
+  guile.scm					\
   hoot/assoc.scm				\
   hoot/atomics.scm				\
   hoot/bitvectors.scm				\
@@ -38,7 +39,6 @@ SOURCES = 					\
   hoot/procedures.scm				\
   hoot/read.scm					\
   hoot/records.scm				\
-  hoot/srfi-9.scm				\
   hoot/strings.scm				\
   hoot/symbols.scm				\
   hoot/syntax.scm				\
@@ -61,7 +61,8 @@ SOURCES = 					\
   scheme/read.scm				\
   scheme/repl.scm				\
   scheme/time.scm				\
-  scheme/write.scm
+  scheme/write.scm				\
+  srfi/srfi-9.scm
 
 GENERATED_SOURCES = 				\
   hoot/char-prelude.scm

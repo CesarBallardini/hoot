@@ -277,9 +277,9 @@
             match-letrec))
 
 ;; Support for record matching.
-(define (struct? obj) (%struct? obj))
-(define (struct-vtable struct) (%struct-vtable struct))
-(define (struct-ref struct i) (%struct-ref struct i))
+(define-syntax-rule (struct? obj) (%struct? obj))
+(define-syntax-rule (struct-vtable struct) (%struct-vtable struct))
+(define-syntax-rule (struct-ref struct i) (%struct-ref struct i))
 
 ;; slot-ref, slot-set!, is-a? borrowed from upstream Guile.
 (define-syntax slot-ref

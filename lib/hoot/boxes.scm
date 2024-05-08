@@ -20,11 +20,20 @@
 ;;; Code:
 
 (library (hoot boxes)
-  (export make-box
+  (export box?
+          make-box
           box-ref
           box-set!)
   (import (hoot primitives))
 
+  (define (box? x)
+    (%inline-wasm
+     '(func (param $x (ref eq)) (result (ref eq))
+            (if (ref eq)
+                (ref.test $box (local.get $x))
+                (then (ref.i31 (i32.const 17)))
+                (else (ref.i31 (i32.const 1)))))
+     x))
   (define (make-box init) (%make-box init))
   (define (box-ref box) (%box-ref box))
   (define (box-set! box val) (%box-set! box val)))
