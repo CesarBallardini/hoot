@@ -14,16 +14,23 @@
 ;;; limitations under the License.
 
 (define-module (fibers scheduler)
-  #:use-module ((hoot primitives) #:select (define define*))
+  #:use-module ((hoot primitives) #:select (define case-lambda))
   #:use-module (hoot ffi)
   #:use-module (hoot control)
   #:pure
   #:export (schedule-task suspend-current-task))
 
-(define-foreign %schedule-task "rt" "schedule_task" (ref extern) i32 -> none)
+(define-foreign %async-invoke
+  "rt" "async_invoke" (ref extern) -> none)
+(define-foreign %async-invoke-later
+  "rt" "async_invoke_later" (ref extern) i32 -> none)
 
-(define* (schedule-task thunk #:optional (jiffies 0))
-  (%schedule-task (procedure->external thunk) jiffies))
+(define schedule-task
+  (case-lambda
+   ((thunk)
+    (%async-invoke thunk))
+   ((thunk delay)
+    (%async-invoke-later thunk delay))))
 
 (define (suspend-current-task handler)
   (abort-to-prompt (default-prompt-tag) handler))

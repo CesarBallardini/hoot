@@ -352,6 +352,13 @@ function flonum_to_string(f64) {
     }
 }
 
+let async_invoke = typeof queueMicrotask !== 'undefined'
+    ? queueMicrotask
+    : thunk => setTimeout(thunk, 0);
+function async_invoke_later(thunk, jiffies) {
+    setTimeout(thunk, jiffies / 1000);
+}
+
 let wtf8_helper;
 
 function wtf8_to_string(wtf8) {
@@ -487,7 +494,8 @@ class SchemeModule {
         current_jiffy() { return performance.now() * 1000; },
         current_second() { return Date.now() / 1000; },
 
-        schedule_task(thunk, jiffies) { setTimeout(thunk, jiffies * 0.001); },
+        async_invoke,
+        async_invoke_later,
         promise_then(p, kt, kf) { p.then(kt, kf); },
 
         // Wrap in functions to allow for lazy loading of the wtf8
