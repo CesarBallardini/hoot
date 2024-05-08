@@ -1948,7 +1948,7 @@
 
   (define (call-with-input-string str proc)
     (proc (open-input-string str)))
-  (define (call-with-output-string str proc)
+  (define (call-with-output-string proc)
     (let ((port (open-output-string)))
       (proc port)
       (get-output-string port)))
