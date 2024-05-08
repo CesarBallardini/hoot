@@ -447,9 +447,9 @@ for full API documentation.
 @chapter Compiling to Wasm
 
 @menu
-* Invoking the compiler::         Compiling a Hoot module.
-* High-level development tools::  Using Hoot modules from the host environment.
-* Low-level development tools::   Inspecting and debugging Wasm.
+* Invoking the compiler::         Compiling Scheme to Wasm.
+* Reflection::                    Using Hoot modules from the host environment.
+* REPL commands::                 Compile and run Scheme from the REPL.
 @end menu
 
 @node Invoking the compiler
@@ -589,8 +589,8 @@ Like @code{read-and-compile}, but read the Scheme expression from
 @var{input-file}.
 @end deffn
 
-@node High-level development tools
-@section High-level development tools
+@node Reflection
+@section Reflection
 
 The @code{(hoot reflect)} module provides an interface for inspecting
 and manipulating Scheme values that live within Wasm modules.  This is
@@ -823,213 +823,33 @@ Return @code{#t} if @var{obj} is a Hoot port.
 Return @code{#t} if @var{obj} is a Hoot struct.
 @end deffn
 
-@node Low-level development tools
-@section Low-level development tools
+@node REPL commands
+@section REPL commands
 
-The @code{(hoot repl)} module provides a set of REPL commands to
-assist with inspecting and debugging Wasm modules.  As a matter of
-course, Hoot's Scheme compiler @emph{should not} cause low-level Wasm
-runtime errors, but when it does, or when working with the Wasm
-toolchain directly, these REPL tools may provide some assistance.
+The @code{(hoot repl)} module provides some REPL meta commands to make
+it easy to compile Scheme programs and run them in Hoot's Wasm
+interpreter.
 
-To install the REPL commands, simply import the module:
+@deffn {REPL Command} hoot-compile exp [opts ...]
+Compile @var{exp} and return a Wasm module.
 
-@lisp
-scheme@@(guile-user)> ,use (hoot repl)
-@end lisp
-
-To see a list of all the Wasm commands, run:
-
-@lisp
-scheme@@(guile-user)> ,help wasm
-@end lisp
-
-To demonstrate the debugging features, let's create a trivial module
-with a buggy function:
-
-@lisp
-@verbatim
-scheme@(guile-user)> (define src
-                       '(module
-                         (func (export "main") (param $x i32) (result i32)
-                               (i32.add (local.get $x)
-                                        (unreachable)))))
-@end verbatim
-@end lisp
-
-When called, this function will hit the @code{unreachable} instruction
-and throw a runtime error.  Let's compile the WAT source, load it into
-the VM, and get a reference to the @code{main} function:
-
-@lisp
-@verbatim
-scheme@(guile-user)> ,use (wasm resolve) (wasm vm) (wasm wat)
-scheme@(guile-user)> (define wasm (validate-wasm (resolve-wasm (wat->wasm src))))
-scheme@(guile-user)> (define instance (instantiate-wasm wasm))
-scheme@(guile-user)> (define main (wasm-instance-export-ref instance "main"))
-@end verbatim
-@end lisp
-
-To trap the Wasm runtime error and open a Wasm debugging REPL, the
-@command{wasm-catch} REPL command can be prefixed before an
-expression:
-
-@lisp
-@verbatim
-scheme@(guile-user)> ,wasm-catch (main 7)
-ice-9/boot-9.scm:1674:22: In procedure raise-exception:
-ERROR:
-  1. &wasm-runtime-error:
-      instruction: (unreachable)
-      position: (func 0 1)
-      instance: #<wasm-instance 140506559041920>
-      stack: #<<wasm-stack> items: (7)>
-      blocks: ((wasm-block))
-      locals: #(7)
-  2. &message: "Wasm runtime error: unreachable"
-  3. &irritants: ()
-
-Entering Wasm debug prompt. Type `,help wasm' for info or `,q' to continue.
-scheme@(guile-user) [1]>
-@end verbatim
-@end lisp
-
-Once in a Wasm debug context, many of the other REPL commands become
-usable.  To highlight the instruction where execution has paused, use
-@command{wasm-pos}:
-
-@lisp
-@verbatim
-scheme@(guile-user) [1]> ,wasm-pos
-(func 0 (param $x i32) (result i32)
-  (local.get 0)
-  <<< (unreachable) >>>
-  (i32.add))
-@end verbatim
-@end lisp
-
-To print the contents of the values stack, use @command{wasm-stack}:
-
-@lisp
-@verbatim
-scheme@(guile-user) [1]> ,wasm-stack
-Value stack:
-  0:	7
-@end verbatim
-@end lisp
-
-To print the contents of the function locals, use @command{wasm-locals}:
-
-@lisp
-@verbatim
-scheme@(guile-user) [1]> ,wasm-locals
-Locals:
-  0:	7
-@end verbatim
-@end lisp
-
-To evaluate arbitary Wasm instructions in the current context, either
-in an attempt to repair interpreter state or just for fun, use
-@command{wasm-eval}:
-
-@lisp
-@verbatim
-scheme@(guile-user) [1]> ,wasm-eval '(local.get 0)
-scheme@(guile-user) [1]> ,wasm-stack
-Value stack:
-  0:	7
-  1:	7
-@end verbatim
-@end lisp
-
-There are now two i32 values on the stack.  If we were to proceed with
-execution, the next instruction, @code{i32.add}, should add them
-together and return a result of 14.  To resume execution, use
-@command{wasm-continue}:
-
-@lisp
-@verbatim
-scheme@(guile-user) [1]> ,wasm-continue
-$5 = 14
-@end verbatim
-@end lisp
-
-Evaluating arbitrary Wasm commands in a debugging context is very
-helpful when trying to understand the nature of a bug, but bear in
-mind that cursed things may happen during the process as there is no
-validation applied. This goes especially for when you try to resume
-execution.
-
-See @ref{Interpreter} for detailed information on running Wasm within
-Guile and @ref{Toolchain reference} in general for working with Wasm
-directly.
-
-@deffn {REPL Command} wasm-trace exp
-Evaluate @var{exp} with verbose Wasm tracing enabled.  This will print
-out every instruction along with the state of the value stack and
-function locals at the time of evaluation.
+@var{opts} may specify the keyword arguments to pass to the
+@code{compile} procedure (@pxref{Invoking the compiler}).
 @end deffn
 
-@deffn {REPL Command} wasm-freq exp
-Evaluate @var{exp} and print out a table showing how many times each
-kind of Wasm instruction was executed as well as a total instruction
-count.
+@deffn {REPL Command} hoot-compile-file file [opts ...]
+Compile the source code in @var{file} and return a Wasm module.
+
+@var{opts} may specify the keyword arguments to pass to the
+@code{compile-file} procedure (@pxref{Invoking the compiler}).
 @end deffn
 
-@deffn {REPL Command} wasm-catch exp
-Catch and debug Wasm runtime errors that are raised by evaluating
-@var{exp}.
+@deffn {REPL Command} hoot-run exp [opts ...]
+Compile and run @var{exp} and return the results.
 @end deffn
 
-The following commands are usable only in the context of a Wasm debug
-REPL:
-
-@deffn {REPL Command} wasm-stack
-Print the state of the Wasm stack.
-@end deffn
-
-@deffn {REPL Command} wasm-locals
-Print the state of the Wasm function locals.
-@end deffn
-
-@deffn {REPL Command} wasm-pos
-Print the current function disassembly and highlight the instruction
-where Wasm execution has paused.
-@end deffn
-
-@deffn {REPL Command} wasm-eval instr
-Evaluate the Wasm instruction @var{instr} in the current debug
-context.  Use this when attempting to fix the state of the Wasm stack
-or locals before attempting to resume with @code{,wasm-continue}.
-@end deffn
-
-The following commands behave differently depending on if they are run
-within a Wasm debug REPL or not.
-
-@deffn {REPL Command} wasm-dump [wasm]
-Display information about @var{wasm}, or the current Wasm instance
-when debugging.
-@end deffn
-
-@deffn {REPL Command} wasm-continue
-When in a debugger, exit and resume Wasm execution.  In the event that
-this is run after trapping a runtime error, your warranty is void and
-all bets are off!  While it may be dangerous, this does allow one to
-manually fix the Wasm interpreter state manually with
-@code{,wasm-eval} and attempt to proceed, which can come in handy
-sometimes.
-
-When not in a debugger, set the Wasm execution mode to continue
-without interruption.  In other words, deactive the instruction
-stepper if it is active.
-@end deffn
-
-@deffn {REPL Command} wasm-step
-When in a debugger, resume Wasm execution but pause before the next
-instruction is evaluated.
-
-When not in a debugger, set Wasm execution to pause before each
-instruction is evaluated.
+@deffn {REPL Command} hoot-run-file file [opts ...]
+Compile and run the source code in @var{file} and return the results.
 @end deffn
 
 @node Web deployment
@@ -2128,6 +1948,7 @@ way!
 * Binary Parser::                 Parse Wasm binaries.
 * Printer::                       Print the contents of a Wasm module.
 * Interpreter::                   Execute Wasm within Guile.
+* REPL commands::                 Run and debug Wasm at the REPL.
 @end menu
 
 @node Data types
@@ -3012,7 +2833,7 @@ Parse the Wasm binary data from @var{port} and return a Wasm module.
 
 The @code{(wasm dump)} module provides the @code{dump-wasm} procedure
 for generating a detailed print-out of a Wasm module's contents.  See
-also @ref{Low-level development tools} for the @code{wasm-dump} REPL
+also @ref{Wasm REPL commands} for the @code{wasm-dump} REPL
 command.
 
 @deffn {Procedure} dump-wasm mod [#:port] [#:dump-func-defs? #t]
@@ -3285,6 +3106,215 @@ Return @code{#t} if @var{obj} is a Wasm value stack.
 
 @deffn {Procedure} wasm-stack-items stack
 Return the values on @var{stack} as a list.
+@end deffn
+
+@node Wasm REPL commands
+@section REPL commands
+
+The @code{(hoot repl)} module provides a set of REPL commands to
+assist with inspecting and debugging Wasm modules.  As a matter of
+course, Hoot's Scheme compiler @emph{should not} cause low-level Wasm
+runtime errors, but when it does, or when working with the Wasm
+toolchain directly, these REPL tools may provide some assistance.
+
+To install the REPL commands, simply import the module:
+
+@lisp
+scheme@@(guile-user)> ,use (hoot repl)
+@end lisp
+
+To see a list of all the Wasm commands, run:
+
+@lisp
+scheme@@(guile-user)> ,help wasm
+@end lisp
+
+To demonstrate the debugging features, let's create a trivial module
+with a buggy function:
+
+@lisp
+@verbatim
+scheme@(guile-user)> (define src
+                       '(module
+                         (func (export "main") (param $x i32) (result i32)
+                               (i32.add (local.get $x)
+                                        (unreachable)))))
+@end verbatim
+@end lisp
+
+When called, this function will hit the @code{unreachable} instruction
+and throw a runtime error.  Let's compile the WAT source, load it into
+the VM, and get a reference to the @code{main} function:
+
+@lisp
+@verbatim
+scheme@(guile-user)> ,use (wasm resolve) (wasm vm) (wasm wat)
+scheme@(guile-user)> (define wasm (validate-wasm (resolve-wasm (wat->wasm src))))
+scheme@(guile-user)> (define instance (instantiate-wasm wasm))
+scheme@(guile-user)> (define main (wasm-instance-export-ref instance "main"))
+@end verbatim
+@end lisp
+
+To trap the Wasm runtime error and open a Wasm debugging REPL, the
+@command{wasm-catch} REPL command can be prefixed before an
+expression:
+
+@lisp
+@verbatim
+scheme@(guile-user)> ,wasm-catch (main 7)
+ice-9/boot-9.scm:1674:22: In procedure raise-exception:
+ERROR:
+  1. &wasm-runtime-error:
+      instruction: (unreachable)
+      position: (func 0 1)
+      instance: #<wasm-instance 140506559041920>
+      stack: #<<wasm-stack> items: (7)>
+      blocks: ((wasm-block))
+      locals: #(7)
+  2. &message: "Wasm runtime error: unreachable"
+  3. &irritants: ()
+
+Entering Wasm debug prompt. Type `,help wasm' for info or `,q' to continue.
+scheme@(guile-user) [1]>
+@end verbatim
+@end lisp
+
+Once in a Wasm debug context, many of the other REPL commands become
+usable.  To highlight the instruction where execution has paused, use
+@command{wasm-pos}:
+
+@lisp
+@verbatim
+scheme@(guile-user) [1]> ,wasm-pos
+(func 0 (param $x i32) (result i32)
+  (local.get 0)
+  <<< (unreachable) >>>
+  (i32.add))
+@end verbatim
+@end lisp
+
+To print the contents of the values stack, use @command{wasm-stack}:
+
+@lisp
+@verbatim
+scheme@(guile-user) [1]> ,wasm-stack
+Value stack:
+  0:	7
+@end verbatim
+@end lisp
+
+To print the contents of the function locals, use @command{wasm-locals}:
+
+@lisp
+@verbatim
+scheme@(guile-user) [1]> ,wasm-locals
+Locals:
+  0:	7
+@end verbatim
+@end lisp
+
+To evaluate arbitary Wasm instructions in the current context, either
+in an attempt to repair interpreter state or just for fun, use
+@command{wasm-eval}:
+
+@lisp
+@verbatim
+scheme@(guile-user) [1]> ,wasm-eval '(local.get 0)
+scheme@(guile-user) [1]> ,wasm-stack
+Value stack:
+  0:	7
+  1:	7
+@end verbatim
+@end lisp
+
+There are now two i32 values on the stack.  If we were to proceed with
+execution, the next instruction, @code{i32.add}, should add them
+together and return a result of 14.  To resume execution, use
+@command{wasm-continue}:
+
+@lisp
+@verbatim
+scheme@(guile-user) [1]> ,wasm-continue
+$5 = 14
+@end verbatim
+@end lisp
+
+Evaluating arbitrary Wasm commands in a debugging context is very
+helpful when trying to understand the nature of a bug, but bear in
+mind that cursed things may happen during the process as there is no
+validation applied. This goes especially for when you try to resume
+execution.
+
+See @ref{Interpreter} for detailed information on running Wasm within
+Guile and @ref{Toolchain reference} in general for working with Wasm
+directly.
+
+@deffn {REPL Command} wasm-trace exp
+Evaluate @var{exp} with verbose Wasm tracing enabled.  This will print
+out every instruction along with the state of the value stack and
+function locals at the time of evaluation.
+@end deffn
+
+@deffn {REPL Command} wasm-freq exp
+Evaluate @var{exp} and print out a table showing how many times each
+kind of Wasm instruction was executed as well as a total instruction
+count.
+@end deffn
+
+@deffn {REPL Command} wasm-catch exp
+Catch and debug Wasm runtime errors that are raised by evaluating
+@var{exp}.
+@end deffn
+
+The following commands are usable only in the context of a Wasm debug
+REPL:
+
+@deffn {REPL Command} wasm-stack
+Print the state of the Wasm stack.
+@end deffn
+
+@deffn {REPL Command} wasm-locals
+Print the state of the Wasm function locals.
+@end deffn
+
+@deffn {REPL Command} wasm-pos
+Print the current function disassembly and highlight the instruction
+where Wasm execution has paused.
+@end deffn
+
+@deffn {REPL Command} wasm-eval instr
+Evaluate the Wasm instruction @var{instr} in the current debug
+context.  Use this when attempting to fix the state of the Wasm stack
+or locals before attempting to resume with @code{,wasm-continue}.
+@end deffn
+
+The following commands behave differently depending on if they are run
+within a Wasm debug REPL or not.
+
+@deffn {REPL Command} wasm-dump [wasm]
+Display information about @var{wasm}, or the current Wasm instance
+when debugging.
+@end deffn
+
+@deffn {REPL Command} wasm-continue
+When in a debugger, exit and resume Wasm execution.  In the event that
+this is run after trapping a runtime error, your warranty is void and
+all bets are off!  While it may be dangerous, this does allow one to
+manually fix the Wasm interpreter state manually with
+@code{,wasm-eval} and attempt to proceed, which can come in handy
+sometimes.
+
+When not in a debugger, set the Wasm execution mode to continue
+without interruption.  In other words, deactive the instruction
+stepper if it is active.
+@end deffn
+
+@deffn {REPL Command} wasm-step
+When in a debugger, resume Wasm execution but pause before the next
+instruction is evaluated.
+
+When not in a debugger, set Wasm execution to pause before each
+instruction is evaluated.
 @end deffn
 
 @node Contributing
