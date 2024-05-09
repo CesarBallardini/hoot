@@ -15,7 +15,6 @@
 
 (define-module (fibers waiter-queue)
   #:use-module (srfi srfi-9)
-  #:use-module (hoot boxes)
   #:use-module (ice-9 match)
   #:use-module (fibers operations)
   #:export (make-waiter-queue
@@ -24,7 +23,7 @@
             waiter-queue-pop-all!))
 
 (define-record-type <waiter-queue>
-  (%make-waiter-queue elts)
+  (%make-waiter-queue head)
   waiter-queue?
   (head waiter-queue-head set-waiter-queue-head!))
 
@@ -40,7 +39,8 @@
          (match head
            (()
             ;; New tail is the only entry on the queue.
-            (set-waiter-queue-head! q new-tail))
+            (set-waiter-queue-head! q new-tail)
+            (values))
            ((((? op-state-completed?) . _) . head*)
             ;; Queue head is completed already; pop it off.
             (drop-head head*))
@@ -59,6 +59,15 @@
                  (filter-tail prev tail*))
                 ((_ . tail*)
                  (filter-tail tail tail*)))))))))))
+
+(define* (waiter-queue-pop! q #:optional empty)
+  (match (waiter-queue-head q)
+    (() empty)
+    (((op-state . data) . tail)
+     (set-waiter-queue-head! q tail)
+     (if (op-state-complete! op-state)
+         data
+         (waiter-queue-pop! q empty)))))
 
 (define (waiter-queue-pop-all! q proc)
   (let ((elts (waiter-queue-head q)))

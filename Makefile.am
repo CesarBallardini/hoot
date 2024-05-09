@@ -50,6 +50,7 @@ TESTS = 					\
   test/test-ffi.scm				\
   test/test-fibers-operations.scm		\
   test/test-fibers-scheduler.scm		\
+  test/test-fibers-waiter-queue.scm		\
   test/test-flonums.scm				\
   test/test-fluids.scm				\
   test/test-fractions.scm			\

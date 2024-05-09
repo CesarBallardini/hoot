@@ -16,7 +16,6 @@
 (define-module (fibers channels)
   #:use-module (srfi srfi-9)
   #:use-module (ice-9 match)
-  #:use-module (fibers counter)
   #:use-module (fibers waiter-queue)
   #:use-module (fibers operations)
   #:export (make-channel
