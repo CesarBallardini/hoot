@@ -17,6 +17,10 @@
 
 (test-begin "test-fibers-conditions")
 
+(define-syntax-rule (test-fibers repr . body)
+  (with-additional-imports ((fibers))
+    (test-await repr . body)))
+
 (with-additional-imports
  ((fibers conditions))
  (test-call "#t"
@@ -25,6 +29,12 @@
               (signal-condition! cv)
               (wait cv)
               (wait cv)
-              #t)))
+              #t))
+
+ (test-fibers "(42)"
+               (define cvar (make-condition))
+               (spawn-fiber (lambda () (signal-condition! cvar)))
+               (wait cvar)
+               42))
 
 (test-end* "test-fibers-conditions")

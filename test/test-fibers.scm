@@ -25,11 +25,4 @@
              (spawn-fiber (lambda () #t))
              #t)
 
-(with-additional-imports ((fibers conditions))
-  (test-fibers "(42)"
-               (define cvar (make-condition))
-               (spawn-fiber (lambda () (signal-condition! cvar)))
-               (wait cvar)
-               42))
-
 (test-end* "test-fibers")
