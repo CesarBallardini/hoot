@@ -33,10 +33,12 @@
             use-hoot-vm?
             unwind-protect
             call-with-compiled-wasm-file
-            compile-call*
+            compile-main
+            compile-aux
+            load-wasm
+            call-wasm
             test-compilation
             test-call
-            test-call/hoot-vm
             test-end*
             with-imports
             with-additional-imports))
@@ -72,7 +74,7 @@
     (close-port port)
     (string-trim-both output)))
 
-(define (compile-value/d8 wasm)
+(define (load-wasm/d8 wasm)
   (define runner (in-vicinity %js-runner-dir "load.js"))
   (call-with-compiled-wasm-file
    wasm
@@ -80,7 +82,7 @@
      (run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir
              wasm-file-name))))
 
-(define (compile-call/d8 proc . args)
+(define (apply-wasm/d8 proc args)
   (define runner (in-vicinity %js-runner-dir "call.js"))
   (let lp ((modules (cons proc args)) (files '()) (first? #t))
     (match modules
@@ -104,12 +106,12 @@
                        (newline))
                      vals)))))))
 
-(define (compile-value/hoot wasm)
+(define (load-wasm/hoot wasm)
   (call-with-printed-values
    (lambda ()
      (hoot-load (hoot-instantiate wasm)))))
 
-(define (compile-call/hoot proc . args)
+(define (apply-wasm/hoot proc args)
   (call-with-printed-values
    (lambda ()
      (let* ((proc-module (hoot-instantiate proc))
@@ -130,6 +132,10 @@
    ((use-d8?) d8-result)
    (else hoot-result)))
 
+(define-syntax-rule (hoot&d8 hoot-expr d8-expr)
+  (compare-results (and (use-hoot-vm?) hoot-expr)
+                   (and (use-d8?) d8-expr)))
+
 (define %imports (make-parameter %default-program-imports))
 
 (define cache (make-hash-table))
@@ -141,34 +147,27 @@
       (hash-set! cache (cons expr args) result)
       result))))
 
-(define (compile-value* expr)
-  (let ((wasm (compile/cache expr)))
-    (compare-results (and (use-hoot-vm?) (compile-value/hoot wasm))
-                     (and (use-d8?) (compile-value/d8 wasm)))))
+(define (compile-main expr)
+  (compile/cache expr))
+(define (compile-aux expr)
+  (compile/cache expr #:import-abi? #t #:export-abi? #f))
 
-(define (compile-call* proc . args)
-  (let ((proc* (compile/cache proc))
-        (args* (map (lambda (exp)
-                      (compile/cache exp #:import-abi? #t #:export-abi? #f))
-                    args)))
-    (compare-results (and (use-hoot-vm?) (apply compile-call/hoot proc* args*))
-                     (and (use-d8?) (apply compile-call/d8 proc* args*)))))
-
-(define (compile-call*/hoot-vm proc . args)
-  (apply compile-call/hoot
-         (compile/cache proc)
-         (map (lambda (exp)
-                (compile/cache exp #:import-abi? #t #:export-abi? #f))
-              args)))
+(define (load-wasm wasm)
+  (hoot&d8 (load-wasm/hoot wasm)
+           (load-wasm/d8 wasm)))
+(define (apply-wasm proc args)
+  (hoot&d8 (apply-wasm/hoot proc args)
+           (apply-wasm/d8 proc args)))
+(define (call-wasm proc . args)
+  (apply-wasm proc args))
 
 (define-syntax-rule (test-compilation expr repr)
-  (test-equal repr repr (compile-value* 'expr)))
+  (test-equal repr repr
+              (load-wasm (compile-main `expr))))
 
 (define-syntax-rule (test-call repr proc arg ...)
-  (test-equal repr repr (compile-call* 'proc 'arg ...)))
-
-(define-syntax-rule (test-call/hoot-vm repr proc arg ...)
-  (test-equal repr repr (compile-call*/hoot-vm `proc `arg ...)))
+  (test-equal repr repr
+              (call-wasm (compile-main `proc) (compile-aux `arg) ...)))
 
 (define-syntax-rule (test-end* name)
   (begin
