@@ -42,8 +42,8 @@
             with-additional-imports))
 
 (define test-hosts (string-split (or (getenv "WASM_HOST") "d8,hoot") #\,))
-(define use-d8? (member "d8" test-hosts))
-(define use-hoot-vm? (member "hoot" test-hosts))
+(define use-d8? (make-parameter (member "d8" test-hosts)))
+(define use-hoot-vm? (make-parameter (member "hoot" test-hosts)))
 
 (define (unwind-protect body unwind)
   (call-with-values
@@ -123,11 +123,11 @@
 
 (define (compare-results hoot-result d8-result)
   (cond
-   ((and use-hoot-vm? use-d8?)
+   ((and (use-hoot-vm?) (use-d8?))
     (unless (equal? hoot-result d8-result)
       (error "our result differs from d8" hoot-result d8-result))
     hoot-result)
-   (use-d8? d8-result)
+   ((use-d8?) d8-result)
    (else hoot-result)))
 
 (define %imports (make-parameter %default-program-imports))
@@ -143,16 +143,16 @@
 
 (define (compile-value* expr)
   (let ((wasm (compile/cache expr)))
-    (compare-results (and use-hoot-vm? (compile-value/hoot wasm))
-                     (and use-d8? (compile-value/d8 wasm)))))
+    (compare-results (and (use-hoot-vm?) (compile-value/hoot wasm))
+                     (and (use-d8?) (compile-value/d8 wasm)))))
 
 (define (compile-call* proc . args)
   (let ((proc* (compile/cache proc))
         (args* (map (lambda (exp)
                       (compile/cache exp #:import-abi? #t #:export-abi? #f))
                     args)))
-    (compare-results (and use-hoot-vm? (apply compile-call/hoot proc* args*))
-                     (and use-d8? (apply compile-call/d8 proc* args*)))))
+    (compare-results (and (use-hoot-vm?) (apply compile-call/hoot proc* args*))
+                     (and (use-d8?) (apply compile-call/d8 proc* args*)))))
 
 (define (compile-call*/hoot-vm proc . args)
   (apply compile-call/hoot

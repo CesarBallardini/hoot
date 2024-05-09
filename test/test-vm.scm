@@ -71,7 +71,7 @@
 
 (define* (test-vm name expected wat #:key
                   (func "main") (args '()) (imports '())
-                  (d8? use-d8?) (d8-read read))
+                  (d8? (use-d8?)) (d8-read read))
   (test-equal name
     expected
     (eval-wat wat func args imports d8? d8-read)))

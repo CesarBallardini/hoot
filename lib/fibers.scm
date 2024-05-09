@@ -14,7 +14,6 @@
 ;;; limitations under the License.
 
 (define-module (fibers)
-  #:use-module (hoot fluids)
   #:use-module (fibers scheduler)
   #:export (spawn-fiber))
 
