@@ -101,12 +101,11 @@
           (raise-continuable exn)
           (%raise-exception exn)))))
 
-  ;; FIXME: use keyword for #:unwind?
-  (define* (with-exception-handler handler thunk #:optional keyword (unwind? #f))
+  (define* (with-exception-handler handler thunk #:key (unwind? #f))
     ((%inline-wasm
       '(func (result (ref eq))
              (global.get $with-exception-handler)))
-     handler thunk (or keyword #:unwind?) unwind?))
+     handler thunk #:unwind? unwind?))
 
   (define error
     (case-lambda

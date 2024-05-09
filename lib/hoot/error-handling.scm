@@ -98,9 +98,7 @@
                 (call $fluid-ref* (local.get $fluid) (local.get $depth)))
          fluid depth))
 
-      ;; FIXME: Use #:key instead
-      (define* (with-exception-handler handler thunk
-                                       #:optional keyword (unwind? #f))
+      (define* (with-exception-handler handler thunk #:key (unwind? #f))
         #;
         (unless (procedure? handler)      ; ; ; ;
         (error "not a procedure" handler))
