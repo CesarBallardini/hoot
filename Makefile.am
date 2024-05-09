@@ -2,6 +2,7 @@ SUBDIRS = module lib
 
 js_runnerdir = $(pkgdatadir)/$(VERSION)/js-runner
 js_runner_DATA = \
+  js-runner/await-call.js \
   js-runner/call.js \
   js-runner/load.js \
   js-runner/load-primitive.js

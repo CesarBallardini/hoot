@@ -115,6 +115,9 @@ class Procedure extends HeapObject {
     call(...arg) {
         return this.reflector.call(this, ...arg);
     }
+    async call_async(...arg) {
+        return await this.reflector.call_async(this, ...arg);
+    }
 }
 
 class Sym extends HeapObject {
@@ -235,6 +238,8 @@ class Scheme {
             if (js instanceof Complex)
                 return api.scm_from_complex(js.real, js.imag);
             return api.scm_from_extern(js);
+        } else if (typeof(js) == 'function') {
+            return api.scm_from_extern(js);
         } else {
             throw new Error(`unexpected; ${typeof(js)}`);
         }
@@ -298,6 +303,15 @@ class Scheme {
         for (let idx = 0; idx < api.vector_length(argv); idx++)
             results.push(this.#to_js(api.vector_ref(argv, idx)))
         return results;
+    }
+
+    call_async(func, ...args) {
+        return new Promise((resolve, reject) => {
+            this.call(func,
+                      val => resolve(this.#to_js(val)),
+                      err => reject(this.#to_js(err)),
+                      ...args);
+        })
     }
 
     car(x) { return this.#to_js(this.#instance.exports.car(x.obj)); }
@@ -496,7 +510,8 @@ class SchemeModule {
 
         async_invoke,
         async_invoke_later,
-        promise_then(p, kt, kf) { p.then(kt, kf); },
+        promise_on_completed(p, kt, kf) { p.then(kt, kf); },
+        promise_complete(callback, val) { callback(val); },
 
         // Wrap in functions to allow for lazy loading of the wtf8
         // module.

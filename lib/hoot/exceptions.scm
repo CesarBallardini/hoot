@@ -24,6 +24,8 @@
           &compound-exception make-compound-exception compound-exception?
           compound-exception-components
 
+          define-exception-type
+
           simple-exceptions make-exception exception?
 
           &message make-exception-with-message exception-with-message?

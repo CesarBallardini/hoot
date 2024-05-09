@@ -37,8 +37,10 @@
             compile-aux
             load-wasm
             call-wasm
+            await-call-wasm
             test-compilation
             test-call
+            test-await
             test-end*
             with-imports
             with-additional-imports))
@@ -95,6 +97,19 @@
         (lambda (file)
           (lp rest (cons file files) #f)))))))
 
+(define (await-apply-wasm/d8 proc args)
+  (define runner (in-vicinity %js-runner-dir "await-call.js"))
+  (let lp ((modules (cons proc args)) (files '()) (first? #t))
+    (match modules
+      (()
+       (apply run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir
+              (reverse files)))
+      ((module . rest)
+       (call-with-compiled-wasm-file
+        module
+        (lambda (file)
+          (lp rest (cons file files) #f)))))))
+
 (define (call-with-printed-values thunk)
   (string-trim-both
    (with-output-to-string
@@ -122,6 +137,9 @@
                            (hoot-instantiate arg '() reflector)))
                         args)))
        (apply proc* args*)))))
+
+(define (await-apply-wasm/hoot proc args)
+  (error "await-apply-wasm/hoot unimplemented"))
 
 (define (compare-results hoot-result d8-result)
   (cond
@@ -160,6 +178,11 @@
            (apply-wasm/d8 proc args)))
 (define (call-wasm proc . args)
   (apply-wasm proc args))
+(define (await-apply-wasm proc args)
+  (hoot&d8 (await-apply-wasm/hoot proc args)
+           (await-apply-wasm/d8 proc args)))
+(define (await-call-wasm proc . args)
+  (await-apply-wasm proc args))
 
 (define-syntax-rule (test-compilation expr repr)
   (test-equal repr repr
@@ -168,6 +191,16 @@
 (define-syntax-rule (test-call repr proc arg ...)
   (test-equal repr repr
               (call-wasm (compile-main `proc) (compile-aux `arg) ...)))
+
+(define-syntax-rule (test-await repr . body)
+  (with-additional-imports ((fibers promises))
+    (parameterize ((use-hoot-vm? #f))
+      (test-equal repr repr
+                  (await-call-wasm
+                   (compile-main
+                    `(lambda (resolved rejected)
+                       (call-with-async-result
+                        resolved rejected (lambda () . body)))))))))
 
 (define-syntax-rule (test-end* name)
   (begin
