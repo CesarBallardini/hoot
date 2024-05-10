@@ -20,7 +20,7 @@
 (define-foreign %async-invoke
   "rt" "async_invoke" (ref extern) -> none)
 (define-foreign %async-invoke-later
-  "rt" "async_invoke_later" (ref extern) i32 -> none)
+  "rt" "async_invoke_later" (ref extern) f64 -> none)
 
 (define schedule-task
   (case-lambda
