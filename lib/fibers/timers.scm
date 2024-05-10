@@ -32,7 +32,7 @@ units.  The operation will succeed with no values."
     (schedule-task (lambda ()
                      (when (op-state-complete! state)
                        (resume (lambda () (values)))))
-                   (max 0 (- (current-jiffy) expiry))))
+                   (max 0 (- expiry (current-jiffy)))))
   (make-base-operation #f try-fn block-fn))
 
 (define (sleep-operation seconds)
