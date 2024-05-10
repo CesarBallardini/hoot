@@ -126,20 +126,21 @@
    (lambda ()
      (hoot-load (hoot-instantiate wasm)))))
 
-(define (apply-wasm/hoot proc args)
+(define (apply-wasm*/hoot proc proc-wasm args-wasm)
   (call-with-printed-values
    (lambda ()
-     (let* ((proc-module (hoot-instantiate proc))
+     (let* ((proc-module (hoot-instantiate proc-wasm))
             (proc* (hoot-load proc-module))
             (reflector (hoot-module-reflector proc-module))
-            (args* (map (lambda (arg)
-                          (hoot-load
-                           (hoot-instantiate arg '() reflector)))
-                        args)))
-       (apply proc* args*)))))
-
+            (args (map (lambda (arg)
+                         (hoot-load
+                          (hoot-instantiate arg '() reflector)))
+                       args-wasm)))
+       (apply proc proc* args)))))
+(define (apply-wasm/hoot proc args)
+  (apply-wasm*/hoot hoot-apply proc args))
 (define (await-apply-wasm/hoot proc args)
-  (error "await-apply-wasm/hoot unimplemented"))
+  (apply-wasm*/hoot hoot-apply-async proc args))
 
 (define (compare-results hoot-result d8-result)
   (cond
@@ -194,13 +195,12 @@
 
 (define-syntax-rule (test-await repr . body)
   (with-additional-imports ((fibers promises))
-    (parameterize ((use-hoot-vm? #f))
-      (test-equal repr repr
-                  (await-call-wasm
-                   (compile-main
-                    `(lambda (resolved rejected)
-                       (call-with-async-result
-                        resolved rejected (lambda () . body)))))))))
+    (test-equal repr repr
+                (await-call-wasm
+                 (compile-main
+                  `(lambda (resolved rejected)
+                     (call-with-async-result
+                      resolved rejected (lambda () . body))))))))
 
 (define-syntax-rule (test-end* name)
   (begin
