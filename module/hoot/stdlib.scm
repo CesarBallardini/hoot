@@ -26,6 +26,9 @@
   #:use-module (ice-9 receive)
   #:export ((compute-stdlib/memoized . compute-stdlib)))
 
+(define (u32->s32 x)
+  (centered-remainder x (ash 1 32)))
+
 (define (arith-cond . clauses)
   (receive (type clauses)
       (if (and (pair? clauses) (pair? (car clauses)) (pair? (caar clauses)))
@@ -876,6 +879,165 @@
                (else
                 (return_call $heap-object-hashq
                              (ref.cast $heap-object (local.get $v))))))
+
+     ;; 32-bit murmur3 hashing function ported from C and specialized
+     ;; for both bytevectors and bitvectors.
+     (func $hash-bytevector (param $bv (ref $bytevector)) (result i32)
+           (local $raw (ref $raw-bytevector))
+           (local $len i32)
+           (local $i i32)
+           (local $h1 i32)
+           (local.set $raw (struct.get $bytevector $vals (local.get $bv)))
+           (local.set $len (array.len (local.get $raw)))
+           (local.set $i (i32.const 4))
+           (local.set $h1 (i32.const ,(u32->s32 #xfeedbaba)))
+           ;; Hash most (potentially all) of the bytevector contents 4
+           ;; bytes at a time.
+           (loop $loop
+                 (block $done
+                        (br_if $done (i32.gt_s (local.get $i) (local.get $len)))
+                        ;; Sigh, we can't directly read i32s from an
+                        ;; (array i8) so we read 4 separate bytes and
+                        ;; shift them.
+                        (array.get_u $raw-bytevector
+                                     (local.get $raw)
+                                     (i32.sub (local.get $i) (i32.const 4)))
+                        (i32.shl (array.get_u $raw-bytevector
+                                              (local.get $raw)
+                                              (i32.sub (local.get $i) (i32.const 3)))
+                                 (i32.const 8))
+                        (i32.or)
+                        (i32.shl (array.get_u $raw-bytevector
+                                              (local.get $raw)
+                                              (i32.sub (local.get $i) (i32.const 2)))
+                                 (i32.const 16))
+                        (i32.or)
+                        (i32.shl (array.get_u $raw-bytevector
+                                              (local.get $raw)
+                                              (i32.sub (local.get $i) (i32.const 1)))
+                                 (i32.const 24))
+                        (i32.or)
+                        ;; Combine with hash from last iteration.
+                        (i32.const ,(u32->s32 #xcc9e2d51))
+                        (i32.mul)
+                        (i32.const 15)
+                        (i32.rotl)
+                        (i32.const ,(u32->s32 #x1b873593))
+                        (i32.mul)
+                        (local.get $h1)
+                        (i32.xor)
+                        (i32.const 13)
+                        (i32.rotl)
+                        (i32.const 5)
+                        (i32.mul)
+                        (i32.const ,(u32->s32 #xe6546b64))
+                        (i32.add)
+                        (local.set $h1)
+                        (local.set $i (i32.add (local.get $i) (i32.const 4)))
+                        (br $loop)))
+           ;; Handle the remaining 1-3 bytes when length isn't
+           ;; divisible by 4.  Inner blocks fall through to the outer
+           ;; blocks.
+           (i32.const 0)
+           (block $done (param i32) (result i32)
+                  (block $1-byte (param i32) (result i32)
+                         (block $2-bytes (param i32) (result i32)
+                                (block $3-bytes (param i32) (result i32)
+                                       (block (param i32) (result i32)
+                                              (i32.and (local.get $len) (i32.const 3))
+                                              (br_table $done $1-byte $2-bytes $3-bytes $done)
+                                              (unreachable)))
+                                (array.get_u $raw-bytevector
+                                             (local.get $raw)
+                                             (i32.sub (local.get $i) (i32.const 2)))
+                                (i32.const 16)
+                                (i32.shl)
+                                (i32.xor))
+                         (array.get_u $raw-bytevector
+                                      (local.get $raw)
+                                      (i32.sub (local.get $i) (i32.const 3)))
+                         (i32.const 8)
+                         (i32.shl)
+                         (i32.xor))
+                  (array.get_u $raw-bytevector
+                               (local.get $raw)
+                               (i32.sub (local.get $i) (i32.const 4)))
+                  (i32.xor)
+                  (i32.const ,(u32->s32 #xcc9e2d51))
+                  (i32.mul)
+                  (i32.const 15)
+                  (i32.rotl)
+                  (i32.const ,(u32->s32 #x1b873593))
+                  (i32.mul))
+           (local.get $h1)
+           (i32.xor)
+           (local.set $h1)
+           ;; Finalize by incorporating bytevector length and mixing.
+           (local.set $h1 (i32.xor
+                           (local.get $h1)
+                           (array.len (local.get $raw))))
+           (local.set $h1 (i32.mul
+                           (i32.xor
+                            (local.get $h1)
+                            (i32.shr_u (local.get $h1) (i32.const 16)))
+                           (i32.const ,(u32->s32 #x85ebca6b))))
+           (local.set $h1 (i32.mul
+                           (i32.xor
+                            (local.get $h1)
+                            (i32.shr_u (local.get $h1) (i32.const 13)))
+                           (i32.const ,(u32->s32 #xc2b2ae35))))
+           (i32.xor (local.get $h1)
+                    (i32.shr_u (local.get $h1) (i32.const 16))))
+
+     (func $hash-bitvector (param $bv (ref $bitvector)) (result i32)
+           (local $raw (ref $raw-bitvector))
+           (local $len i32)
+           (local $i i32)
+           (local $h1 i32)
+           (local.set $raw (struct.get $bitvector $vals (local.get $bv)))
+           (local.set $len (array.len (local.get $raw)))
+           (local.set $i (i32.const 0))
+           (local.set $h1 (i32.const ,(u32->s32 #xdecafbad)))
+           ;; Hash bitvector contents.
+           (loop $loop
+                 (block $done
+                        (br_if $done (i32.eq (local.get $i) (local.get $len)))
+                        (array.get $raw-bitvector
+                                   (local.get $raw)
+                                   (local.get $i))
+                        (i32.const ,(u32->s32 #xcc9e2d51))
+                        (i32.mul)
+                        (i32.const 15)
+                        (i32.rotl)
+                        (i32.const ,(u32->s32 #x1b873593))
+                        (i32.mul)
+                        (local.get $h1)
+                        (i32.xor)
+                        (i32.const 13)
+                        (i32.rotl)
+                        (i32.const 5)
+                        (i32.mul)
+                        (i32.const ,(u32->s32 #xe6546b64))
+                        (i32.add)
+                        (local.set $h1)
+                        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+                        (br $loop)))
+           ;; Finalize by incorporating bitvector length and mixing.
+           (local.set $h1 (i32.xor
+                           (local.get $h1)
+                           (struct.get $bitvector $len (local.get $bv))))
+           (local.set $h1 (i32.mul
+                           (i32.xor
+                            (local.get $h1)
+                            (i32.shr_u (local.get $h1) (i32.const 16)))
+                           (i32.const ,(u32->s32 #x85ebca6b))))
+           (local.set $h1 (i32.mul
+                           (i32.xor
+                            (local.get $h1)
+                            (i32.shr_u (local.get $h1) (i32.const 13)))
+                           (i32.const ,(u32->s32 #xc2b2ae35))))
+           (i32.xor (local.get $h1)
+                    (i32.shr_u (local.get $h1) (i32.const 16))))
 
      (func $grow-raw-stack
            ;; Grow the stack by at least 50% and at least the needed
