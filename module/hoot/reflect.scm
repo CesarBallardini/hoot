@@ -84,6 +84,8 @@
             reflector-instance
             reflector-abi
 
+            call-with-fake-clock
+
             hoot-instantiate
             hoot-apply
             hoot-apply-async
@@ -577,6 +579,26 @@
 (define (rsh a b)
   (ash a (- b)))
 
+(define-record-type <clock>
+  (make-clock jiffies-per-second current-jiffy current-second)
+  clock?
+  (jiffies-per-second clock-jiffies-per-second)
+  (current-jiffy %clock-current-jiffy)
+  (current-second %clock-current-second))
+(define (clock-current-jiffy clock)
+  ((%clock-current-jiffy clock)))
+(define (clock-current-second clock)
+  ((%clock-current-second clock)))
+(define real-clock
+  (make-clock internal-time-units-per-second
+              get-internal-real-time
+              current-time))
+(define current-clock (make-parameter real-clock))
+(define (call-with-fake-clock jiffies-per-second current-jiffy current-second thunk)
+  (let ((fake (make-clock jiffies-per-second current-jiffy current-second)))
+    (parameterize ((current-clock fake))
+      (thunk))))
+
 (define current-scheduler (make-parameter #f))
 (define-syntax-rule (assert-scheduler x)
   (if (scheduler? x)
@@ -633,9 +655,13 @@
       ("fatan2" . ,atan)
       ("flog" . ,log)
       ("fexp" . ,exp)
-      ("jiffies_per_second" . ,(lambda () internal-time-units-per-second))
-      ("current_jiffy" . ,get-internal-real-time)
-      ("current_second" . ,(lambda () (exact->inexact (current-time))))
+      ("jiffies_per_second" . ,(lambda ()
+                                 (clock-jiffies-per-second (current-clock))))
+      ("current_jiffy" . ,(lambda ()
+                            (clock-current-jiffy (current-clock))))
+      ("current_second" . ,(lambda ()
+                             (exact->inexact
+                              (clock-current-second (current-clock)))))
       ("async_invoke" . ,async-invoke)
       ("async_invoke_later" . ,async-invoke-later)
       ("promise_on_completed" . ,on)
@@ -755,7 +781,7 @@
      (hoot-call reflector obj args))))
 
 (define (hoot-call-async reflector f args)
-  (let ((scheduler (make-scheduler get-internal-real-time)))
+  (let ((scheduler (make-scheduler (%clock-current-jiffy (current-clock)))))
     ;; Simple event loop that ticks the scheduler until either the
     ;; promise is resolved/rejected or there are no tasks in the
     ;; scheduler.
