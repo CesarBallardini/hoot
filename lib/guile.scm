@@ -2031,6 +2031,7 @@
     (display ";;; ")
     (write stuff)
     (newline)
+    (flush-output-port (current-output-port))
     (car (last-pair stuff)))
   (define pk peek)
 

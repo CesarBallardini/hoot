@@ -31,6 +31,9 @@ SOURCES = 					\
   hoot/library-group.scm			\
   hoot/primitives.scm				\
   hoot/stdlib.scm				\
+  hoot/binary-heap.scm				\
+  hoot/scheduler.scm				\
+  hoot/promises.scm				\
   hoot/reflect.scm				\
   hoot/repl.scm					\
   hoot/web-server.scm				\

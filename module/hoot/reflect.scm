@@ -23,9 +23,12 @@
 (define-module (hoot reflect)
   #:use-module (hoot compile)
   #:use-module (hoot config)
+  #:use-module (hoot promises)
+  #:use-module (hoot scheduler)
   #:use-module (ice-9 match)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 binary-ports)
+  #:use-module (ice-9 exceptions)
   #:use-module (rnrs bytevectors)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-9 gnu)
@@ -82,6 +85,8 @@
             reflector-abi
 
             hoot-instantiate
+            hoot-apply
+            hoot-apply-async
             hoot-load
             compile-call
             compile-value))
@@ -572,6 +577,17 @@
 (define (rsh a b)
   (ash a (- b)))
 
+(define current-scheduler (make-parameter #f))
+(define-syntax-rule (assert-scheduler x)
+  (if (scheduler? x)
+      x
+      (raise-exception
+       (make-exception-with-message "not in async context"))))
+(define (async-invoke thunk)
+  (scheduler-run! (assert-scheduler (current-scheduler)) thunk))
+(define (async-invoke-later thunk delay)
+  (scheduler-delay! (assert-scheduler (current-scheduler)) thunk delay))
+
 (define %runtime-imports
   `(("rt" .
      (("bignum_from_string" . ,string->number)
@@ -620,14 +636,10 @@
       ("jiffies_per_second" . ,(lambda () internal-time-units-per-second))
       ("current_jiffy" . ,get-internal-real-time)
       ("current_second" . ,(lambda () (exact->inexact (current-time))))
-      ("async_invoke" . ,(lambda (thunk)
-                           (error "async_invoke unimplemented")))
-      ("async_invoke_later" . ,(lambda (thunk delay)
-                               (error "async_invoke_later unimplemented")))
-      ("promise_on_completed" . ,(lambda (p kt kf)
-                                   (error "promise_on_completed unimplemented")))
-      ("promise_complete" . ,(lambda (callback val)
-                               (error "promise_complete unimplemented")))
+      ("async_invoke" . ,async-invoke)
+      ("async_invoke_later" . ,async-invoke-later)
+      ("promise_on_completed" . ,on)
+      ("promise_complete" . ,(lambda (callback val) (callback val)))
       ("wtf8_to_string" . ,wtf8->string)
       ("string_to_wtf8" . ,string->wtf8)
       ("die" . ,(lambda (key . args)
@@ -736,6 +748,56 @@
                    (let ((result (~ reflector "vector_ref" results i)))
                      (cons (wasm->guile reflector result)
                            (loop (+ i 1))))))))))
+
+(define (hoot-apply proc . args)
+  (match proc
+    (($ <hoot-procedure> _ reflector obj)
+     (hoot-call reflector obj args))))
+
+(define (hoot-call-async reflector f args)
+  (let ((scheduler (make-scheduler get-internal-real-time)))
+    ;; Simple event loop that ticks the scheduler until either the
+    ;; promise is resolved/rejected or there are no tasks in the
+    ;; scheduler.
+    (define (await promise)
+      (define done? #f)
+      (define results #f)
+      (on promise
+          (lambda vals
+            (set! done? #t)
+            (set! results vals))
+          (match-lambda*
+            (((? exception? err))
+             (raise-exception err))
+            (irritants
+             (raise-exception
+              (make-exception (make-exception-with-message "rejected promise")
+                              (make-exception-with-irritants irritants))))))
+      (let lp ()
+        (cond
+         (done?
+          (apply values results))
+         ((scheduler-empty? scheduler)
+          (raise-exception
+           (make-exception-with-message "awaited promise unresolved")))
+         (else
+          (scheduler-tick! scheduler)
+          (lp)))))
+    (parameterize ((current-scheduler scheduler))
+      (await
+       (make-promise
+        (lambda (resolve reject)
+          (hoot-call reflector f
+                     (cons* (lambda (val)
+                              (resolve (wasm->guile reflector val)))
+                            (lambda (err)
+                              (reject (wasm->guile reflector err)))
+                            args))))))))
+
+(define (hoot-apply-async proc . args)
+  (match proc
+    (($ <hoot-procedure> _ reflector obj)
+     (hoot-call-async reflector obj args))))
 
 (define (hoot-load module)
   (match module
