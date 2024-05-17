@@ -392,7 +392,7 @@
   (define (make-struct-types)
     ;; The first few struct types are part of the rec block, because
     ;; vtables are structs.  See vtable-fields in stdlib.scm.
-    (define vtable-nfields 8)
+    (define vtable-nfields 9)
     (let lp ((n (1+ vtable-nfields)))
       (if (<= n max-struct-nfields)
           (let ((name (struct-type-name n))
@@ -724,6 +724,7 @@
              ('append `((global.get $append-primitive)))
              ('abort-to-prompt '((global.get $abort-to-prompt-primitive)))
              ('raise-exception '((global.get $raise-exception)))
+             ('struct-ref '((global.get $struct-ref-primitive)))
              (_ (error "unhandled $prim" name))))
 
           (($ $primcall name param args)

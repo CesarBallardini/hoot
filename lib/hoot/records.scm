@@ -41,7 +41,7 @@
 
   (define-syntax-rule (%make-vtable nfields field-names printer name
                                     constructor properties parents
-                                    mutable-fields compare)
+                                    mutable-fields compare field-ref)
     (cond-expand
      (guile-vm
       (let ()
@@ -72,6 +72,7 @@
               (param $parents (ref eq))
               (param $mutable-fields (ref eq))
               (param $compare (ref eq))
+              (param $field-ref (ref eq))
               (result (ref eq))
               (struct.new $vtable
                           (i32.const 0)
@@ -83,9 +84,10 @@
                           (local.get $properties)
                           (local.get $parents)
                           (local.get $mutable-fields)
-                          (local.get $compare)))
+                          (local.get $compare)
+                          (local.get $field-ref)))
        nfields printer name constructor properties parents mutable-fields
-       compare))))
+       compare field-ref))))
 
   (define (record-type-parents rtd)
     (cond-expand
@@ -263,7 +265,19 @@
                                         ((f . fields)
                                          #`((equal? (%struct-ref x #,i)
                                                     (%struct-ref y #,i))
-                                            . #,(lp #'fields (1+ i))))))))))))
+                                            . #,(lp #'fields (1+ i))))))))))
+                  (lambda (x idx)
+                    (case idx
+                      #,@(let lp ((fields #'(cfield ...))
+                                  (i 0))
+                           (syntax-case fields ()
+                             (() #'())
+                             ((f . fields)
+                              #`(((#,i) (%struct-ref x #,i))
+                                 . #,(lp #'fields (1+ i))))))
+                      (else
+                       (error "invalid record field index"
+                              idx))))))
                (define (predicate x)
                  (and (%struct? x)
                       #,(syntax-case extensible? ()

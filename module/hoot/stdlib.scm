@@ -94,7 +94,7 @@
                `(field ,(field-name i) (mut (ref eq))))
              (iota nfields))))
   ;; If you change the field count, also update vtable-nfields in
-  ;; compile.scm.
+  ;; backend.scm.
   (define vtable-fields
     '((field $nfields (mut (ref eq)))
       (field $printer (mut (ref eq)))
@@ -103,7 +103,8 @@
       (field $properties (mut (ref eq)))
       (field $parents (mut (ref eq)))
       (field $mutable-fields (mut (ref eq)))
-      (field $compare (mut (ref eq)))))
+      (field $compare (mut (ref eq)))
+      (field $field-ref (mut (ref eq)))))
   (define vtable-nfields (length vtable-fields))
 
   (wat->wasm
@@ -372,10 +373,28 @@
                                   (ref.i31 (i32.const 13)) ; properties
                                   (global.get $empty-vector) ; parents
                                   (ref.i31 (i32.const 0))  ; mutable-fields
-                                  (ref.i31 (i32.const 0))))  ; compare
+                                  (ref.i31 (i32.const 0))  ; compare
+                                  (ref.i31 (i32.const 0)))) ; field-ref
            (struct.set $vtable-vtable $vtable (local.get $ret) (local.get $ret))
            ;; Rely on Scheme to initialize printer, name, etc...
            (local.get $ret))
+
+     (func $struct-ref (param $nargs i32) (param $arg0 (ref eq))
+           (param $arg1 (ref eq)) (param $arg2 (ref eq))
+           (local $proc (ref eq))
+           (local.set $proc
+                      (struct.get $vtable $field-ref
+                                  (struct.get $struct $vtable
+                                              (ref.cast $struct
+                                                        (local.get $arg1)))))
+           (return_call_ref $kvarargs
+                            (i32.const 3)
+                            (local.get $proc)
+                            (local.get $arg1)
+                            (local.get $arg2)
+                            (struct.get $proc $func (ref.cast $proc (local.get $proc)))))
+     (global $struct-ref-primitive (ref eq)
+             (struct.new $proc (i32.const 0) (ref.func $struct-ref)))
 
      (func $raise-exception (param $exn (ref eq))
            (return_call_ref $kvarargs
