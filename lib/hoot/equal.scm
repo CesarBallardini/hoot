@@ -29,7 +29,6 @@
           (hoot bytevectors)
           (hoot boxes)
           (hoot eq)
-          (only (hoot hashtables) make-eq-hashtable hashtable-ref hashtable-set!)
           (hoot match)
           (hoot numbers)
           (hoot not)
@@ -43,6 +42,32 @@
   (define (equal? x y)
     ;; TODO: Add pseudorandom number generator
     (define (random x) x)
+    ;; Use low-level wasm hashq tables to avoid a cycle with (hoot
+    ;; hashtables).
+    (define (make-eq-hashtable)
+      (%inline-wasm
+       '(func (result (ref eq))
+              (call $make-hash-table))))
+    (define (hashtable-ref table key)
+      (%inline-wasm
+       '(func (param $table (ref eq))
+              (param $key (ref eq))
+              (result (ref eq))
+              (call $hashq-ref
+                    (ref.cast $hash-table (local.get $table))
+                    (local.get $key)
+                    (ref.i31 (i32.const 1))))
+       table key))
+    (define (hashtable-set! table key value)
+      (%inline-wasm
+       '(func (param $table (ref eq))
+              (param $key (ref eq))
+              (param $value (ref eq))
+              (call $hashq-set!
+                    (ref.cast $hash-table (local.get $table))
+                    (local.get $key)
+                    (local.get $value)))
+       table key value))
     (define (record-type-compare vtable)
       (%struct-ref vtable 7))
     (define (bytevector=? x y)
