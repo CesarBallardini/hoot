@@ -26,6 +26,7 @@
   #:use-module (ice-9 match)
   #:use-module ((srfi srfi-1) #:select (append-map alist-delete))
   #:use-module (srfi srfi-9)
+  #:use-module (srfi srfi-11)
   #:use-module (system base language)
   #:use-module (language cps)
   #:use-module (language cps intset)
@@ -724,6 +725,7 @@
              ('append `((global.get $append-primitive)))
              ('abort-to-prompt '((global.get $abort-to-prompt-primitive)))
              ('raise-exception '((global.get $raise-exception)))
+             ('struct-ref '((global.get $struct-ref-primitive)))
              (_ (error "unhandled $prim" name))))
 
           (($ $primcall name param args)
@@ -2725,10 +2727,11 @@
          (datas (reverse datas))
          (strings '())
          (custom '()))
-    (make-wasm '$scheme types imports
-               (cons start-func funcs)
-               tables memories globals exports
-               start elems datas tags strings custom)))
+    (values (make-wasm '$scheme types imports
+                       (cons start-func funcs)
+                       tables memories globals exports
+                       start elems datas tags strings custom)
+            max-struct-nfields)))
 
 (define* (high-level-cps->wasm cps #:key
                                (import-abi? #f)
@@ -2748,14 +2751,16 @@
   (let ((cps (lower-and-tailify cps)))
     (when dump-cps?
       (dump cps))
-    (let* ((wasm (lower-to-wasm cps #:import-abi? import-abi?))
-           (wasm (if export-abi? (export-abi wasm) wasm))
-           (wasm (add-stdlib wasm (compute-stdlib import-abi?)))
-           (wasm (lower-wasm wasm #:emit-names? emit-names?)))
-      (when dump-wasm?
-        (format #t "\n\nThe wasm we are going to emit:\n")
-        (dump-wasm wasm))
-      wasm)))
+    (let-values (((wasm max-struct-nfields)
+                  (lower-to-wasm cps #:import-abi? import-abi?)))
+      (let* ((wasm (if export-abi? (export-abi wasm) wasm))
+             (stdlib (compute-stdlib import-abi? max-struct-nfields))
+             (wasm (add-stdlib wasm stdlib))
+             (wasm (lower-wasm wasm #:emit-names? emit-names?)))
+        (when dump-wasm?
+          (format #t "\n\nThe wasm we are going to emit:\n")
+          (dump-wasm wasm))
+        wasm))))
 
 (define-syntax-rule (with-hoot-target . body)
   (with-target "wasm32-unknown-hoot"

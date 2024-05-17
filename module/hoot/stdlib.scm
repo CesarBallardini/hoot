@@ -52,7 +52,7 @@
                                            (call $inexact ,arg)))
                             args))))
 
-(define (compute-stdlib import-abi?)
+(define* (compute-stdlib import-abi? #:optional (max-struct-nfields 0))
   (define (maybe-import id)
     (if import-abi?
         `(,id (import "abi" ,(symbol->string id)))
@@ -90,8 +90,6 @@
       ,@(map (lambda (i)
                `(field ,(field-name i) (mut (ref eq))))
              (iota nfields))))
-  ;; If you change the field count, also update vtable-nfields in
-  ;; compile.scm.
   (define vtable-fields
     '((field $nfields (mut (ref eq)))
       (field $printer (mut (ref eq)))
@@ -102,6 +100,7 @@
       (field $mutable-fields (mut (ref eq)))
       (field $compare (mut (ref eq)))))
   (define vtable-nfields (length vtable-fields))
+  (define max-struct-nfields* (max max-struct-nfields vtable-nfields))
 
   (wat->wasm
    `((type $kvarargs
@@ -373,6 +372,59 @@
            (struct.set $vtable-vtable $vtable (local.get $ret) (local.get $ret))
            ;; Rely on Scheme to initialize printer, name, etc...
            (local.get $ret))
+
+     (func $struct-ref (param $nargs i32) (param $arg0 (ref eq))
+           (param $arg1 (ref eq)) (param $arg2 (ref eq))
+           (local $val (ref eq))
+           ;; Satisfy the validator by setting a default value.
+           (local.set $val (ref.i31 (i32.const 1)))
+           (if (call $fixnum? (local.get $arg2))
+               (then
+                ;; This is pretty gnarly, but we need to pick the
+                ;; right struct type to cast to based on the field
+                ;; index.
+                (block $done (ref eq)
+                       (block $out-of-bounds (ref eq)
+                              ,@(let lp ((i 0))
+                                  (define (block-name nfields)
+                                    (string->symbol (format #f "$ref-field~a" nfields)))
+                                  (if (= i max-struct-nfields*)
+                                      `((local.get $arg1)
+                                        (i32.shr_s (i31.get_s
+                                                    (ref.cast i31 (local.get $arg2)))
+                                                   (i32.const 1))
+                                        (br_table ,@(map block-name
+                                                         (iota max-struct-nfields*))
+                                                  $out-of-bounds)
+                                        (unreachable))
+                                      `((block ,(block-name i) (ref eq)
+                                               ,@(lp (1+ i)))
+                                        (br_on_cast_fail $out-of-bounds (ref eq)
+                                                         (ref ,(struct-name (1+ i))))
+                                        (struct.get ,(struct-name (1+ i)) ,(+ i 2))
+                                        (br $done)))))
+                       (drop)
+                       (call $raise-range-error
+                             (string.const "struct-ref")
+                             (local.get $arg2))
+                       (unreachable))
+                (local.set $val))
+               (else
+                (call $raise-type-error
+                      (string.const "struct-ref")
+                      (string.const "idx")
+                      (local.get $arg2))
+                (unreachable)))
+           (i32.const 1)
+           (local.get $val)
+           (ref.i31 (i32.const 1))
+           (ref.i31 (i32.const 1))
+           (global.set $ret-sp (i32.sub (global.get $ret-sp) (i32.const 1)))
+           (global.get $ret-sp)
+           (table.get $ret-stack)
+           (return_call_ref $kvarargs))
+     (global $struct-ref-primitive (ref eq)
+             (struct.new $proc (i32.const 0) (ref.func $struct-ref)))
 
      (func $raise-exception (param $exn (ref eq))
            (return_call_ref $kvarargs
