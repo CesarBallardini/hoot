@@ -2044,9 +2044,6 @@
   (define (nan) +nan.0)
   (define (negate x) (- x))
 
-  (define most-negative-fixnum (ash -1 29))
-  (define most-positive-fixnum (1- (ash 1 29)))
-
   (define* (object->string obj #:optional (print write))
     (call-with-output-string (lambda (port) (print obj port))))
 
