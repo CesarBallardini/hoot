@@ -1900,7 +1900,7 @@
     (hoot ports)
     (only (hoot primitives) apply)
     (hoot procedures)
-    (only (hoot read) string->number)
+    (only (hoot read) read string->number)
     (hoot strings)
     (hoot syntax)
     (hoot symbols)
