@@ -120,7 +120,7 @@ object @var{exception}."
     (lambda (stx)
       (syntax-case stx ()
         ((define-exception-type exn parent
-           (make-exn arg ...)
+           make-exn
            exn?
            (field exn-field)
            ...)
@@ -129,7 +129,7 @@ object @var{exception}."
            #'(begin
                (define-record-type exn
                  #:parent parent #:extensible? #t
-                 (make-exn arg ...)
+                 (make-exn field ...)
                  %exn?
                  (field %exn-field)
                  ...)
@@ -155,65 +155,65 @@ object @var{exception}."
                ...))))))
 
   (define-exception-type &message &exception
-    (make-exception-with-message message)
+    make-exception-with-message
     exception-with-message?
     (message exception-message))
   (define-exception-type &warning &exception
-    (make-warning)
+    make-warning
     warning?)
   (define-exception-type &serious &exception
-    (make-serious-exception)
+    make-serious-exception
     serious-exception?)
   (define-exception-type &error &serious
-    (make-error)
+    make-error
     error?)
   (define-exception-type &violation &serious
-    (make-violation)
+    make-violation
     violation?)
   (define-exception-type &assertion &violation
-    (make-assertion-violation)
+    make-assertion-violation
     assertion-violation?)
   (define-exception-type &arity-violation &violation
-    (make-arity-violation)
+    make-arity-violation
     arity-violation?)
   (define-exception-type &implementation-restriction &violation
-    (make-implementation-restriction-violation)
+    make-implementation-restriction-violation
     implementation-restriction-violation?)
   (define-exception-type &failed-type-check &assertion
-    (make-failed-type-check predicate)
+    make-failed-type-check
     failed-type-check?
     (predicate failed-type-check-predicate))
   (define-exception-type &non-continuable &violation
-    (make-non-continuable-violation)
+    make-non-continuable-violation
     non-continuable-violation?)
   (define-exception-type &irritants &exception
-    (make-exception-with-irritants irritants)
+    make-exception-with-irritants
     exception-with-irritants?
     (irritants exception-irritants))
   (define-exception-type &origin &exception
-    (make-exception-with-origin origin)
+    make-exception-with-origin
     exception-with-origin?
     (origin exception-origin))
   (define-exception-type &lexical &violation
-    (make-lexical-violation)
+    make-lexical-violation
     lexical-violation?)
   (define-exception-type &i/o &error
-    (make-i/o-error)
+    make-i/o-error
     i/o-error?)
   (define-exception-type &i/o-line-and-column &i/o
-    (make-i/o-line-and-column-error line column)
+    make-i/o-line-and-column-error
     i/o-line-and-column-error?
     (line i/o-error-line)
     (column i/o-error-column))
   (define-exception-type &i/o-filename &i/o
-    (make-i/o-filename-error filename)
+    make-i/o-filename-error
     i/o-filename-error?
     (filename i/o-error-filename))
   (define-exception-type &i/o-not-seekable &i/o
-    (make-i/o-not-seekable-error)
+    make-i/o-not-seekable-error
     i/o-not-seekable-error?)
   (define-exception-type &i/o-port &i/o
-    (make-i/o-port-error port)
+    make-i/o-port-error
     i/o-port-error?
     (port i/o-error-port))
 

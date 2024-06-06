@@ -31,7 +31,7 @@
   "rt" "promise_complete" (ref extern) (ref eq) -> none)
 
 (define-exception-type &promise-failure &error
-  (make-promise-failure)
+  make-promise-failure
   promise-failure?)
 
 (define (promise-failure val)
