@@ -1372,9 +1372,8 @@ See @inlinefmtifelse{html,
 the Guile manual}, @ref{Exceptions,,,Guile Reference}} for more
 detailed information.
 
-@deffn {Procedure} make-exception exceptions
-Return an exception object composed of @var{exceptions}, a list of
-simple and/or compound exceptions.
+@deffn {Procedure} make-exception exceptions @dots{}
+Return an exception object composed of @var{exceptions}.
 @end deffn
 
 @deffn {Procedure} exception? obj
