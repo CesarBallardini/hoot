@@ -45,6 +45,7 @@ SOURCES = 					\
   hoot/values.scm				\
   hoot/vectors.scm				\
   hoot/write.scm				\
+  ice-9/exceptions.scm				\
   ice-9/match.scm				\
   scheme/base.scm				\
   scheme/case-lambda.scm			\
