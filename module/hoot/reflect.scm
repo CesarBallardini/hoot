@@ -75,6 +75,7 @@
             hoot-syntax?
             hoot-port?
             hoot-struct?
+            hoot-print
 
             hoot-module?
             hoot-module-reflector
@@ -358,7 +359,7 @@
      (~ reflector "string_value" obj))))
 
 ;; UH OH: This doesn't detect cycles!
-(define (%hoot-print obj port)
+(define (hoot-print obj port)
   (match obj
     ((or #t #f () #nil (? number?) (? eof-object?)
          (? unspecified?) (? char?) (? string?))
@@ -366,28 +367,28 @@
     ((? hoot-complex?)
      (let ((real (hoot-complex-real obj))
            (imag (hoot-complex-imag obj)))
-       (%hoot-print real port)
+       (hoot-print real port)
        (when (and (>= imag 0.0) (not (nan? imag)) (not (inf? imag)))
          (display "+" port))
-       (%hoot-print imag port)
+       (hoot-print imag port)
        (display "i" port)))
     ((? hoot-fraction?)
-     (%hoot-print (hoot-fraction-num obj) port)
+     (hoot-print (hoot-fraction-num obj) port)
      (display "/" port)
-     (%hoot-print (hoot-fraction-denom obj) port))
+     (hoot-print (hoot-fraction-denom obj) port))
     ((or (? hoot-pair?) (? mutable-hoot-pair?))
      (display "(" port)
-     (%hoot-print (hoot-pair-car obj) port)
+     (hoot-print (hoot-pair-car obj) port)
      (let loop ((cdr (hoot-pair-cdr obj)))
        (match cdr
          (() #t)
          ((or (? hoot-pair?) (? mutable-hoot-pair?))
           (display " " port)
-          (%hoot-print (hoot-pair-car cdr) port)
+          (hoot-print (hoot-pair-car cdr) port)
           (loop (hoot-pair-cdr cdr)))
          (obj
           (display " . " port)
-          (%hoot-print obj port))))
+          (hoot-print obj port))))
      (display ")" port))
     ((or (? hoot-vector?) (? mutable-hoot-vector?))
      (let ((k (hoot-vector-length obj)))
@@ -395,9 +396,9 @@
        (unless (= k 0)
          (do ((i 0 (+ i 1)))
              ((= i (- k 1)))
-           (%hoot-print (hoot-vector-ref obj i) port)
+           (hoot-print (hoot-vector-ref obj i) port)
            (display " " port))
-         (%hoot-print (hoot-vector-ref obj (- k 1)) port))
+         (hoot-print (hoot-vector-ref obj (- k 1)) port))
        (display ")" port)))
     ((or (? hoot-bytevector?) (? mutable-hoot-bytevector?))
      (let ((k (hoot-bytevector-length obj)))
@@ -433,12 +434,12 @@
     ((? hoot-port?) (display "#<port>" port))
     ((? hoot-struct?) (display "#<struct>" port))))
 
-(define (hoot-print obj port)
+(define (hoot-print-record obj port)
   (display "#<hoot " port)
-  (%hoot-print obj port)
+  (hoot-print obj port)
   (display ">" port))
 
-(for-each (lambda (rtd) (set-record-type-printer! rtd hoot-print))
+(for-each (lambda (rtd) (set-record-type-printer! rtd hoot-print-record))
           (list <hoot-complex>
                 <hoot-fraction>
                 <hoot-pair>

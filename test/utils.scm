@@ -117,7 +117,7 @@
        (call-with-values thunk
          (lambda vals
            (for-each (lambda (x)
-                       ((@@ (hoot reflect) %hoot-print) x (current-output-port))
+                       (hoot-print x (current-output-port))
                        (newline))
                      vals)))))))
 

@@ -250,7 +250,7 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
                       (hoot-load (hoot-instantiate wasm)))
     (lambda vals
       (for-each (lambda (x)
-                  ((@@ (hoot reflect) %hoot-print) x (current-output-port))
+                  (hoot-print x (current-output-port))
                   (newline))
                 vals))))
 
