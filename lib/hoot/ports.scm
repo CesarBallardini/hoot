@@ -876,7 +876,13 @@
                     #f #f))
 
   (cond-expand
-   (guile-vm)
+   (guile-vm
+    (define current-input-port
+      (make-parameter (guile:make-void-port "r")))
+    (define current-output-port
+      (make-parameter (guile:make-void-port "w")))
+    (define current-error-port
+      (make-parameter (guile:make-void-port "w"))))
    (hoot-main
     (define current-input-port
       (make-parameter (standard-input-port)

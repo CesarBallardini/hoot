@@ -63,7 +63,7 @@
   ;; which should re-export all its bindings, but #:select doesn't work
   ;; on interfaces that use interfaces.  For now, import the-eof-object
   ;; from (ice-9 ports) instead.
-  #:use-module ((ice-9 ports) #:select (the-eof-object))
+  #:use-module ((ice-9 ports) #:select (the-eof-object %make-void-port))
   #:use-module ((ice-9 atomic)
                 #:select
                 (make-atomic-box
@@ -229,6 +229,7 @@
    (parameter? . guile:parameter?)
    (parameter-fluid . guile:parameter-fluid)
    (parameter-converter . guile:parameter-converter)
+   (%make-void-port . guile:make-void-port)
 
    ;; R7RS control
    (dynamic-wind . %dynamic-wind)
