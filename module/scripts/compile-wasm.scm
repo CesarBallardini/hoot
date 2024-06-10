@@ -83,6 +83,9 @@
 		  (alist-cons 'vm
                               (match arg (#f 'hoot) ("hoot" 'hoot) (arg arg))
                               result)))
+        (option '("async") #f #f
+		(lambda (opt name arg result)
+		  (alist-cons 'async? #t result)))
         (option '("mode") #t #f
 		(lambda (opt name arg result)
                   (acons 'mode
@@ -245,19 +248,22 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
    (needs-file?       (call-with-temp-output-file f k))
    (else              (call-with-no-output-file f k))))
 
-(define (run/hoot wasm)
+(define (run/hoot wasm async?)
   (call-with-values (lambda ()
-                      (hoot-load (hoot-instantiate wasm)))
+                      (if async?
+                          (hoot-apply-async (hoot-load (hoot-instantiate wasm)))
+                          (hoot-load (hoot-instantiate wasm))))
     (lambda vals
       (for-each (lambda (x)
-                  ((@@ (hoot reflect) %hoot-print) x (current-output-port))
+                  (hoot-print x (current-output-port))
                   (newline))
                 vals))))
 
-(define (run/js wasm-file js)
+(define (run/js wasm-file js async?)
   ;; system* rather than execlp, to give us a chance to remove any
   ;; temporary output file.
-  (define runner (in-vicinity %js-runner-dir "load.js"))
+  (define runner (in-vicinity %js-runner-dir
+                              (if async? "load-async.js" "load.js")))
   (exit (status:exit-val
          (system* js runner "--" %reflect-js-dir %reflect-wasm-dir
                   wasm-file))))
@@ -289,7 +295,8 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
 	 (output-file     (assoc-ref options 'output-file))
 	 (vm              (or (assoc-ref options 'vm)
                               (and (not output-file)
-                                   'hoot))))
+                                   'hoot)))
+         (async?          (assoc-ref options 'async?)))
     (when (or help? (null? input-files))
       (format #t "Usage: compile-wasm [OPTION] FILE
 Compile the Guile source file FILE into a WebAssembly module file.
@@ -312,6 +319,8 @@ Compile the Guile source file FILE into a WebAssembly module file.
 
   --run, --run=JS      run the compiled wasm; by default, in Hoot
                        virtual machine, otherwise using a JavaScript shell
+  --async              when combined with `--run', run program in async
+                       context.
 
   --mode=primary       compile a main module: one which defines run-time
                        facilities and which by default makes them
@@ -372,8 +381,8 @@ Report bugs to <~A>.~%"
           (lambda (output-file wasm)
             (match vm
               (#f (values))
-              ('hoot (run/hoot wasm))
-              (js (run/js output-file js))))
+              ('hoot (run/hoot wasm async?))
+              (js (run/js output-file js async?))))
           #:named-output-file output-file
           #:needs-file? (not (eq? vm 'hoot))))
        #t)
