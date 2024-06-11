@@ -1,4 +1,5 @@
 ;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -634,9 +635,6 @@
     delete-file
     delete-file-at
     delete1!
-    delq
-    delq!
-    delq1!
     delv
     delv!
     delv1!
@@ -1639,6 +1637,9 @@
           define-syntax-rule
           define-values
           delay
+          delq
+          delq!
+          delq1!
           denominator
           display
           do
@@ -1945,6 +1946,34 @@
   (define (assq-ref alist x) (and=> (assq x alist) cdr))
   (define (assv-ref alist x) (and=> (assv x alist) cdr))
   (define (assoc-ref alist x) (and=> (assoc x alist) cdr))
+
+  (define (delq item lst)
+    (match lst
+      (() '())
+      ((x . rest)
+       (if (eq? item x)
+           (delq item rest)
+           (cons x (delq item rest))))))
+
+  (define (delq! item lst)
+    (match lst
+      (() '())
+      ((x . rest)
+       (if (eq? item x)
+           (delq! item rest)
+           (let ((rest* (delq! item rest)))
+             (set-cdr! lst rest*)
+             lst)))))
+
+  (define (delq1! item lst)
+    (match lst
+      (() '())
+      ((x . rest)
+       (if (eq? item x)
+           rest
+           (let ((rest* (delq! item rest)))
+             (set-cdr! lst rest*)
+             lst)))))
 
   (define (call-with-input-string str proc)
     (proc (open-input-string str)))
