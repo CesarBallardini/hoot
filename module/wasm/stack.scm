@@ -567,9 +567,11 @@
        ((or 'br_on_cast 'br_on_cast_fail)
         (match args
           ((target rt1 rt2)
-           (let ((types (branch-arg-types target)))
-             (-> (append types (list rt1))
-                 (append types (list (if (eq? op 'br_on_cast) rt1 rt2))))))))
+           ;; FIXME: assert that last type is rt1.
+           (match (branch-arg-types target)
+             ((and types (first ... last))
+              (-> types
+                  (append first (list (if (eq? op 'br_on_cast) rt1 rt2)))))))))
 
        ('struct.get
         (match args
