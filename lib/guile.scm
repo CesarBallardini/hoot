@@ -1,4 +1,5 @@
 ;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -634,9 +635,6 @@
     delete-file
     delete-file-at
     delete1!
-    delq
-    delq!
-    delq1!
     delv
     delv!
     delv1!
@@ -893,7 +891,6 @@
     make-array
     make-autoload-interface
     make-doubly-weak-hash-table
-    make-exception-from-throw
     make-exception-type
     make-fresh-user-module
     make-generalized-vector
@@ -1437,7 +1434,6 @@
     textdomain
     the-root-module
     the-scm-module
-    throw
     thunk?
     times
     tm:gmtoff
@@ -1641,6 +1637,9 @@
           define-syntax-rule
           define-values
           delay
+          delq
+          delq!
+          delq1!
           denominator
           display
           do
@@ -1721,6 +1720,7 @@
           magnitude
           make-bitvector
           make-exception
+          make-exception-from-throw
           make-fluid
           make-list
           make-parameter
@@ -1836,6 +1836,7 @@
           syntax-rules
           tan
           the-eof-object
+          throw
           unless
           unquote
           unquote-splicing
@@ -1946,6 +1947,34 @@
   (define (assv-ref alist x) (and=> (assv x alist) cdr))
   (define (assoc-ref alist x) (and=> (assoc x alist) cdr))
 
+  (define (delq item lst)
+    (match lst
+      (() '())
+      ((x . rest)
+       (if (eq? item x)
+           (delq item rest)
+           (cons x (delq item rest))))))
+
+  (define (delq! item lst)
+    (match lst
+      (() '())
+      ((x . rest)
+       (if (eq? item x)
+           (delq! item rest)
+           (let ((rest* (delq! item rest)))
+             (set-cdr! lst rest*)
+             lst)))))
+
+  (define (delq1! item lst)
+    (match lst
+      (() '())
+      ((x . rest)
+       (if (eq? item x)
+           rest
+           (let ((rest* (delq! item rest)))
+             (set-cdr! lst rest*)
+             lst)))))
+
   (define (call-with-input-string str proc)
     (proc (open-input-string str)))
   (define (call-with-output-string proc)
@@ -2044,4 +2073,11 @@
   (define (unspecified? x) (eq? x *unspecified*))
 
   (define-syntax-rule (λ formals body ...)
-    (lambda formals body ...)))
+    (lambda formals body ...))
+
+  ;; TODO: Implement Guile's conversions based on key.
+  (define (make-exception-from-throw key args)
+    (make-exception-with-irritants args))
+
+  (define (throw key . args)
+    (raise-exception (make-exception-from-throw key args))))
