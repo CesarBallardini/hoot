@@ -893,7 +893,6 @@
     make-array
     make-autoload-interface
     make-doubly-weak-hash-table
-    make-exception-from-throw
     make-exception-type
     make-fresh-user-module
     make-generalized-vector
@@ -1437,7 +1436,6 @@
     textdomain
     the-root-module
     the-scm-module
-    throw
     thunk?
     times
     tm:gmtoff
@@ -1721,6 +1719,7 @@
           magnitude
           make-bitvector
           make-exception
+          make-exception-from-throw
           make-fluid
           make-list
           make-parameter
@@ -1836,6 +1835,7 @@
           syntax-rules
           tan
           the-eof-object
+          throw
           unless
           unquote
           unquote-splicing
@@ -2044,4 +2044,11 @@
   (define (unspecified? x) (eq? x *unspecified*))
 
   (define-syntax-rule (λ formals body ...)
-    (lambda formals body ...)))
+    (lambda formals body ...))
+
+  ;; TODO: Implement Guile's conversions based on key.
+  (define (make-exception-from-throw key args)
+    (make-exception-with-irritants args))
+
+  (define (throw key . args)
+    (raise-exception (make-exception-from-throw key args))))
