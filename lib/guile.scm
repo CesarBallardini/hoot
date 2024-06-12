@@ -1971,7 +1971,7 @@
       ((x . rest)
        (if (eq? item x)
            rest
-           (let ((rest* (delq! item rest)))
+           (let ((rest* (delq1! item rest)))
              (set-cdr! lst rest*)
              lst)))))
 
