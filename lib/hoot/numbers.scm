@@ -86,7 +86,10 @@
           magnitude
           angle
           real-part
-          imag-part)
+          imag-part
+
+          most-positive-fixnum
+          most-negative-fixnum)
   (import (hoot primitives)
     (hoot values)
     (hoot eq)
@@ -481,4 +484,6 @@
               (struct.get $complex $imag (local.get $z)))
        z))))
 
+  (define most-negative-fixnum (ash -1 29))
+  (define most-positive-fixnum (- (ash 1 29) 1))
   )

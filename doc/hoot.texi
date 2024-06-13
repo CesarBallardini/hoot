@@ -1131,7 +1131,7 @@ extensions.
 * Exceptions::                    Error handling.
 * Fluids::                        Dynamic state.
 * Parameters::                    Dynamic variables.
-* Hash tables::                   Mutable key/value data structures.
+* Hashtables::                    Mutable key/value data structures.
 * Records::                       Extensions to standard records.
 * Pattern matching::              Object destructuring.
 * Foreign function interface::    Call host functions from Scheme.
@@ -1640,72 +1640,91 @@ leaves the dynamic extent of the body, each @var{parameter} is set
 back to its previous value.
 @end deffn
 
-@node Hash tables
-@section Hash tables
+@node Hashtables
+@section Hashtables
 
 There are many mutable hashtable APIs amongst all the various Scheme
 implementations, standards, and SRFIs.  From our point of view, there
 is no clear ``best'' hashtable API that has emerged, but we think the
 R6RS interface is OK.  Guile's own hashtable API has design issues
 that are best left in the past.  So, the @code{(hoot hashtables)}
-module is R6RS-like.
+module is R6RS-like but with some notable differences.
 
-Currently, this interface supports keys hashed by object identity
-(@code{eq?}) only.  The object equivalence (@code{eqv?}) and deep
-object equality (@code{equal?}) hashing strategies are not yet
-implemented.
+@deffn {Procedure} make-hashtable [hash hash] [equiv equal?]
+Return a new, empty hashtable that uses the hash procedure @var{hash}
+and equivalence procedure @var{equiv}.
+@end deffn
 
 @deffn {Procedure} make-eq-hashtable
-Return a new, empty hash table.
+Return a new, empty hashtable that uses @code{eq?} as the equivalence
+function and hashes keys accordingly.
+@end deffn
+
+@deffn {Procedure} make-eqv-hashtable
+Return a new, empty hashtable that uses @code{eqv?} as the equivalence
+function and hashes keys accordingly.
 @end deffn
 
 @deffn {Procedure} hashtable? obj
 Return @code{#t} if @var{obj}
 @end deffn
 
-@deffn {Procedure} hashtable-size hashtable
-Return the number of key/value pairs in @var{hashtable}.
+@deffn {Procedure} hashtable-hash table
+Return the hash function for @var{table}.
 @end deffn
 
-@deffn {Procedure} hashtable-ref hashtable key default
-Return the value associated with @var{key} in @var{hashtable} or
+@deffn {Procedure} hashtable-equiv table
+Return the equivalence function for @var{table}.
+@end deffn
+
+@deffn {Procedure} hashtable-size table
+Return the current number of key/value pairs in @var{table}.
+@end deffn
+
+@deffn {Procedure} hashtable-ref table key [default #f]
+Return the value associated with @var{key} in @var{table}, or
 @var{default} if there is no such association.
 @end deffn
 
-@deffn {Procedure} hashtable-set! hashtable key value
-Modify @var{hashtable} to associate @var{key} with @var{value},
-overwriting any previous association that may have existed.
+@deffn {Procedure} hashtable-set! table key value
+Associate @var{val} with @var{key} in @var{table}, potentially
+overwriting any previous association with @var{key}.
 @end deffn
 
-@deffn {Procedure} hashtable-delete! hashtable key
-Remove the association with @var{key} in @var{hashtable}, if one
-exists.
+@deffn {Procedure} hashtable-delete! table key
+Remove the association with @var{key} in @var{table}, if one exists.
 @end deffn
 
-@deffn {Procedure} hashtable-clear! hashtable
-Remove all of the key/value associations in @var{hashtable}.
+@deffn {Procedure} hashtable-clear! table
+Remove all of the key/value associations in @var{table}.
 @end deffn
 
-@deffn {Procedure} hashtable-contains? hashtable key
-Return @code{#t} if @var{key} has an associated value in
-@var{hashtable}.
+@deffn {Procedure} hashtable-contains? table key
+Return @code{#t} if @var{key} has an associated value in @var{table}.
 @end deffn
 
-@deffn {Procedure} hashtable-copy hashtable
-Return a copy of @var{hashtable}.
+@deffn {Procedure} hashtable-copy table
+Return a copy of @var{table}.
 @end deffn
 
-@deffn {Procedure} hashtable-keys hashtable
-Return a vector of keys in @var{hashtable}.
+@deffn {Procedure} hashtable-keys table
+Return a list of keys in @var{table}.
 @end deffn
 
-@deffn {Procedure} hashtable-entries hashtable
-Return a vector of values in @var{hashtable}.
+@deffn {Procedure} hashtable-values table
+Return a list of values in @var{table}.
 @end deffn
 
-@deffn {Procedure} hashtable-for-each proc hashtable
-For each key/value pair in @var{hashtable}, call @var{proc} with two
-arguments: the key and the value.
+@deffn {Procedure} hashtable-for-each proc table
+Apply @var{proc} to each key/value association in @var{table}.  Each
+call is of the form @code{(proc key value)}.
+@end deffn
+
+@deffn {Procedure} hashtable-fold proc init table
+Accumulate a result by applying @var{proc} with each key/value
+association in @var{table} and the result of the previous @var{proc}
+call.  Each call is of the form @code{(proc key value prev)}.  For the
+first call, @code{prev} is the initial value @var{init}.
 @end deffn
 
 Hoot also includes weak key hash tables that wrap those of the Wasm
@@ -1734,12 +1753,17 @@ Remove the association with @var{key} in @var{hashtable}, if one
 exists.
 @end deffn
 
-The underlying hash functions are also available.
+The following hash functions are available:
 
-@deffn {Procedure} hashq key size
+@deffn  {Procedure} hash  key size
+@deffnx {Procedure} hashq key size
+@deffnx {Procedure} hashv key size
 Return a hash value for @var{key} suitable for using in a table
 containing @var{size} buckets.  The returned hash value will be in the
 range [0, @var{size}).
+
+@code{hashq} is the hash function used by @code{make-eq-hashtable},
+and @code{hashv} is used by @code{make-eqv-hashtable}.
 @end deffn
 
 @node Records

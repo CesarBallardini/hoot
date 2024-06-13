@@ -56,7 +56,8 @@
                  make-record-type record-type-parents
                  struct-vtable? vtable-index-printer
                  make-fluid
-                 make-parameter parameter? parameter-fluid parameter-converter))
+                 make-parameter parameter? parameter-fluid parameter-converter
+                 hashq hashv hash))
   #:use-module ((system syntax internal) #:select (syntax-local-binding))
   #:use-module ((system base target) #:select (target-runtime))
   ;; A bug in Guile: the public interface of (guile) uses (ice-9 ports),
@@ -230,6 +231,9 @@
    (parameter-fluid . guile:parameter-fluid)
    (parameter-converter . guile:parameter-converter)
    (%make-void-port . guile:make-void-port)
+   (hashq . guile:hashq)
+   (hashv . guile:hashv)
+   (hash . guile:hash)
 
    ;; R7RS control
    (dynamic-wind . %dynamic-wind)
