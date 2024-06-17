@@ -542,13 +542,16 @@ class SchemeModule {
                     }
                 }: () => '';
             let delete_file = (filename) => false;
+            let open_file_error = (filename) => {
+                throw new Error('No file system access');
+            };
             this.#io_handler = {
                 write_stdout: write_no_newline,
                 write_stderr: printErr,
                 read_stdin,
                 file_exists: (filename) => false,
-                open_input_file: (filename) => {},
-                open_output_file: (filename) => {},
+                open_input_file: open_file_error,
+                open_output_file: open_file_error,
                 close_file: () => undefined,
                 read_file: (handle, length) => 0,
                 write_file: (handle, length) => 0,
@@ -565,8 +568,8 @@ class SchemeModule {
                 write_stderr: console.error,
                 read_stdin: () => '',
                 file_exists: (filename) => false,
-                open_input_file: (filename) => {},
-                open_output_file: (filename) => {},
+                open_input_file: open_file_error,
+                open_output_file: open_file_error,
                 close_file: () => undefined,
                 read_file: (handle, length) => 0,
                 write_file: (handle, length) => 0,
