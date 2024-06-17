@@ -46,6 +46,7 @@ SOURCES = 					\
   hoot/vectors.scm				\
   hoot/write.scm				\
   ice-9/atomic.scm				\
+  ice-9/control.scm				\
   ice-9/exceptions.scm				\
   ice-9/match.scm				\
   scheme/base.scm				\
