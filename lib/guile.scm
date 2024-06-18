@@ -49,7 +49,6 @@
     %load-path
     %load-should-auto-compile
     %load-verbosely
-    %make-void-port
     %package-data-dir
     %port-property
     %print-module
@@ -1505,7 +1504,8 @@
     xsubstring))
 
 (library (guile)
-  (export &compound-exception
+  (export %make-void-port
+          &compound-exception
           &error
           &exception
           &non-continuable
@@ -1924,6 +1924,40 @@
     (scheme process-context)
     (scheme time)
     (srfi srfi-9))
+
+  (define (%make-void-port mode)
+    (define (mode-prefix-match? test)
+      (call-with-input-string mode
+        (lambda (p)
+          (let lp ((c (read-char p)))
+            (cond
+             ((eof-object? c) #f)
+             ((or (test c)
+                  (char-ci=? c #\+)) #t)
+             (else (lp (read-char p))))))))
+    (define %read
+      (and (mode-prefix-match? (lambda (c)
+                                 (char-ci=? c #\r)))
+           (lambda (bv start count) (eof-object))))
+    (define %write
+      (and (mode-prefix-match? (lambda (c)
+                                 (or (char-ci=? c #\w)
+                                     (char-ci=? c #\a))))
+           (lambda (bv start count) count)))
+    (make-port %read                    ; read
+               %write                   ; write
+               #f                       ; input-waiting?
+               #f                       ; seek
+               #f                       ; close
+               #f                       ; truncate
+               "void"                   ; repr
+               #f                       ; filename
+               1024                     ; read-buf-size
+               1024                     ; write-buf-size
+               #f                       ; r/w-random-access
+               #f                       ; fold-case?
+               #f                       ; private data
+               ))
 
   (define-syntax *unspecified*
     (identifier-syntax (if #f #f)))
