@@ -49,6 +49,7 @@ SOURCES = 					\
   ice-9/control.scm				\
   ice-9/exceptions.scm				\
   ice-9/match.scm				\
+  rnrs/bytevectors.scm				\
   scheme/base.scm				\
   scheme/case-lambda.scm			\
   scheme/char.scm				\
