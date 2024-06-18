@@ -2016,6 +2016,15 @@
       (proc port)
       (get-output-string port)))
 
+  (define (with-input-from-string str thunk)
+    (call-with-input-string str
+      (lambda (port)
+        (with-input-from-port port thunk))))
+  (define (with-output-to-string thunk)
+    (call-with-output-string
+      (lambda (port)
+        (with-output-to-port port thunk))))
+
   (define (with-input-from-port port thunk)
     (parameterize ((current-input-port port))
       (thunk)))
