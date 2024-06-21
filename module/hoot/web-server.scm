@@ -178,5 +178,6 @@ MIME-TYPES alist."
             (request-method request)
             (uri-path (request-uri request)))
     (serve-file request work-dir mime-types))
-  (format #t "Serving directory '~a' on http://localhost:~a\n" work-dir port)
+  (format #t "Serving directory: ~a\n" work-dir)
+  (format #t "Listening on: ~a:~a\n" (inet-ntop AF_INET addr) port)
   (run-server handler 'http `(#:port ,port #:addr ,addr)))
