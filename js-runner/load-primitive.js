@@ -8,26 +8,37 @@ if (typeof drainJobQueue !== 'undefined') {
 }
 
 var args;
-if (typeof scriptArgs !== 'undefined') {
-  args = scriptArgs;
+if (typeof process !== 'undefined') {
+    args = process.argv.slice(3);
+} else if (typeof scriptArgs !== 'undefined') {
+    args = scriptArgs;
 } else if (typeof arguments !== 'undefined') {
-  args = arguments;
+    args = arguments;
 } else {
-  // No script arguments available
-  args = [];
+    // No script arguments available
+    args = [];
 }
 
-var log = print;
-var logErr = print;
+var log;
+var logErr;
+if (typeof print !== 'undefined') {
+    log = print;
+} else if (typeof console !== 'undefined') {
+    log = console.log.bind(console);
+}
 if (typeof printErr !== 'undefined') {
-  logErr = printErr;
+    logErr = printErr;
+} else {
+    logErr = log;
 }
 
 var _exit;
 if (typeof quit !== 'undefined') {
-  _exit = quit.bind(this);
+    _exit = quit.bind(this);
 } else if (typeof testRunner !== 'undefined') {
-  _exit = testRunner.quit.bind(testRunner);
+    _exit = testRunner.quit.bind(testRunner);
+} else if (typeof process !== 'undefined') {
+    _exit = process.exit.bind(process);
 }
 
 // V8 treats multiple arguments as files, unless -- is given, but
@@ -43,7 +54,7 @@ if (args.length < 2) {
 }
 
 async function instantiateStreaming(path, imports) {
-  if (typeof fetch !== 'undefined')
+  if (typeof fetch !== 'undefined' && typeof window !== 'undefined')
     return WebAssembly.instantiateStreaming(fetch(path), imports);
   let bytes;
   if (typeof read !== 'undefined') {
@@ -68,7 +79,8 @@ async function compileAndRun(wasmFile, funcName, args) {
 async function runTest(wasmFile, funcName, ...args) {
   const parsedArgs = args.map(JSON.parse);
   try {
-    log(await compileAndRun(wasmFile, funcName, parsedArgs));
+    const result = await compileAndRun(wasmFile, funcName, parsedArgs);
+    log(result.toString());
   } catch (e) {
     log(`error: ${e}`);
     _exit(1);

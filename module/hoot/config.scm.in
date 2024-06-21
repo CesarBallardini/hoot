@@ -26,6 +26,7 @@
             %reflect-js-dir
             %reflect-wasm-dir
             %stdlib-path
+            %node
             %d8))
 
 (define %version "@PACKAGE_VERSION@")
@@ -48,4 +49,6 @@
    ((getenv "HOOT_STDLIB_PATH") => parse-path)
    (else (list (in-vicinity %datadir "lib")))))
 
-(define %d8 "@D8@")
+(define (false-if-empty str) (if (string-null? str) #f str))
+(define %node (false-if-empty "@NODE@"))
+(define %d8 (false-if-empty "@D8@"))

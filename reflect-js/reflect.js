@@ -141,7 +141,7 @@ class Port extends HeapObject { toString() { return "#<port>"; } }
 class Struct extends HeapObject { toString() { return "#<struct>"; } }
 
 function instantiate_streaming(path, imports) {
-    if (typeof fetch !== 'undefined')
+    if (typeof fetch !== 'undefined' && typeof window !== 'undefined')
         return WebAssembly.instantiateStreaming(fetch(path), imports);
     let bytes;
     if (typeof read !== 'undefined') {
@@ -586,8 +586,8 @@ class SchemeModule {
             const stdinBuf = Buffer.alloc(bufLength);
             const SEEK_SET = 0, SEEK_CUR = 1, SEEK_END = 2;
             this.#io_handler = {
-                write_stdout: console.log,
-                write_stderr: console.error,
+                write_stdout: process.stdout.write.bind(process.stdout),
+                write_stderr: process.stderr.write.bind(process.stderr),
                 read_stdin: () => {
                     let n = fs.readSync(process.stdin.fd, stdinBuf, 0, stdinBuf.length);
                     return stdinBuf.toString('utf8', 0, n);
@@ -735,4 +735,10 @@ function repr(obj) {
     if (typeof obj === 'string')
         return string_repr(obj);
     return obj + '';
+}
+
+// Modulize when possible.
+if (typeof exports !== 'undefined') {
+    exports.Scheme = Scheme;
+    exports.repr = repr;
 }
