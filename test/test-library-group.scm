@@ -405,4 +405,31 @@
    (q (begin (define x 42)))
    (a (begin (define x 69))))))
 
+;; Duplicate definitions are allowed in Guile modules.
+(test-library-group
+ (library-group
+  (include "guile")
+  (include "foo")
+  (include "bar")
+  (use-modules (foo) (bar))
+  baz)
+ (let ()
+   (define _ (if #f #f))
+   (define baz 42)
+   (define baz 84)
+   baz)
+ ("guile"
+  (define-module (guile)
+    #:pure
+    #:use-module ((hoot primitives) #:select (define))
+    #:re-export (define)))
+ ("foo"
+  (define-module (foo)
+    #:export (baz))
+  (define baz 42))
+ ("bar"
+  (define-module (bar)
+    #:export (baz))
+  (define baz 84)))
+
 (test-end* "test-library-group")
