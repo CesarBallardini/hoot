@@ -50,6 +50,7 @@ SOURCES = 					\
   ice-9/atomic.scm				\
   ice-9/binary-ports.scm			\
   ice-9/control.scm				\
+  ice-9/custom-ports.scm			\
   ice-9/exceptions.scm				\
   ice-9/match.scm				\
   rnrs/bytevectors.scm				\
