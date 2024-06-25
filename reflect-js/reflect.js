@@ -523,6 +523,9 @@ class SchemeModule {
 
     constructor(instance) {
         this.#instance = instance;
+        let open_file_error = (filename) => {
+            throw new Error('No file system access');
+        };
         if (typeof printErr === 'function') { // v8/sm dev console
             // On the console, try to use 'write' (v8) or 'putstr' (sm),
             // as these don't add an extraneous newline.  Unfortunately
@@ -541,10 +544,6 @@ class SchemeModule {
                         return '\n';
                     }
                 }: () => '';
-            let delete_file = (filename) => false;
-            let open_file_error = (filename) => {
-                throw new Error('No file system access');
-            };
             this.#io_handler = {
                 write_stdout: write_no_newline,
                 write_stderr: printErr,
