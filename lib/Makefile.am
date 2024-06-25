@@ -54,6 +54,7 @@ SOURCES = 					\
   ice-9/exceptions.scm				\
   ice-9/match.scm				\
   ice-9/ports/internal.scm			\
+  ice-9/rdelim.scm				\
   rnrs/bytevectors.scm				\
   rnrs/bytevectors/gnu.scm			\
   scheme/base.scm				\
