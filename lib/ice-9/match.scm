@@ -265,6 +265,7 @@
   #:use-module (hoot equal)
   #:use-module (hoot errors)
   #:use-module (hoot lists)
+  #:use-module (hoot not)
   #:use-module (hoot numbers)
   #:use-module (hoot primitives)
   #:use-module (hoot pairs)
