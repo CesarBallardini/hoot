@@ -8,26 +8,44 @@ if (typeof drainJobQueue !== 'undefined') {
 }
 
 var args;
-if (typeof scriptArgs !== 'undefined') {
-  args = scriptArgs;
+if (typeof process !== 'undefined') {
+    args = process.argv.slice(3);
+} else if (typeof scriptArgs !== 'undefined') {
+    args = scriptArgs;
 } else if (typeof arguments !== 'undefined') {
-  args = arguments;
+    args = arguments;
 } else {
-  // No script arguments available
-  args = [];
+    // No script arguments available
+    args = [];
 }
 
-var log = print;
-var logErr = print;
+var log;
+var logErr;
+if (typeof print !== 'undefined') {
+    log = print;
+} else if (typeof console !== 'undefined') {
+    log = console.log.bind(console);
+}
 if (typeof printErr !== 'undefined') {
-  logErr = printErr;
+    logErr = printErr;
+} else {
+    logErr = log;
 }
 
 var _exit;
 if (typeof quit !== 'undefined') {
-  _exit = quit.bind(this);
+    _exit = quit.bind(this);
 } else if (typeof testRunner !== 'undefined') {
-  _exit = testRunner.quit.bind(testRunner);
+    _exit = testRunner.quit.bind(testRunner);
+} else if (typeof process !== 'undefined') {
+    _exit = process.exit.bind(process);
+}
+
+var _load;
+if (typeof load !== 'undefined') {
+  _load = load;
+} else if (typeof require !== 'undefined') {
+  _load = require;
 }
 
 // V8 treats multiple arguments as files, unless -- is given, but
@@ -53,5 +71,9 @@ async function runTest(wasmFile, opts) {
 }
 
 var [reflect_js_dir, reflect_wasm_dir, test_wasm] = args;
-load(`${reflect_js_dir}/reflect.js`);
+var hoot = _load(`${reflect_js_dir}/reflect.js`);
+if (typeof hoot !== 'undefined') {
+  Scheme = hoot.Scheme;
+  repr = hoot.repr;
+}
 waitFor(runTest(test_wasm, {reflect_wasm_dir}));
