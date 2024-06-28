@@ -1,5 +1,5 @@
 default:
-  image: registry.gitlab.com/spritely/guile-hoot:nodejs
+  image: registry.gitlab.com/spritely/guile-hoot:latest
 
 stages:
   - build
