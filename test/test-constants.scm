@@ -77,6 +77,6 @@
 ;;     (lambda (arg)
 ;;       (copy-file proc "/tmp/proc.wasm")
 ;;       (copy-file arg "/tmp/arg.wasm")
-;;       (pk (run-d8 "test-call.js" "--" proc arg))))))
+;;       (pk (run-v8 "test-call.js" "--" proc arg))))))
 
 (test-end* "test-constants")

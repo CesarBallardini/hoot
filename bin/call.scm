@@ -43,8 +43,9 @@
      (lambda () (f wasm-file-name))
      (lambda () (delete-file wasm-file-name)))))
 
-(define (run-d8 . args)
-  (let ((pid (spawn %d8 (cons %d8 args))))
+(define (run-v8 . args)
+  (let* ((v8 (or %node %d8))
+         (pid (spawn v8 (cons v8 args))))
     (exit (status:exit-val (cdr (waitpid pid))))))
 
 (define (compile-call form)
@@ -52,7 +53,7 @@
     (match form
       (()
        (define runner (in-vicinity %js-runner-dir "call.js"))
-       (apply run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir
+       (apply run-v8 runner "--" %reflect-js-dir %reflect-wasm-dir
               (reverse files)))
       ((x . form)
        (call-with-compiled-wasm-file

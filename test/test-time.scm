@@ -18,7 +18,8 @@
 
 (test-begin "test-time")
 
-(parameterize ((use-d8? #f))
+(parameterize ((use-d8? #f)
+               (use-node? #f))
   (call-with-fake-clock
    1000                                 ; jiffies-per-second
    (lambda () 42)                       ; current-jiffy

@@ -29,8 +29,10 @@
   #:use-module (ice-9 popen)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-64)
-  #:export (use-d8?
+  #:export (use-node?
+            use-d8?
             use-hoot-vm?
+            v8
             unwind-protect
             call-with-compiled-wasm-file
             compile-main
@@ -45,8 +47,9 @@
             with-imports
             with-additional-imports))
 
-(define test-hosts (string-split (or (getenv "WASM_HOST") "d8,hoot") #\,))
+(define test-hosts (string-split (or (getenv "WASM_HOST") "node,hoot") #\,))
 (define use-d8? (make-parameter (member "d8" test-hosts)))
+(define use-node? (make-parameter (member "node" test-hosts)))
 (define use-hoot-vm? (make-parameter (member "hoot" test-hosts)))
 
 (define (unwind-protect body unwind)
@@ -70,26 +73,31 @@
      (lambda () (f wasm-file-name))
      (lambda () (delete-file wasm-file-name)))))
 
-(define (run-d8 . args)
-  (let* ((port (apply open-pipe* OPEN_READ %d8 args))
+(define (v8)
+  (or (and (use-node?) %node)
+      (and (use-d8?) %d8)
+      (error "no V8 runtime available")))
+
+(define (run-v8 . args)
+  (let* ((port (apply open-pipe* OPEN_READ (v8) args))
          (output (get-string-all port)))
     (close-port port)
     (string-trim-both output)))
 
-(define (load-wasm/d8 wasm)
+(define (load-wasm/v8 wasm)
   (define runner (in-vicinity %js-runner-dir "load.js"))
   (call-with-compiled-wasm-file
    wasm
    (lambda (wasm-file-name)
-     (run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir
+     (run-v8 runner "--" %reflect-js-dir %reflect-wasm-dir
              wasm-file-name))))
 
-(define (apply-wasm/d8 proc args)
+(define (apply-wasm/v8 proc args)
   (define runner (in-vicinity %js-runner-dir "call.js"))
   (let lp ((modules (cons proc args)) (files '()) (first? #t))
     (match modules
       (()
-       (apply run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir
+       (apply run-v8 runner "--" %reflect-js-dir %reflect-wasm-dir
               (reverse files)))
       ((module . rest)
        (call-with-compiled-wasm-file
@@ -97,12 +105,12 @@
         (lambda (file)
           (lp rest (cons file files) #f)))))))
 
-(define (await-apply-wasm/d8 proc args)
+(define (await-apply-wasm/v8 proc args)
   (define runner (in-vicinity %js-runner-dir "await-call.js"))
   (let lp ((modules (cons proc args)) (files '()) (first? #t))
     (match modules
       (()
-       (apply run-d8 runner "--" %reflect-js-dir %reflect-wasm-dir
+       (apply run-v8 runner "--" %reflect-js-dir %reflect-wasm-dir
               (reverse files)))
       ((module . rest)
        (call-with-compiled-wasm-file
@@ -142,18 +150,18 @@
 (define (await-apply-wasm/hoot proc args)
   (apply-wasm*/hoot hoot-apply-async proc args))
 
-(define (compare-results hoot-result d8-result)
+(define (compare-results hoot-result v8-result)
   (cond
-   ((and (use-hoot-vm?) (use-d8?))
-    (unless (equal? hoot-result d8-result)
-      (error "our result differs from d8" hoot-result d8-result))
+   ((and (use-hoot-vm?) (or (use-node?) (use-d8?)))
+    (unless (equal? hoot-result v8-result)
+      (error "our result differs from v8" hoot-result v8-result))
     hoot-result)
-   ((use-d8?) d8-result)
+   ((use-d8?) v8-result)
    (else hoot-result)))
 
-(define-syntax-rule (hoot&d8 hoot-expr d8-expr)
+(define-syntax-rule (hoot&v8 hoot-expr v8-expr)
   (compare-results (and (use-hoot-vm?) hoot-expr)
-                   (and (use-d8?) d8-expr)))
+                   (and (or (use-node?) (use-d8?)) v8-expr)))
 
 (define %imports (make-parameter %default-program-imports))
 
@@ -172,16 +180,16 @@
   (compile/cache expr #:import-abi? #t #:export-abi? #f))
 
 (define (load-wasm wasm)
-  (hoot&d8 (load-wasm/hoot wasm)
-           (load-wasm/d8 wasm)))
+  (hoot&v8 (load-wasm/hoot wasm)
+           (load-wasm/v8 wasm)))
 (define (apply-wasm proc args)
-  (hoot&d8 (apply-wasm/hoot proc args)
-           (apply-wasm/d8 proc args)))
+  (hoot&v8 (apply-wasm/hoot proc args)
+           (apply-wasm/v8 proc args)))
 (define (call-wasm proc . args)
   (apply-wasm proc args))
 (define (await-apply-wasm proc args)
-  (hoot&d8 (await-apply-wasm/hoot proc args)
-           (await-apply-wasm/d8 proc args)))
+  (hoot&v8 (await-apply-wasm/hoot proc args)
+           (await-apply-wasm/v8 proc args)))
 (define (await-call-wasm proc . args)
   (await-apply-wasm proc args))
 

@@ -19,6 +19,10 @@ AC_SUBST([hoot_datadir])
 GUILE_PKG([3.0])
 GUILE_PROGS
 
+# V8-based JS+Wasm runtimes (optional)
+AC_PATH_PROG([NODE], [node])
+AC_SUBST([NODE])
+
 AC_PATH_PROG([D8], [d8])
 AC_SUBST([D8])
 

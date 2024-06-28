@@ -34,19 +34,19 @@
 (define s32-overflow (@@ (wasm vm) s32-overflow))
 (define s64-overflow (@@ (wasm vm) s64-overflow))
 
-(define (run-d8 read args)
+(define (run-v8 read args)
   (let* ((port (apply open-pipe* OPEN_READ
-                      %d8 "--experimental-wasm-stringref" args))
+                      (v8) "--experimental-wasm-stringref" args))
          (result (string-trim-both (get-string-all port))))
     (if (zero? (close-pipe port))
         (call-with-input-string result read)
-        (throw 'd8-error result))))
+        (throw 'v8-error result))))
 
-(define (run-wasm-in-d8 wasm func read args)
+(define (run-wasm-in-v8 wasm func read args)
   (call-with-compiled-wasm-file
    wasm
    (lambda (wasm-file-name)
-     (run-d8 read
+     (run-v8 read
              (cons* (in-vicinity %js-runner-dir "load-primitive.js")
                     "--" wasm-file-name func
                     (map (lambda (arg) (format #f "~a" arg)) args))))))
@@ -58,35 +58,35 @@
 (define (wat->wasm* wat)
   (lower-wasm (wat->wasm wat) #:stringref-lowering 'stringref))
 
-(define (eval-wat wat func args imports d8? d8-read)
+(define (eval-wat wat func args imports v8? v8-read)
   (let* ((wasm (wat->wasm* wat))
          (our-result (run-wasm-in-vm wasm func args imports)))
-    (when d8?
-      (let ((d8-result (run-wasm-in-d8 wasm func d8-read args)))
-        (unless (if (and (number? our-result) (number? d8-result))
-                    (= our-result d8-result)
-                    (equal? our-result d8-result))
-          (error "our result differs from d8" our-result d8-result))))
+    (when v8?
+      (let ((v8-result (run-wasm-in-v8 wasm func v8-read args)))
+        (unless (if (and (number? our-result) (number? v8-result))
+                    (= our-result v8-result)
+                    (equal? our-result v8-result))
+          (error "our result differs from v8" our-result v8-result))))
     our-result))
 
 (define* (test-vm name expected wat #:key
                   (func "main") (args '()) (imports '())
-                  (d8? (use-d8?)) (d8-read read))
+                  (v8? (or (use-node?) (use-d8?))) (v8-read read))
   (test-equal name
     expected
-    (eval-wat wat func args imports d8? d8-read)))
+    (eval-wat wat func args imports v8? v8-read)))
 
-(define (eval-wat/error wat func args imports d8? d8-read)
+(define (eval-wat/error wat func args imports v8? v8-read)
   (let ((wasm (wat->wasm* wat)))
     (define (handle-error e)
-      (if d8?
+      (if v8?
           (with-exception-handler (lambda (e) #t)
             (lambda ()
-              (let ((result (run-wasm-in-d8 wasm func d8-read args)))
-                (error "d8 did not throw an error" result))
+              (let ((result (run-wasm-in-v8 wasm func v8-read args)))
+                (error "v8 did not throw an error" result))
               #f)
             #:unwind? #t
-            #:unwind-for-type 'd8-error)
+            #:unwind-for-type 'v8-error)
           #t))
     (with-exception-handler handle-error
       (lambda ()
@@ -97,18 +97,9 @@
 
 (define* (test-vm/error name wat #:key
                         (func "main") (args '()) (imports '())
-                        (d8? #t) (d8-read read))
+                        (v8? #t) (v8-read read))
   (test-assert name
-    (eval-wat/error wat func args imports d8? d8-read)))
-
-;; For temporarily testing something that doesn't work in our VM yet.
-(define (eval-d8 wat func read args)
-  (run-wasm-in-d8 (wat->wasm* wat) func read args))
-
-(define* (test-d8 name expected wat #:key (func "main") (args '()) (read read))
-  (test-equal name
-    expected
-    (eval-d8 wat func read args)))
+    (eval-wat/error wat func args imports v8? v8-read)))
 
 (test-begin "test-vm")
 
@@ -1458,7 +1449,7 @@
                  (call $add42 (local.get $x))))
          #:imports `(("lib" . (("add42" . ,(lambda (x) (+ x 42))))))
          #:args '(38)
-         #:d8? #f)
+         #:v8? #f)
 
 (test-vm "mutable globals"
          42
@@ -1477,7 +1468,7 @@
            (func (export "main") (result i32)
                  (i32.add (global.get $foo) (global.get $bar))))
          #:imports `(("globals" . (("bar" . ,(make-wasm-global 38 #f)))))
-         #:d8? #f)
+         #:v8? #f)
 
 (test-vm "immutable global reference in constant expression"
          42
@@ -1723,7 +1714,7 @@
            (func (export "main") (param $foo externref) (result externref)
                  (local.get $foo)))
          #:args '((opaque to wasm))
-         #:d8? #f)
+         #:v8? #f)
 
 (test-vm "i31.get_s"
          -42
@@ -1963,7 +1954,7 @@
          '(module
            (func (export "main") (result (ref string))
                  (string.const "Hello, world!")))
-         #:d8-read get-line)
+         #:v8-read get-line)
 
 (test-vm "string.new_lossy_utf8_array"
          "HELLO"
@@ -1978,7 +1969,7 @@
                                                                (i32.const 79))
                                               (i32.const 0)
                                               (i32.const 5))))
-         #:d8-read get-line)
+         #:v8-read get-line)
 
 (test-vm "string.encode_wtf8_array"
          5

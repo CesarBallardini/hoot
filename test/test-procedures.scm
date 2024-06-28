@@ -123,18 +123,18 @@
 (test-call "(second 3)"
            (case-lambda* ((a #:key (b 2)) (list 'first a b))
                          ((#:key (c 3)) (list 'second c))))
-;; FIXME: this test passes with d8 but fails on the hoot VM.
+;; FIXME: this test passes with v8 but fails on the hoot VM.
 ;;(test-call "(second 42)"
 ;;           (case-lambda* ((a #:key (b 2)) (list 'first a b))
 ;;                         ((#:key (c 3)) (list 'second c)))
 ;;           #:c 42)
 (test-call "(first 10 2)"
            (case-lambda* ((a #:key (b 2)) (list 'first a b))
-                         ((#:key (c 3)) (list 'second c))) 
+                         ((#:key (c 3)) (list 'second c)))
            10)
 (test-call "(first 10 20)"
            (case-lambda* ((a #:key (b 2)) (list 'first a b))
-                         ((#:key (c 3)) (list 'second c))) 
+                         ((#:key (c 3)) (list 'second c)))
            10 #:b 20)
 
 ;; (test-call "9227465" (lambda (n)

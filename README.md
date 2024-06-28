@@ -141,12 +141,14 @@ cd guile-hoot
 ./bootstrap.sh && ./configure && make
 ```
 
-To run the test suite against a production WASM host, you will need a
-recent version of V8.  Building V8 is annoying.  You need to have
-`depot_tools` installed; see https://v8.dev/docs/source-code.  Once
-you have that see https://v8.dev/docs/build to build.  You will end up
-with a `d8` binary in `out/x64.release` (if you are on an x86-64
-platform).
+To run the test suite against a production Wasm host, you will need a
+recent version of V8 or a V8 distribution such as NodeJS 22+.  NodeJS
+is the easiest route.
+
+Building V8 is annoying.  You need to have `depot_tools` installed;
+see https://v8.dev/docs/source-code.  Once you have that see
+https://v8.dev/docs/build to build.  You will end up with a `d8`
+binary in `out/x64.release` (if you are on an x86-64 platform).
 
 If all that works you should be able to `make check`:
 
@@ -155,7 +157,7 @@ make check
 ```
 
 If you want to skip the V8 stuff, you can run the test suite against
-our own WASM interpreter instead:
+our own Wasm interpreter instead:
 
 ```
 make check WASM_HOST=hoot
@@ -171,7 +173,7 @@ the Guile REPL:
 ```
 
 From the Guile prompt, enter the following to evaluate the program
-`42` in Hoot's built-in WASM interpreter:
+`42` in Hoot's built-in Wasm interpreter:
 
 ```
 scheme@(guile-user)> ,use (hoot reflect)
@@ -179,7 +181,7 @@ scheme@(guile-user)> (compile-value 42)
 $5 = 42
 ```
 
-More interestingly, Scheme procedures that live within the WASM guest
+More interestingly, Scheme procedures that live within the Wasm guest
 module can be called from Scheme as if they were host procedures:
 
 ```
@@ -191,7 +193,7 @@ $7 = #<hoot ("hello" "world")>
 ```
 
 Hoot also introduces the `guild compile-wasm` subcommand which can be
-used to compile a Scheme file to WASM via the CLI or a build script:
+used to compile a Scheme file to Wasm via the CLI or a build script:
 
 ```
 echo 42 > 42.scm
@@ -200,18 +202,19 @@ echo 42 > 42.scm
 
 To actually load `42.wasm` you could use the Hoot VM as mentioned
 above or use a production WebAssembly implementation such as a web
-browser.  By the end of 2023 all common web browsers will support the
-WASM capabilities Hoot is using, but currently Chrome Dev and Firefox
-Nightly are the browsers to use.
+browser.  Hoot is compatible with Firefox 121+ and Chrome 119+.
+WebKit-based browsers such as Safari are not currently compatible as
+WebKit does not yet have the Wasm GC and tail call features that Hoot
+relies upon.
 
 The generated WebAssembly doesn't depend on a web browser/JavaScript,
-but it does take some capabilities from the host system, notably the
-bignum implementation and weak maps.  For web browsers, these
-facilities are provided by [`reflect.js`](./js-runtime/reflect.js).
-To help in adapting between JavaScript and the ABI of compiled Scheme
-code, there is an auxiliary WebAssembly module `reflect.wasm` that
-needs to be compiled from [`reflect.wat`](./js-runtime/reflect.wat),
-as well as string helper called `wtf8.wasm`.
+but it does take some capabilities from the host system, such as the
+BigInt implementation.  For web browsers, these facilities are
+provided by [`reflect.js`](./js-runtime/reflect.js).  To help in
+adapting between JavaScript and the ABI of compiled Scheme code, there
+is an auxiliary WebAssembly module `reflect.wasm` that needs to be
+compiled from [`reflect.wat`](./js-runtime/reflect.wat), as well as
+string helper called `wtf8.wasm`.
 
 See the manual for a more in-depth tutorial and full API
 documentation!
@@ -227,6 +230,7 @@ repos:
 
 * https://gitlab.com/spritely/guile-hoot-ffi-demo
 * https://gitlab.com/spritely/guile-hoot-meta-repl
+* https://gitlab.com/spritely/guile-hoot-game-jam-template
 
 ## Maintenance
 
