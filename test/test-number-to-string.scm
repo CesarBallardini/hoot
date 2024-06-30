@@ -17,19 +17,24 @@
 
 (test-begin "test-number-to-string")
 
+(define radix (make-parameter 10))
+
 (define-syntax test-number->string
   (syntax-rules ()
-    ((_ n) (test-number->string (number->string n) n))
+    ((_ n) (test-number->string (number->string n (radix)) n))
     ((_ expected-output n)
      (test-number->string expected-output expected-output n))
     ((_ scheme-repr reflect-repr n)
      (let ((output (string-append scheme-repr reflect-repr)))
        (test-call output
                   (lambda ()
-                    (write-string (number->string n) (current-output-port))
+                    (write-string (number->string n ,(radix)) (current-output-port))
                     (flush-output-port (current-output-port))
                     n))))))
 
 (test-number->string 42)
+
+(parameterize ((radix 16))
+  (test-number->string "123abc" "1194684" #x123abc))
 
 (test-end* "test-number-to-string")
