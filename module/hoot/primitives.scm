@@ -72,7 +72,8 @@
                  atomic-box-swap! atomic-box-compare-and-swap!))
   #:use-module ((rnrs bytevectors)
                 #:select
-                (bytevector?
+                (make-bytevector
+                 bytevector?
                  bytevector-length
                  bytevector-u8-ref bytevector-u8-set!
                  bytevector-s8-ref bytevector-s8-set!
@@ -96,7 +97,7 @@
                  define define-values let let* letrec letrec*
                  let-values let*-values
                  or and
-                 begin 
+                 begin
                  if cond case when unless
                  do
                  set!
@@ -193,7 +194,7 @@
    lambda case-lambda
    define define-values let let* letrec letrec* let-values let*-values
    or and
-   begin 
+   begin
    if cond case when unless
    do
    set!
@@ -234,6 +235,7 @@
    (hashq . guile:hashq)
    (hashv . guile:hashv)
    (hash . guile:hash)
+   (make-bytevector . guile:make-bytevector)
 
    ;; R7RS control
    (dynamic-wind . %dynamic-wind)
