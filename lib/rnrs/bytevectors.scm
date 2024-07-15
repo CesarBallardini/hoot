@@ -59,7 +59,8 @@
   ;; utf8->string
   ;; utf16->string
   ;; utf32->string
-  #:re-export (make-bytevector
+  #:re-export (endianness
+               make-bytevector
                bytevector?
                bytevector-length
                bytevector-u8-ref
@@ -84,3 +85,11 @@
                bytevector-ieee-double-native-set!
                bytevector-copy
                bytevector-copy!))
+
+(define-syntax endianness
+  (lambda (x)
+    (syntax-case x ()
+      ((_ sym)
+       (if (memq (syntax->datum #'sym) '(big little))
+           #''sym
+           (error "unsupported endianness" #'sym))))))

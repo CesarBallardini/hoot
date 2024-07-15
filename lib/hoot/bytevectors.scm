@@ -56,9 +56,10 @@
                   (%null? null?)
                   (%car car)
                   (%cdr cdr))
-    (hoot errors)
-    (hoot match)
-    (hoot bitwise))
+          (hoot cond-expand)
+          (hoot errors)
+          (hoot match)
+          (hoot bitwise))
 
   (define (1- x) (- x 1))
   (define (1+ x) (+ x 1))
@@ -66,17 +67,21 @@
   (define (bytevector? x) (%bytevector? x))
   (define (bytevector-length bv) (%bytevector-length bv))
 
-  (define* (make-bytevector len #:optional (init 0))
-    (check-size len (1- (ash 1 29)) 'make-bytevector)
-    (check-range init -128 255 'make-bytevector)
-    (%inline-wasm
-     '(func (param $len i32) (param $init i32)
-            (result (ref eq))
-            (struct.new
-             $mutable-bytevector
-             (i32.const 0)
-             (array.new $raw-bytevector (local.get $init) (local.get $len))))
-     len init))
+  (cond-expand
+   (guile-vm
+    (define make-bytevector guile:make-bytevector))
+   (hoot
+    (define* (make-bytevector len #:optional (init 0))
+      (check-size len (1- (ash 1 29)) 'make-bytevector)
+      (check-range init -128 255 'make-bytevector)
+      (%inline-wasm
+       '(func (param $len i32) (param $init i32)
+              (result (ref eq))
+              (struct.new
+               $mutable-bytevector
+               (i32.const 0)
+               (array.new $raw-bytevector (local.get $init) (local.get $len))))
+       len init))))
 
   (define (bytevector-u8-ref bv i)     (%bytevector-u8-ref bv i))
   (define (bytevector-u8-set! bv i x)  (%bytevector-u8-set! bv i x))
