@@ -22,7 +22,6 @@
 (define-module (rnrs bytevectors)
   #:use-module (hoot bytevectors)
   ;; Missing bindings:
-  ;; native-endianness
   ;; bytevector=?
   ;; bytevector-fill!
   ;; bytevector-copy!
@@ -60,6 +59,7 @@
   ;; utf16->string
   ;; utf32->string
   #:re-export (endianness
+               native-endianness
                make-bytevector
                bytevector?
                bytevector-length
@@ -86,10 +86,3 @@
                bytevector-copy
                bytevector-copy!))
 
-(define-syntax endianness
-  (lambda (x)
-    (syntax-case x ()
-      ((_ sym)
-       (if (memq (syntax->datum #'sym) '(big little))
-           #''sym
-           (error "unsupported endianness" #'sym))))))

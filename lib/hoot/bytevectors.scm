@@ -49,6 +49,8 @@
           bytevector-append
           bytevector-copy
           bytevector-copy!)
+          endianness
+          native-endianness)
   (import (rename (hoot primitives)
                   (%< <)
                   (%- -)
@@ -103,6 +105,16 @@
   (define (bytevector-ieee-single-native-set! bv i x) (%bytevector-ieee-single-native-set! bv i x))
   (define (bytevector-ieee-double-native-ref bv i)    (%bytevector-ieee-double-native-ref bv i))
   (define (bytevector-ieee-double-native-set! bv i x) (%bytevector-ieee-double-native-set! bv i x))
+
+  (define-syntax endianness
+    (lambda (x)
+      (syntax-case x ()
+        ((_ sym)
+         (match (syntax->datum #'sym)
+           ((or 'big 'little) #''sym)
+           (_ (syntax-violation 'endianness "unsupported endianness" #'sym)))))))
+
+  (define (native-endianness) (endianness little))
 
   (define (bytevector . inits)
     (define (length l)
