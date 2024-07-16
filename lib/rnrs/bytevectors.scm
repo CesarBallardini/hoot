@@ -20,12 +20,16 @@
 ;;; Code:
 
 (define-module (rnrs bytevectors)
-  #:use-module (hoot bytevectors)
+  #:use-module ((hoot bytevectors)
+                #:hide (bytevector-copy
+                        bytevector-copy!))
+  #:use-module ((hoot bytevectors)
+                #:prefix hoot:
+                #:select (bytevector-copy
+                          bytevector-copy!))
   ;; Missing bindings:
   ;; bytevector=?
   ;; bytevector-fill!
-  ;; bytevector-copy!
-  ;; bytevector-copy
   ;; uniform-array->bytevector
   ;; u8-list->bytevector
   ;; bytevector-uint-ref
@@ -58,6 +62,8 @@
   ;; utf8->string
   ;; utf16->string
   ;; utf32->string
+  #:export (bytevector-copy
+            bytevector-copy!)
   #:re-export (endianness
                native-endianness
                make-bytevector
@@ -86,3 +92,8 @@
                bytevector-copy
                bytevector-copy!))
 
+(define (bytevector-copy bv)
+  (hoot:bytevector-copy bv))
+
+(define (bytevector-copy! source source-start target target-start len)
+  (hoot:bytevector-copy! target target-start source source-start (+ source-start len)))
