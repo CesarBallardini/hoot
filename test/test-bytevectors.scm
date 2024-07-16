@@ -183,6 +183,133 @@
                       (atan f64 f64))))
             #vu8(184 30 133 235 81 88 69 64)))
 
+(with-additional-imports ((only (hoot bytevectors)
+                                bytevector-uint-ref
+                                bytevector-uint-set!
+                                bytevector-sint-ref
+                                bytevector-sint-set!
+                                endianness))
+  (test-call "15715755"
+             (lambda (bv) (bytevector-uint-ref bv 0 (endianness little) 3))
+             #vu8(171 205 239))
+  (test-call "-1061461"
+             (lambda (bv) (bytevector-sint-ref bv 0 (endianness little) 3))
+             #vu8(171 205 239))
+  (test-call "#vu8(239 205 171)"
+             (lambda ()
+               (let ((bv (make-bytevector 3)))
+                 (bytevector-uint-set! bv 0 #xabcdef (endianness little) 3)
+                 bv)))
+  (test-call "#vu8(17 50 180)"
+             (lambda ()
+               (let ((bv (make-bytevector 3)))
+                 (bytevector-sint-set! bv 0 #x-4bcdef (endianness little) 3)
+                 bv))))
+
+;; Big endian
+(with-additional-imports ((only (hoot bytevectors)
+                                bytevector-u16-ref
+                                bytevector-u16-set!
+                                bytevector-s16-ref
+                                bytevector-s16-set!
+                                bytevector-u32-ref
+                                bytevector-u32-set!
+                                bytevector-s32-ref
+                                bytevector-s32-set!
+                                bytevector-u64-ref
+                                bytevector-u64-set!
+                                bytevector-s64-ref
+                                bytevector-s64-set!
+                                bytevector-uint-ref
+                                bytevector-uint-set!
+                                bytevector-sint-ref
+                                bytevector-sint-set!
+                                bytevector-ieee-single-ref
+                                bytevector-ieee-single-set!
+                                bytevector-ieee-double-ref
+                                bytevector-ieee-double-set!
+                                endianness))
+  (test-call "12345"
+             (lambda (bv) (bytevector-u16-ref bv 0 (endianness big)))
+             #vu8(48 57))
+  (test-call "-12345"
+             (lambda (bv) (bytevector-s16-ref bv 0 (endianness big)))
+             #vu8(207 199))
+  (test-call "1234567"
+             (lambda (bv) (bytevector-u32-ref bv 0 (endianness big)))
+             #vu8(0 18 214 135))
+  (test-call "-1234567"
+             (lambda (bv) (bytevector-s32-ref bv 0 (endianness big)))
+             #vu8(255 237 41 121))
+  (test-call "123456789123456789"
+             (lambda (bv) (bytevector-u64-ref bv 0 (endianness big)))
+             #vu8(1 182 155 75 172 208 95 21))
+  (test-call "-123456789123456789"
+             (lambda (bv) (bytevector-s64-ref bv 0 (endianness big)))
+             #vu8(254 73 100 180 83 47 160 235))
+  (test-call "11259375"
+             (lambda (bv) (bytevector-uint-ref bv 0 (endianness big) 3))
+             #vu8(171 205 239))
+  (test-call "-5517841"
+             (lambda (bv) (bytevector-sint-ref bv 0 (endianness big) 3))
+             #vu8(171 205 239))
+  (test-call "1.2999999523162842"
+             (lambda (bv) (bytevector-ieee-single-ref bv 0 (endianness big)))
+             #vu8(63 166 102 102))
+  (test-call "1.3"
+             (lambda (bv) (bytevector-ieee-double-ref bv 0 (endianness big)))
+             #vu8(63 244 204 204 204 204 204 205))
+  (test-call "#vu8(171 205)"
+             (lambda ()
+               (let ((bv (make-bytevector 2)))
+                 (bytevector-u16-set! bv 0 #xabcd (endianness big))
+                 bv)))
+  (test-call "#vu8(180 51)"
+             (lambda ()
+               (let ((bv (make-bytevector 2)))
+                 (bytevector-s16-set! bv 0 #x-4bcd (endianness big))
+                 bv)))
+  (test-call "#vu8(171 205 239 171)"
+             (lambda ()
+               (let ((bv (make-bytevector 4)))
+                 (bytevector-u32-set! bv 0 #xabcdefab (endianness big))
+                 bv)))
+  (test-call "#vu8(180 50 16 85)"
+             (lambda ()
+               (let ((bv (make-bytevector 4)))
+                 (bytevector-s32-set! bv 0 #x-4bcdefab (endianness big))
+                 bv)))
+  (test-call "#vu8(171 205 239 171 205 239 171 205)"
+             (lambda ()
+               (let ((bv (make-bytevector 8)))
+                 (bytevector-u64-set! bv 0 #xabcdefabcdefabcd (endianness big))
+                 bv)))
+  (test-call "#vu8(180 50 16 84 50 16 84 51)"
+             (lambda ()
+               (let ((bv (make-bytevector 8)))
+                 (bytevector-s64-set! bv 0 #x-4bcdefabcdefabcd (endianness big))
+                 bv)))
+  (test-call "#vu8(171 205 239)"
+             (lambda ()
+               (let ((bv (make-bytevector 3)))
+                 (bytevector-uint-set! bv 0 #xabcdef (endianness big) 3)
+                 bv)))
+  (test-call "#vu8(180 50 17)"
+             (lambda ()
+               (let ((bv (make-bytevector 3)))
+                 (bytevector-sint-set! bv 0 #x-4bcdef (endianness big) 3)
+                 bv)))
+  (test-call "#vu8(63 166 102 102)"
+             (lambda ()
+               (let ((bv (make-bytevector 4)))
+                 (bytevector-ieee-single-set! bv 0 1.3 (endianness big))
+                 bv)))
+  (test-call "#vu8(63 244 204 204 204 204 204 205)"
+             (lambda ()
+               (let ((bv (make-bytevector 8)))
+                 (bytevector-ieee-double-set! bv 0 1.3 (endianness big))
+                 bv))))
+
 (test-call "#vu8(0 0 0 0 0)"
            (lambda () (make-bytevector 5)))
 (test-call "#vu8(42 42 42 42 42)"
