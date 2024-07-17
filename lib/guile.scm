@@ -1903,6 +1903,7 @@
     (only (hoot primitives) apply)
     (hoot procedures)
     (only (hoot read) read string->number)
+    (hoot records)
     (hoot strings)
     (hoot syntax)
     (hoot symbols)
@@ -1923,8 +1924,7 @@
           with-output-to-file)
     (scheme lazy)
     (scheme process-context)
-    (scheme time)
-    (srfi srfi-9))
+    (scheme time))
 
   (define (%make-void-port mode)
     (define (mode-prefix-match? test)
@@ -2145,23 +2145,23 @@
   ;; incompatible with how (hoot hashtables) does equality testing, we
   ;; force equal? as the equivalence function.
   (define-record-type <hash-table>
-    (%make-hash-table type)
+    (%make-hash-table type table)
     hash-table?
     (type hash-table-type) ; normal, weak-key, weak-value, doubly-weak
     (table hash-table-table set-hash-table-table!)) ; lazily initialized
 
   (define* (make-hash-table #:optional size)
     "Return a new hash table. @var{size} is ignored."
-    (%make-hash-table 'normal))
+    (%make-hash-table 'normal #f))
   (define* (make-weak-key-hash-table #:optional size)
     "Return a new weak key hash table.  @var{size} is ignored."
-    (%make-hash-table 'weak-key))
+    (%make-hash-table 'weak-key #f))
   (define* (make-weak-value-hash-table #:optional size)
     "Return a new weak value hash table.  @var{size} is ignored."
-    (%make-hash-table 'weak-value))
+    (%make-hash-table 'weak-value #f))
   (define* (make-doubly-weak-hash-table #:optional size)
     "Return a new doubly weak hash table.  @var{size} is ignored."
-    (%make-hash-table 'doubly-weak))
+    (%make-hash-table 'doubly-weak #f))
 
   (define (weak-key-hash-table? obj)
     "Return @code{#t} if @var{obj} is a weak key hash table."
