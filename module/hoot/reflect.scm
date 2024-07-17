@@ -583,6 +583,9 @@
 (define (bignum->i64 x)
   (max (min x (1- (ash 1 63))) (ash -1 63)))
 
+(define (u64->bignum x)
+  (logand x #xffffFFFFffffFFFF))
+
 (define-record-type <clock>
   (make-clock jiffies-per-second current-jiffy current-second)
   clock?
@@ -619,7 +622,7 @@
      (("bignum_from_string" . ,string->number)
       ("bignum_from_i32" . ,identity)
       ("bignum_from_i64" . ,identity)
-      ("bignum_from_u64" . ,identity)
+      ("bignum_from_u64" . ,u64->bignum)
       ("bignum_to_f64" . ,exact->inexact)
       ("bignum_is_i64" . ,s64?)
       ("bignum_is_u64" . ,u64?)
