@@ -26,21 +26,41 @@
           bytevector-u8-set!
           bytevector-s8-ref
           bytevector-s8-set!
+          bytevector-u16-ref
           bytevector-u16-native-ref
+          bytevector-u16-set!
           bytevector-u16-native-set!
+          bytevector-s16-ref
           bytevector-s16-native-ref
+          bytevector-s16-set!
           bytevector-s16-native-set!
+          bytevector-u32-ref
           bytevector-u32-native-ref
+          bytevector-u32-set!
           bytevector-u32-native-set!
+          bytevector-s32-ref
           bytevector-s32-native-ref
+          bytevector-s32-set!
           bytevector-s32-native-set!
+          bytevector-u64-ref
           bytevector-u64-native-ref
+          bytevector-u64-set!
           bytevector-u64-native-set!
+          bytevector-s64-ref
           bytevector-s64-native-ref
+          bytevector-s64-set!
           bytevector-s64-native-set!
+          bytevector-uint-ref
+          bytevector-sint-ref
+          bytevector-uint-set!
+          bytevector-sint-set!
+          bytevector-ieee-single-ref
           bytevector-ieee-single-native-ref
+          bytevector-ieee-single-set!
           bytevector-ieee-single-native-set!
+          bytevector-ieee-double-ref
           bytevector-ieee-double-native-ref
+          bytevector-ieee-double-set!
           bytevector-ieee-double-native-set!
           bytevector?
           bytevector
@@ -48,21 +68,18 @@
           bytevector-concatenate-reverse
           bytevector-append
           bytevector-copy
-          bytevector-copy!)
+          bytevector-copy!
+          endianness
+          native-endianness)
   (import (rename (hoot primitives)
-                  (%< <)
-                  (%- -)
-                  (%+ +)
                   (%null? null?)
                   (%car car)
                   (%cdr cdr))
           (hoot cond-expand)
           (hoot errors)
           (hoot match)
+          (hoot numbers)
           (hoot bitwise))
-
-  (define (1- x) (- x 1))
-  (define (1+ x) (+ x 1))
 
   (define (bytevector? x) (%bytevector? x))
   (define (bytevector-length bv) (%bytevector-length bv))
@@ -103,6 +120,812 @@
   (define (bytevector-ieee-single-native-set! bv i x) (%bytevector-ieee-single-native-set! bv i x))
   (define (bytevector-ieee-double-native-ref bv i)    (%bytevector-ieee-double-native-ref bv i))
   (define (bytevector-ieee-double-native-set! bv i x) (%bytevector-ieee-double-native-set! bv i x))
+
+  (define-syntax endianness
+    (lambda (x)
+      (syntax-case x ()
+        ((_ sym)
+         (match (syntax->datum #'sym)
+           ((or 'big 'little) #''sym)
+           (_ (syntax-violation 'endianness "unsupported endianness" #'sym)))))))
+
+  (define (native-endianness) (endianness little))
+
+  (define (bytevector-u16-ref bv index endianness)
+    (check-size index (- (bytevector-length bv) 2) 'bytevector-u16-ref)
+    (match endianness
+      ('little (bytevector-u16-native-ref bv index))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (result i64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.get_u $raw-bytevector
+                            (local.get $vu0)
+                            (i32.add (local.get $idx)
+                                     (i32.const 1)))
+               (i32.shl (array.get_u $raw-bytevector
+                                     (local.get $vu0)
+                                     (local.get $idx))
+                        (i32.const 8))
+               (i32.or)
+               (i64.extend_i32_u))
+        bv index))))
+
+  (define (bytevector-u16-set! bv index value endianness)
+    (check-size index (- (bytevector-length bv) 2) 'bytevector-u16-set!)
+    (check-size value (1- (ash 1 16)) 'bytevector-u16-set!)
+    (match endianness
+      ('little (bytevector-u16-native-set! bv index value))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (param $value i32)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 1))
+                          (local.get $value))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (local.get $idx)
+                          (i32.shr_u (local.get $value) (i32.const 8))))
+        bv index value))))
+
+  (define (bytevector-s16-ref bv index endianness)
+    (check-size index (- (bytevector-length bv) 2) 'bytevector-s16-ref)
+    (match endianness
+      ('little (bytevector-s16-native-ref bv index))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (result i64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.get_u $raw-bytevector
+                            (local.get $vu0)
+                            (i32.add (local.get $idx)
+                                     (i32.const 1)))
+               (i32.shl (array.get_s $raw-bytevector
+                                     (local.get $vu0)
+                                     (local.get $idx))
+                        (i32.const 8))
+               (i32.or)
+               (i64.extend_i32_s))
+        bv index))))
+
+  (define (bytevector-s16-set! bv index value endianness)
+    (check-size index (- (bytevector-length bv) 2) 'bytevector-s16-set!)
+    (check-range value (ash -1 15) (1- (ash 1 15)) 'bytevector-s16-set!)
+    (match endianness
+      ('little (bytevector-u16-native-set! bv index value))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (param $value i32)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 1))
+                          (local.get $value))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (local.get $idx)
+                          (i32.shr_s (local.get $value) (i32.const 8))))
+        bv index value))))
+
+  (define (bytevector-u32-ref bv index endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-u32-ref)
+    (match endianness
+      ('little (bytevector-u32-native-ref bv index))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (result i64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.get_u $raw-bytevector
+                            (local.get $vu0)
+                            (i32.add (local.get $idx)
+                                     (i32.const 3)))
+               (i32.shl (array.get_u $raw-bytevector
+                                     (local.get $vu0)
+                                     (i32.add (local.get $idx)
+                                              (i32.const 2)))
+                        (i32.const 8))
+               (i32.or)
+               (i32.shl (array.get_u $raw-bytevector
+                                     (local.get $vu0)
+                                     (i32.add (local.get $idx)
+                                              (i32.const 1)))
+                        (i32.const 16))
+               (i32.or)
+               (i32.shl (array.get_u $raw-bytevector
+                                     (local.get $vu0)
+                                     (local.get $idx))
+                        (i32.const 24))
+               (i32.or)
+               (i64.extend_i32_u))
+        bv index))))
+
+  (define (bytevector-u32-set! bv index value endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-u32-set!)
+    (check-size value (1- (ash 1 32)) 'bytevector-u32-set!)
+    (match endianness
+      ('little (bytevector-u32-native-set! bv index value))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (param $value i32)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 3))
+                          (local.get $value))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 2))
+                          (i32.shr_u (local.get $value) (i32.const 8)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 1))
+                          (i32.shr_u (local.get $value) (i32.const 16)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (local.get $idx)
+                          (i32.shr_u (local.get $value) (i32.const 24))))
+        bv index value))))
+
+  (define (bytevector-s32-ref bv index endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-s32-ref)
+    (match endianness
+      ('little (bytevector-s32-native-ref bv index))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (result i64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.get_u $raw-bytevector
+                            (local.get $vu0)
+                            (i32.add (local.get $idx)
+                                     (i32.const 3)))
+               (i32.shl (array.get_u $raw-bytevector
+                                     (local.get $vu0)
+                                     (i32.add (local.get $idx)
+                                              (i32.const 2)))
+                        (i32.const 8))
+               (i32.or)
+               (i32.shl (array.get_u $raw-bytevector
+                                     (local.get $vu0)
+                                     (i32.add (local.get $idx)
+                                              (i32.const 1)))
+                        (i32.const 16))
+               (i32.or)
+               (i32.shl (array.get_s $raw-bytevector
+                                     (local.get $vu0)
+                                     (local.get $idx))
+                        (i32.const 24))
+               (i32.or)
+               (i64.extend_i32_s))
+        bv index))))
+
+  (define (bytevector-s32-set! bv index value endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-s32-set!)
+    (check-range value (ash -1 31) (1- (ash 1 31)) 'bytevector-s32-set!)
+    (match endianness
+      ('little (bytevector-s32-native-set! bv index value))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (param $value i32)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 3))
+                          (local.get $value))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 2))
+                          (i32.shr_u (local.get $value) (i32.const 8)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 1))
+                          (i32.shr_u (local.get $value) (i32.const 16)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (local.get $idx)
+                          (i32.shr_s (local.get $value) (i32.const 24))))
+        bv index value))))
+
+  (define (bytevector-u64-ref bv index endianness)
+    (check-size index (- (bytevector-length bv) 8) 'bytevector-u64-ref)
+    (match endianness
+      ('little (bytevector-u64-native-ref bv index))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (result i64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (i64.extend_i32_u
+                (array.get_u $raw-bytevector
+                             (local.get $vu0)
+                             (i32.add (local.get $idx)
+                                      (i32.const 7))))
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 6))))
+                        (i64.const 8))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 5))))
+                        (i64.const 16))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 4))))
+                        (i64.const 24))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 3))))
+                        (i64.const 32))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 2))))
+                        (i64.const 40))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 1))))
+                        (i64.const 48))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (local.get $idx)))
+                        (i64.const 56))
+               (i64.or))
+        bv index))))
+
+  (define (bytevector-u64-set! bv index value endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-u64-set!)
+    (check-size value (1- (ash 1 64)) 'bytevector-u64-set!)
+    (match endianness
+      ('little (bytevector-u64-native-set! bv index value))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (param $value i64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 7))
+                          (i32.wrap_i64 (local.get $value)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 6))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 8))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 5))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 16))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 4))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 24))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 3))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 32))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 2))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 40))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 1))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 48))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (local.get $idx)
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 56)))))
+        bv index value))))
+
+  (define (bytevector-s64-ref bv index endianness)
+    (check-size index (- (bytevector-length bv) 8) 'bytevector-s64-ref)
+    (match endianness
+      ('little (bytevector-s64-native-ref bv index))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (result i64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (i64.extend_i32_u
+                (array.get_u $raw-bytevector
+                             (local.get $vu0)
+                             (i32.add (local.get $idx)
+                                      (i32.const 7))))
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 6))))
+                        (i64.const 8))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 5))))
+                        (i64.const 16))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 4))))
+                        (i64.const 24))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 3))))
+                        (i64.const 32))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 2))))
+                        (i64.const 40))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 1))))
+                        (i64.const 48))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_s $raw-bytevector
+                                      (local.get $vu0)
+                                      (local.get $idx)))
+                        (i64.const 56))
+               (i64.or))
+        bv index))))
+
+  (define (bytevector-s64-set! bv index value endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-s64-set!)
+    (check-range value (ash -1 63) (1- (ash 1 63)) 'bytevector-s64-set!)
+    (match endianness
+      ('little (bytevector-s64-native-set! bv index value))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (param $value i64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 7))
+                          (i32.wrap_i64 (local.get $value)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 6))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 8))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 5))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 16))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 4))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 24))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 3))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 32))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 2))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 40))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 1))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $value)
+                                      (i64.const 48))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (local.get $idx)
+                          (i32.wrap_i64
+                           (i64.shr_s (local.get $value)
+                                      (i64.const 56)))))
+        bv index value))))
+
+  (define (bytevector-uint-ref bv index endianness size)
+    (check-size index (- (bytevector-length bv) size) 'bytevector-uint-ref)
+    (match endianness
+      ('little
+       (case size
+         ((1) (bytevector-u8-ref bv index))
+         ((2) (bytevector-u16-native-ref bv index))
+         ((4) (bytevector-u32-native-ref bv index))
+         ((8) (bytevector-u64-native-ref bv index))
+         (else
+          (let lp ((i 0))
+            (if (= i size)
+                0
+                (logior (ash (bytevector-u8-ref bv (+ index i))
+                             (* i 8))
+                        (lp (1+ i))))))))
+      ('big
+       (case size
+         ((1) (bytevector-u8-ref bv index))
+         ((2) (bytevector-u16-ref bv index endianness))
+         ((4) (bytevector-u32-ref bv index endianness))
+         ((8) (bytevector-u64-ref bv index endianness))
+         (else
+          (let lp ((i 0))
+            (if (= i size)
+                0
+                (logior (ash (bytevector-u8-ref bv (+ index (- size 1 i)))
+                             (* i 8))
+                        (lp (1+ i))))))))))
+
+  (define (bytevector-uint-set! bv index value endianness size)
+    (check-size index (- (bytevector-length bv) size) 'bytevector-uint-set!)
+    (check-size value (1- (ash 1 (* size 8))) 'bytevector-uint-set!)
+    (match endianness
+      ('little
+       (case size
+         ((1) (bytevector-u8-set! bv index value))
+         ((2) (bytevector-u16-native-set! bv index value))
+         ((4) (bytevector-u32-native-set! bv index value))
+         ((8) (bytevector-u64-native-set! bv index value))
+         (else
+          (let lp ((i 0))
+            (unless (= i size)
+              (bytevector-u8-set! bv (+ index i) (logand #xff (ash value (- (* i 8)))))
+              (lp (1+ i)))))))
+      ('big
+       (case size
+         ((1) (bytevector-u8-set! bv index value))
+         ((2) (bytevector-u16-set! bv index endianness value))
+         ((4) (bytevector-u32-set! bv index endianness value))
+         ((8) (bytevector-u64-set! bv index endianness value))
+         (else
+          (let lp ((i 0))
+            (unless (= i size)
+              (bytevector-u8-set! bv (+ index (- size 1 i))
+                                  (logand #xff (ash value (- (* i 8)))))
+              (lp (1+ i)))))))))
+
+  (define (bytevector-sint-ref bv index endianness size)
+    (check-size index (- (bytevector-length bv) size) 'bytevector-sint-ref)
+    (match endianness
+      ('little
+       (case size
+         ((1) (bytevector-s8-ref bv index))
+         ((2) (bytevector-s16-native-ref bv index))
+         ((4) (bytevector-s32-native-ref bv index))
+         ((8) (bytevector-s64-native-ref bv index))
+         (else
+          (let lp ((i 0))
+            (if (= i (1- size))
+                (ash (bytevector-s8-ref bv (+ index i))
+                     (* i 8))
+                (logior (ash (bytevector-u8-ref bv (+ index i))
+                             (* i 8))
+                        (lp (1+ i))))))))
+      ('big
+       (case size
+         ((1) (bytevector-s8-ref bv index))
+         ((2) (bytevector-s16-ref bv index endianness))
+         ((4) (bytevector-s32-ref bv index endianness))
+         ((8) (bytevector-s64-ref bv index endianness))
+         (else
+          (let ((k (1- size)))
+            (let lp ((i 0))
+              (if (= i k)
+                  (ash (bytevector-s8-ref bv (+ index (- k i)))
+                       (* i 8))
+                  (logior (ash (bytevector-u8-ref bv (+ index (- k i)))
+                               (* i 8))
+                          (lp (1+ i)))))))))))
+
+  (define (bytevector-sint-set! bv index value endianness size)
+    (check-size index (- (bytevector-length bv) size) 'bytevector-sint-set!)
+    (check-range value (ash -1 (1- (* size 8)))
+                 (1- (ash 1 (1- (* size 8))))
+                 'bytevector-sint-set!)
+    (match endianness
+      ('little
+       (case size
+         ((1) (bytevector-u8-set! bv index value))
+         ((2) (bytevector-u16-native-set! bv index value))
+         ((4) (bytevector-u32-native-set! bv index value))
+         ((8) (bytevector-u64-native-set! bv index value))
+         (else
+          (let lp ((i 0))
+            (cond
+             ((= i (1- size))
+              (bytevector-s8-set! bv (+ index i) (ash value (- (* i 8)))))
+             (else
+              (bytevector-u8-set! bv (+ index i) (logand #xff (ash value (- (* i 8)))))
+              (lp (1+ i))))))))
+      ('big
+       (case size
+         ((1) (bytevector-u8-set! bv index value))
+         ((2) (bytevector-u16-set! bv index endianness value))
+         ((4) (bytevector-u32-set! bv index endianness value))
+         ((8) (bytevector-u64-set! bv index endianness value))
+         (else
+          (let ((k (1- size)))
+            (let lp ((i 0))
+              (cond
+               ((= i k)
+                (bytevector-s8-set! bv (+ index (- k i))
+                                    (ash value (- (* i 8)))))
+               (else
+                (bytevector-u8-set! bv (+ index (- k i))
+                                    (logand #xff (ash value (- (* i 8)))))
+                (lp (1+ i)))))))))))
+
+  (define (bytevector-ieee-single-ref bv index endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-ieee-single-ref)
+    (match endianness
+      ('little (bytevector-ieee-single-native-ref bv index))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (result f64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (array.get_u $raw-bytevector
+                            (local.get $vu0)
+                            (i32.add (local.get $idx)
+                                     (i32.const 3)))
+               (i32.shl (array.get_u $raw-bytevector
+                                     (local.get $vu0)
+                                     (i32.add (local.get $idx)
+                                              (i32.const 2)))
+                        (i32.const 8))
+               (i32.or)
+               (i32.shl (array.get_u $raw-bytevector
+                                     (local.get $vu0)
+                                     (i32.add (local.get $idx)
+                                              (i32.const 1)))
+                        (i32.const 16))
+               (i32.or)
+               (i32.shl (array.get_u $raw-bytevector
+                                     (local.get $vu0)
+                                     (local.get $idx))
+                        (i32.const 24))
+               (i32.or)
+               (f32.reinterpret_i32)
+               (f64.promote_f32))
+        bv index))))
+
+  (define (bytevector-ieee-single-set! bv index value endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-ieee-single-set!)
+    (match endianness
+      ('little (bytevector-ieee-single-native-set! bv index value))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (param $value f32)
+               (local $vu0 (ref $raw-bytevector))
+               (local $i0 i32)
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (local.set $i0 (i32.reinterpret_f32 (local.get $value)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 3))
+                          (local.get $i0))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 2))
+                          (i32.shr_u (local.get $i0) (i32.const 8)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 1))
+                          (i32.shr_u (local.get $i0) (i32.const 16)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (local.get $idx)
+                          (i32.shr_u (local.get $i0) (i32.const 24))))
+        bv index value))))
+
+  (define (bytevector-ieee-double-ref bv index endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-ieee-double-ref)
+    (match endianness
+      ('little (bytevector-ieee-double-native-ref bv index))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (result f64)
+               (local $vu0 (ref $raw-bytevector))
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (i64.extend_i32_u
+                (array.get_u $raw-bytevector
+                             (local.get $vu0)
+                             (i32.add (local.get $idx)
+                                      (i32.const 7))))
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 6))))
+                        (i64.const 8))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 5))))
+                        (i64.const 16))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 4))))
+                        (i64.const 24))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 3))))
+                        (i64.const 32))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 2))))
+                        (i64.const 40))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (i32.add (local.get $idx)
+                                               (i32.const 1))))
+                        (i64.const 48))
+               (i64.or)
+               (i64.shl (i64.extend_i32_u
+                         (array.get_u $raw-bytevector
+                                      (local.get $vu0)
+                                      (local.get $idx)))
+                        (i64.const 56))
+               (i64.or)
+               (f64.reinterpret_i64))
+        bv index))))
+
+  (define (bytevector-ieee-double-set! bv index value endianness)
+    (check-size index (- (bytevector-length bv) 4) 'bytevector-ieee-double-set!)
+    (match endianness
+      ('little (bytevector-ieee-double-native-set! bv index value))
+      ('big
+       (%inline-wasm
+        '(func (param $bv (ref $bytevector)) (param $idx i32) (param $value f64)
+               (local $vu0 (ref $raw-bytevector))
+               (local $j0 i64)
+               (local.set $vu0 (struct.get $bytevector $vals (local.get $bv)))
+               (local.set $j0 (i64.reinterpret_f64 (local.get $value)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 7))
+                          (i32.wrap_i64 (local.get $j0)))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 6))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $j0)
+                                      (i64.const 8))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 5))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $j0)
+                                      (i64.const 16))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 4))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $j0)
+                                      (i64.const 24))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 3))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $j0)
+                                      (i64.const 32))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 2))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $j0)
+                                      (i64.const 40))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (i32.add (local.get $idx)
+                                   (i32.const 1))
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $j0)
+                                      (i64.const 48))))
+               (array.set $raw-bytevector
+                          (local.get $vu0)
+                          (local.get $idx)
+                          (i32.wrap_i64
+                           (i64.shr_u (local.get $j0)
+                                      (i64.const 56)))))
+        bv index value))))
 
   (define (bytevector . inits)
     (define (length l)
