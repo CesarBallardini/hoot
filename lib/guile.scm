@@ -696,7 +696,6 @@
     file-name-separator-string
     file-name-separator?
     file-port?
-    file-position
     file-set-position
     fileno
     filter
@@ -719,7 +718,6 @@
     frame-stack-pointer
     frame?
     fsync
-    ftell
     gai-strerror
     gc
     gc-disable
@@ -1120,7 +1118,6 @@
     scm-error
     search-path
     seed->random-state
-    seek
     select
     self-evaluating?
     send
@@ -1625,6 +1622,7 @@
           exit
           exp
           expt
+          file-position
           finite?
           floor
           floor-quotient
@@ -1638,6 +1636,7 @@
           force-output
           format
           free-identifier=?
+          ftell
           gcd
           generate-temporaries
           get-output-string
@@ -1791,6 +1790,7 @@
           remainder
           reverse
           round
+          seek
           set!
           set-car!
           set-cdr!
@@ -2045,6 +2045,11 @@
      (lambda (port) (with-error-to-port port thunk))))
 
   (define (current-time) (current-jiffy))
+
+  (define (ftell port)
+    (seek port 0 'cur))
+
+  (define file-position ftell)
 
   (define* (drain-input #:optional (port (current-input-port)))
     (flush-input-port port))
