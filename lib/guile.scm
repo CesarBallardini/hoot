@@ -1788,6 +1788,7 @@
           string->number
           string->symbol
           string-append
+          string-capitalize
           string-ci<=?
           string-ci<?
           string-ci=?
@@ -2291,6 +2292,9 @@
                               (start1 0) (end1 (string-length s1))
                               (start2 0) (end2 (string-length s2)))
     (%string-suffix? s1 s2 start1 end1 start2 end2 string-ci=?))
+
+  (define (string-capitalize str)
+    (raise (make-unimplemented-error 'string-capitalize)))
 
   (define (last-pair l)
     (match l
