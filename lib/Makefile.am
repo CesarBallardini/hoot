@@ -52,6 +52,7 @@ SOURCES = 					\
   ice-9/control.scm				\
   ice-9/custom-ports.scm			\
   ice-9/exceptions.scm				\
+  ice-9/i18n.scm				\
   ice-9/match.scm				\
   ice-9/optargs.scm				\
   ice-9/ports/internal.scm			\
