@@ -433,7 +433,6 @@
     after-read-hook
     alarm
     allocate-struct
-    append!
     array->list
     array-cell-ref
     array-cell-set!
@@ -825,7 +824,6 @@
     list->typed-array
     list-cdr-ref
     list-cdr-set!
-    list-head
     list-index
     listen
     load
@@ -1485,6 +1483,7 @@
           and=>
           angle
           append
+          append!
           apply
           ash
           asin
@@ -1692,6 +1691,7 @@
           list->string
           list->vector
           list-copy
+          list-head
           list-ref
           list-set!
           list-tail
@@ -1981,9 +1981,18 @@
 
   (define (and=> x f) (and x (f x)))
 
+  (define (list-head lst k)
+    (if (zero? k)
+        '()
+        (cons (car lst) (list-head (cdr lst) (1- k)))))
+
   (define (assq-ref alist x) (and=> (assq x alist) cdr))
   (define (assv-ref alist x) (and=> (assv x alist) cdr))
   (define (assoc-ref alist x) (and=> (assoc x alist) cdr))
+
+  ;; Guile's manual says that append! is not required to modify the
+  ;; list, so let's not!
+  (define append! append)
 
   (define (delq item lst)
     (match lst
