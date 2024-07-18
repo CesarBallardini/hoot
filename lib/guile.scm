@@ -74,7 +74,6 @@
     <parameter>
     <standard-vtable>
     @
-    @@
     AF_INET
     AF_INET6
     AF_UNIX
@@ -932,7 +931,6 @@
     module-replacements
     module-reverse-lookup
     module-search
-    module-set!
     module-submodule-binder
     module-submodules
     module-symbol-binding
@@ -1433,6 +1431,7 @@
           &non-continuable
           *
           *unspecified*
+          @@
           +
           -
           ->bool
@@ -1708,6 +1707,7 @@
           memq
           memv
           min
+          module-set!
           modulo
           most-negative-fixnum
           most-positive-fixnum
@@ -1929,6 +1929,17 @@
   ;; FIXME: Guile's SRFI modules use this but it relies on the module
   ;; API which we don't implement.
   (define-syntax-rule (cond-expand-provide module feature)
+    (values))
+
+  ;; FIXME: @@ is unsupported, but there are modules in Guile that we
+  ;; want to be able to import and expand even if they are partially
+  ;; unusable at runtime.  So, we don't throw an error at expansion
+  ;; time but rather runtime if the procedure is ever called.  We need
+  ;; to fix modules in Guile so that they don't use @@.
+  (define-syntax-rule (@@ module name)
+    (lambda args (raise (make-unimplemented-error '@@))))
+  ;; FIXME: No-op for now to get modules like (ice-9 format) working.
+  (define-syntax-rule (module-set! module name value)
     (values))
 
   (define-syntax-rule (define-inlinable (name formals ...) body0 body ...)
