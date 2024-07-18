@@ -28,8 +28,6 @@
     %compile-fallback-path
     %cond-expand-features
     %cond-expand-table
-    %default-port-conversion-strategy
-    %default-port-encoding
     %expanded-vtables
     %file-port-name-canonicalization
     %fresh-auto-compile
@@ -334,11 +332,8 @@
     R_OK
     SA_NOCLDSTOP
     SA_RESTART
-    SEEK_CUR
     SEEK_DATA
-    SEEK_END
     SEEK_HOLE
-    SEEK_SET
     SIGABRT
     SIGALRM
     SIGBUS
@@ -585,7 +580,6 @@
     chown
     chown-at
     chroot
-    close
     close-fdes
     closedir
     compose
@@ -996,8 +990,6 @@
     pause
     pipe
     port->fdes
-    port-conversion-strategy
-    port-encoding
     port-for-each
     port-mode
     port-revealed
@@ -1145,9 +1137,6 @@
     set-object-properties!
     set-object-property!
     set-port-column!
-    set-port-conversion-strategy!
-    set-port-encoding!
-    set-port-encoding!
     set-port-filename!
     set-port-line!
     set-port-revealed!
@@ -1198,7 +1187,6 @@
     setsockopt
     setter
     setuid
-    setvbuf
     shared-array-increments
     shared-array-offset
     shared-array-root
@@ -1405,8 +1393,6 @@
     umask
     uname
     unmemoize-expression
-    unread-char
-    unread-string
     unsetenv
     use-modules
     use-srfis
@@ -1438,7 +1424,9 @@
     xsubstring))
 
 (library (guile)
-  (export %make-void-port
+  (export %default-port-conversion-strategy
+          %default-port-encoding
+          %make-void-port
           &compound-exception
           &error
           &exception
@@ -1458,6 +1446,9 @@
           >
           >=
           _
+          SEEK_CUR
+          SEEK_END
+          SEEK_SET
           abort-to-prompt
           abs
           acons
@@ -1549,6 +1540,7 @@
           char>=?
           char>?
           char?
+          close
           close-input-port
           close-output-port
           close-port
@@ -1746,6 +1738,8 @@
           pk
           port-closed?
           port-column
+          port-conversion-strategy
+          port-encoding
           port-filename
           port-line
           port?
@@ -1776,6 +1770,9 @@
           set!
           set-car!
           set-cdr!
+          set-port-conversion-strategy!
+          set-port-encoding!
+          setvbuf
           simple-exceptions
           simple-format
           sin
@@ -1838,6 +1835,8 @@
           unless
           unquote
           unquote-splicing
+          unread-char
+          unread-string
           unspecified?
           unsyntax
           unsyntax-splicing
@@ -2277,7 +2276,23 @@
     (car (last-pair stuff)))
   (define pk peek)
 
+  (define %default-port-conversion-strategy (make-fluid 'substitute))
+  (define %default-port-encoding (make-fluid "UTF-8"))
+
+  (define close close-port)
   (define (port-closed? port) (not (port-open? port)))
+
+  (define SEEK_CUR 'cur)
+  (define SEEK_SET 'start)
+  (define SEEK_END 'end)
+
+  (define* (unread-char char #:optional (port (current-input-port)))
+    (raise (make-unimplemented-error 'unread-char)))
+  (define* (unread-string str port)
+    (raise (make-unimplemented-error 'unread-string)))
+
+  (define* (setvbuf port mode #:optional size)
+    (raise (make-unimplemented-error 'setvbuf)))
 
   (define (program-arguments) (command-line))
   (define quit exit)
