@@ -1407,7 +1407,6 @@
     with-continuation-barrier
     with-ellipsis
     with-fluids*
-    with-throw-handler
     xsubstring))
 
 (library (guile)
@@ -1871,6 +1870,7 @@
           with-output-to-port
           with-output-to-string
           with-syntax
+          with-throw-handler
           write
           write-char
           zero?
@@ -2339,6 +2339,17 @@
 
   (define* (catch key thunk handler #:optional pre-unwind-handler)
     (raise (make-unimplemented-error 'catch)))
+
+  ;; TODO: Should we handle Guile's legacy key + args exception
+  ;; system?
+  (define (with-throw-handler key thunk handler)
+    (unless (eq? key #t)
+      (raise (make-unimplemented-error 'with-throw-handler)))
+    (with-exception-handler
+        (lambda (exn)
+          (apply handler #t '())
+          (raise-exception exn))
+      thunk))
 
   ;; TODO: Implement Guile's conversions based on key.
   (define (make-exception-from-throw key args)
