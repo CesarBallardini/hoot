@@ -791,7 +791,6 @@
     hostent:aliases
     hostent:length
     hostent:name
-    identity
     import
     in-vicinity
     include
@@ -1665,6 +1664,7 @@
           hashx-set!
           identifier-syntax
           identifier?
+          identity
           if
           imag-part
           include-from-path
@@ -1926,6 +1926,8 @@
     (scheme lazy)
     (scheme process-context)
     (scheme time))
+
+  (define (identity x) x)
 
   (define (%make-void-port mode)
     (define (mode-prefix-match? test)
