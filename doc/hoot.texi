@@ -376,16 +376,15 @@ scheme@(guile-user)> (call-with-output-file "/path/to/hoot-tutorial/hello.wasm"
 @end lisp
 
 To inspect Scheme values from JavaScript, Hoot provides the
-@file{js-runtime/reflect.js} library.  Copy that file and its
-associated Wasm helper modules, @file{js-runtime/reflect.wasm} and
-@file{js-runtime/wtf8.wasm}, to the @file{hoot-tutorial} directory:
+@file{reflect-js/reflect.js} library.  Copy that file and its
+associated Wasm helper modules, @file{reflect-was/reflect.wasm} and
+@file{reflect-wasm/wtf8.wasm}, to the @file{hoot-tutorial} directory:
 
 @example
 cd /path/to/hoot-tutorial
-cp /path/to/guile-hoot/js-runtime/reflect.js .
-mkdir js-runtime
-cp /path/to/guile-hoot/js-runtime/reflect.wasm js-runtime/
-cp /path/to/guile-hoot/js-runtime/wtf8.wasm js-runtime/
+cp /path/to/guile-hoot/reflect-js/reflect.js .
+cp /path/to/guile-hoot/reflect-wasm/reflect.wasm .
+cp /path/to/guile-hoot/reflect-wasm/wtf8.wasm .
 @end example
 
 To run @file{hello.wasm}, we need a little JavaScript glue code.
@@ -394,7 +393,7 @@ Let's call this @file{hello.js}:
 @example
 @verbatim
 async function load() {
-  const [message] = await Scheme.load_main("hello.wasm", {});
+  const [message] = await Scheme.load_main("hello.wasm");
   console.log(message);
 }
 window.addEventListener("load", load);
@@ -420,13 +419,12 @@ together:
 The file tree in @file{hoot-tutorial} should look like this:
 
 @example
-./js-runtime
-./js-runtime/wtf8.wasm
-./js-runtime/reflect.wasm
 ./reflect.js
 ./hello.js
 ./index.html
 ./hello.wasm
+./reflect.wasm
+./wtf8.wasm
 @end example
 
 Finally, we need a local web server to serve the files.  Fortunately,
@@ -876,23 +874,23 @@ reflection API to run Scheme in the browser.
 In order to run Hoot binaries in the browser, a web server needs to
 host a copy of the Hoot JavaScript runtime.
 
-The runtime files can be found in the
-@file{$prefix/share/guile-hoot/js-runtime} directory, where
-@code{$prefix} is the directory where Hoot was installed on your
-system.  This is typically @file{/usr} or @file{/usr/local} on Linux
-distributions such as Debian, Ubuntu, Fedora, etc.
+The runtime files can be found in the @file{$prefix/share/guile-hoot/}
+directory, where @code{$prefix} is the directory where Hoot was
+installed on your system.  This is typically @file{/usr} or
+@file{/usr/local} on Linux distributions such as Debian, Ubuntu,
+Fedora, etc.
 
 Don't forget to upload the Wasm files for the Scheme programs, too!
 
 A bit of JavaScript code is needed to bootstrap a Scheme program using
-the @file{js-runtime/reflect.js} library.  For example, here's an
+the @file{reflect-js/reflect.js} library.  For example, here's an
 example @file{boot.js} file that runs the Scheme program
 @file{hello.wasm} and prints the return values:
 
 @example
 @verbatim
 window.addEventListener("load", async () => {
-  const results = await Scheme.load_main("/hello.wasm", {});
+  const results = await Scheme.load_main("/hello.wasm");
   console.log(results);
 });
 @end verbatim
@@ -908,7 +906,7 @@ and @file{reflect.js}:
 <!DOCTYPE html>
 <html>
   <head>
-    <script type="text/javascript" src="/js-runtime/reflect.js"></script>
+    <script type="text/javascript" src="/reflect.js"></script>
     <script type="text/javascript" src="/boot.js"></script>
   </head>
   <body>
@@ -927,9 +925,12 @@ program, and initialize reflection.
 A Scheme runtime environment.
 @end deftp
 
-@defop {Static method} Scheme load_main path abi [user_imports @code{@{@}}]
+@defop {Static method} Scheme load_main path [abi] [reflect_wasm_dir "."] [user_imports @{@}]
 Fetch and execute the Hoot Wasm binary at the URL @var{path} and
 return an array of Scheme values produced by the program.
+
+The reflection library requires the assistance of some Wasm helper
+modules, which are looked up in @var{reflect_wasm_dir}.
 
 The @var{abi} parameter is for more advanced usage where multiple Hoot
 binaries share a single application binary interface (ABI).  This
@@ -954,9 +955,11 @@ Could be instantiated like so:
 
 @example
 @verbatim
-Scheme.load_main("hello.wasm", {}, {
-  document: {
-    createTextNode: Document.prototype.createTextNode.bind(document)
+Scheme.load_main("hello.wasm", {
+  user_imports: {
+    document: {
+      createTextNode: Document.prototype.createTextNode.bind(document)
+    }
   }
 });
 @end verbatim

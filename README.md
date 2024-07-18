@@ -210,11 +210,14 @@ relies upon.
 The generated WebAssembly doesn't depend on a web browser/JavaScript,
 but it does take some capabilities from the host system, such as the
 BigInt implementation.  For web browsers, these facilities are
-provided by [`reflect.js`](./js-runtime/reflect.js).  To help in
-adapting between JavaScript and the ABI of compiled Scheme code, there
-is an auxiliary WebAssembly module `reflect.wasm` that needs to be
-compiled from [`reflect.wat`](./js-runtime/reflect.wat), as well as
-string helper called `wtf8.wasm`.
+provided by [`reflect.js`](./reflect-js/reflect.js).  This reflection
+library requires two auxiliary WebAssembly modules:
+
+1) `reflect.wasm`, which is compiled from
+[`reflect.wat`](./reflect-wasm/reflect.wat)
+
+2) `wtf8.wasm`, which is compiled from
+[`wtf8.wat`](./reflect-wasm/wtf8.wat).
 
 See the manual for a more in-depth tutorial and full API
 documentation!
