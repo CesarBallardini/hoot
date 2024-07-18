@@ -27,6 +27,11 @@
           port-filename
           port-line
           port-column
+          port-encoding
+          port-conversion-strategy
+          set-port-encoding!
+          set-port-conversion-strategy!
+          (rename %port-read-buffering port-read-buffering)
           get-output-bytevector
           open-output-bytevector
           open-input-bytevector
@@ -202,6 +207,12 @@
   (define (port-column port)
     (check-type port port? 'port-column)
     (cdr (%port-position port)))
+
+  ;; FIXME: These are stubs.
+  (define (port-encoding port) "UTF-8")
+  (define (port-conversion-strategy port) 'substitute)
+  (define (set-port-encoding! port encoding) (values))
+  (define (set-port-conversion-strategy! port strategy) (values))
 
   (define* (get-output-bytevector port #:optional (clear-buffer? #f))
     ;; FIXME: How to know it's a bytevector output port?
