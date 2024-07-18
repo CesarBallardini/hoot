@@ -25,6 +25,7 @@
           external-null?
           external-non-null?
           procedure->external
+          define-external-type
           define-foreign)
   (import (hoot cond-expand)
           (hoot primitives)
@@ -34,7 +35,10 @@
           (hoot errors)
           (hoot pairs)
           (only (hoot lists) map)
-          (hoot numbers))
+          (hoot numbers)
+          (hoot records)
+          (hoot hashtables)
+          (hoot write))
 
   (define (external? obj)
     (%inline-wasm
@@ -68,6 +72,39 @@
                         (i32.const 0)
                         (call $procedure->extern (local.get $f))))
      proc))
+
+  ;; Analagous to Guile's define-wrapped-pointer-type.
+  (define-syntax define-external-type
+    (lambda (exp)
+      (syntax-case exp ()
+        ((_ name pred wrap unwrap print)
+         (with-syntax ((%wrap (datum->syntax exp (gensym "wrap"))))
+           #'(begin
+               (define-record-type name
+                 #:printer print
+                 (%wrap extern)
+                 pred
+                 (extern unwrap))
+               (define wrap
+                 ;; FIXME: Can't use (hoot hashtables) at compile
+                 ;; time.
+                 (cond-expand
+                  (guile-vm %wrap)
+                  (hoot
+                   ;; Use a weak table so that if two externs are eq?
+                   ;; then their wrappers are also eq?
+                   (let ((table (make-weak-key-hashtable)))
+                     (lambda (extern)
+                       (or (weak-key-hashtable-ref table extern)
+                           (let ((wrapped (%wrap extern)))
+                             (weak-key-hashtable-set! table extern wrapped)
+                             wrapped))))))))))
+        ((_ name pred wrap unwrap)
+         #'(define-external-type name pred wrap unwrap
+             (lambda (obj port)
+               (display "#<" port)
+               (display 'name port)
+               (display ">" port)))))))
 
   (define-syntax define-foreign
     (lambda (x)

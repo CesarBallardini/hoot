@@ -1840,7 +1840,7 @@ text nodes in a web browser could look like this:
 @lisp
 (define-foreign make-text-node
   "document" "createTextNode"
-  (ref string) -> (ref null extern))
+  (ref string) -> (ref extern))
 @end lisp
 
 In the above example, the procedure is bound to the variable
@@ -1861,7 +1861,7 @@ import could look like this:
 @verbatim
 Scheme.load_main("hello.wasm", {}, {
   document: {
-    createTextNode: Document.prototype.createTextNode.bind(document)
+    createTextNode: (text) => document.createTextNode(text)
   }
 });
 @end verbatim
@@ -1880,16 +1880,16 @@ Once defined, @code{make-text-node} can be called like any other
 procedure:
 
 @lisp
-(define text-node (make-text-node "Hello, world!"))
+(define hello (make-text-node "Hello, world!"))
 @end lisp
 
-Since the return type of @code{make-text-node} is @code{(ref null
-extern}), the value of @code{text-node} is an @emph{external
-reference}.  To check if a value is an external reference, use the
-@code{external?} predicate:
+Since the return type of @code{make-text-node} is @code{(ref extern}),
+the value of @code{hello} is an @emph{external reference}.  To check
+if a value is an external reference, use the @code{external?}
+predicate:
 
 @lisp
-(external? text-node) ; => #t
+(external? hello) ; => #t
 @end lisp
 
 External references may be null, which could indicate failure, a cache
@@ -1897,8 +1897,43 @@ miss, etc.  To check if an external value is null, use the
 @code{external-null?} predicate:
 
 @lisp
-(if (external-null? text-node) 'yay 'uh-oh)
+(external-null? hello) ; => #f
 @end lisp
+
+Note that we defined the return type of @code{make-text-node} to be
+@code{(ref extern)}, not @code{(ref null extern)}, so @code{hello}
+would never be null in this example.
+
+A large application will likely need to manipulate many different
+kinds of foreign values.  This introduces an opportunity for errors
+because @code{external?} cannot distinguish between them.  The
+solution is to wrap external values using disjoint types.  To define
+such wrapper types, use @code{define-external-type}:
+
+@lisp
+(define-external-type <text-node>
+  text-node? wrap-text-node unwrap-text-node)
+@end lisp
+
+@code{make-text-node} could then be reimplemented like this:
+
+@lisp
+(define-foreign %make-text-node
+  "document" "createTextNode"
+  (ref string) -> (ref extern))
+
+(define (make-text-node str)
+  (wrap-text-node (%make-text-node str)))
+
+(define hello (make-text-node "Hello, world!"))
+
+(external? hello)                    ; => #f
+(text-node? hello)                   ; => #t
+(external? (unwrap-text-node hello)) ; => #t
+@end lisp
+
+We've now explained the basics of using the FFI.  Read below for
+detailed API documentation.
 
 @deffn {Syntax} define-foreign scheme-name namespace import-name param-types ... -> result-type
 
@@ -1947,6 +1982,17 @@ Return @code{#t} if @var{extern} is null.
 
 @deffn {Procedure} external-non-null? extern
 Return @code{#t} if @var{extern} is not null.
+@end deffn
+
+@deffn  {Syntax} define-external-type name predicate wrap unwrap
+@deffnx {Syntax} define-external-type name predicate wrap unwrap print
+Define a new record type named @var{name} for the purposes of wrapping
+external values.  @var{predicate} is the name of the record type
+predicate.  @var{wrap} is the name of the record type constructor.
+@var{unwrap} is the name of the record field accessor that returns the
+wrapped value.  Optionally, @var{print} is a procedure that accepts
+two arguments (@code{obj} and @code{port}) and prints a textual
+representation of the wrapped value.
 @end deffn
 
 @node Toolchain reference
