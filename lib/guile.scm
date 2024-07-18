@@ -506,7 +506,6 @@
     call-with-module-autoload-lock
     call-with-unblocked-asyncs
     canonicalize-path
-    catch
     ceiling-quotient
     ceiling-remainder
     ceiling/
@@ -1097,7 +1096,6 @@
     round/
     run-hook
     save-module-excursion
-    scm-error
     search-path
     seed->random-state
     select
@@ -1503,6 +1501,7 @@
           case
           case-lambda
           case-lambda*
+          catch
           cdaaar
           cdaadr
           cdaar
@@ -1767,6 +1766,7 @@
           reverse
           round
           seek
+          scm-error
           set!
           set-car!
           set-cdr!
@@ -2314,12 +2314,22 @@
   (define-syntax-rule (λ formals body ...)
     (lambda formals body ...))
 
+  (define* (catch key thunk handler #:optional pre-unwind-handler)
+    (raise (make-unimplemented-error 'catch)))
+
   ;; TODO: Implement Guile's conversions based on key.
   (define (make-exception-from-throw key args)
     (make-exception-with-irritants args))
 
   (define (throw key . args)
     (raise-exception (make-exception-from-throw key args)))
+
+  (define (scm-error key subr message args data)
+    (raise
+     (make-exception (make-exception-from-throw key args)
+                     (make-exception-with-message
+                      (apply format #f message args))
+                     (make-exception-with-origin subr))))
 
   (define-syntax-rule (false-if-exception expr)
     (with-exception-handler (lambda (exn) #f)
