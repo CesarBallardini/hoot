@@ -428,7 +428,6 @@
     alarm
     allocate-struct
     array->list
-    array-cell-ref
     array-cell-set!
     array-contents
     array-copy!
@@ -436,22 +435,15 @@
     array-dimensions
     array-equal?
     array-fill!
-    array-for-each
     array-in-bounds?
     array-index-map!
-    array-length
     array-map!
     array-map-in-order!
-    array-rank
-    array-ref
     array-set!
-    array-shape
     array-slice
     array-slice-for-each
     array-slice-for-each-in-order
-    array-type
     array-type-code
-    array?
     asinh
     assert-load-verbosity
     assoc-remove!
@@ -853,7 +845,6 @@
     make-procedure-with-setter
     make-record-type
     make-regexp
-    make-shared-array
     make-socket-address
     make-soft-port
     make-stack
@@ -1457,6 +1448,14 @@
           append
           append!
           apply
+          array?
+          array-cell-ref
+          array-for-each
+          array-length
+          array-rank
+          array-ref
+          array-shape
+          array-type
           ash
           asin
           assoc
@@ -1694,6 +1693,7 @@
           make-promise
           make-prompt-tag
           make-rectangular
+          make-shared-array
           make-string
           make-symbol
           (rename make-box make-variable)
@@ -1946,6 +1946,25 @@
     (define (name formals ...) body0 body ...))
 
   (define (identity x) x)
+
+  ;; TODO: Implement arrays.
+  (define (array? obj) #f)
+  (define (make-shared-array array proc . dims)
+    (raise (make-unimplemented-error 'make-shared-array)))
+  (define (array-type array)
+    (raise (make-unimplemented-error 'array-type)))
+  (define (array-length array)
+    (raise (make-unimplemented-error 'array-length)))
+  (define (array-rank array)
+    (raise (make-unimplemented-error 'array-rank)))
+  (define (array-shape array)
+    (raise (make-unimplemented-error 'array-shape)))
+  (define (array-ref array . idx)
+    (raise (make-unimplemented-error 'array-ref)))
+  (define (array-cell-ref array . idx)
+    (raise (make-unimplemented-error 'array-cell-ref)))
+  (define (array-for-each proc . arrays)
+    (raise (make-unimplemented-error 'array-for-each)))
 
   (define (%make-void-port mode)
     (define (mode-prefix-match? test)
