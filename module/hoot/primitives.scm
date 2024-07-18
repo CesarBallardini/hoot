@@ -168,6 +168,7 @@
                  string?
                  string-length
                  string-ref
+                 string->list
 
                  ;; Symbols
                  symbol?
@@ -222,6 +223,7 @@
    gensym
    lambda* case-lambda* define*
 
+   ;; Guile VM primitives
    (make-record-type . guile:make-record-type)
    (record-type-parents . guile:record-type-parents)
    (vtable-index-printer . guile:vtable-index-printer)
@@ -236,6 +238,7 @@
    (hashv . guile:hashv)
    (hash . guile:hash)
    (make-bytevector . guile:make-bytevector)
+   (string->list . guile:string->list)
 
    ;; R7RS control
    (dynamic-wind . %dynamic-wind)
