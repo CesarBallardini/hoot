@@ -66,7 +66,15 @@
             wasm-func?
             wasm-null?
             wasm-struct?
+
+            make-wasm-array
             wasm-array?
+            wasm-array-element-type
+            wasm-array-length
+            wasm-array-ref
+            wasm-array-ref-unsigned
+            wasm-array-ref-signed
+            wasm-array-set!
 
             instantiate-wasm
             wasm-instance?
