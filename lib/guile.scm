@@ -589,7 +589,6 @@
     close-fdes
     closedir
     compose
-    cond-expand-provide
     connect
     cons-source
     const
@@ -1572,6 +1571,7 @@
           complex?
           cond
           cond-expand
+          cond-expand-provide
           cons
           cons*
           cos
@@ -1926,6 +1926,11 @@
     (scheme lazy)
     (scheme process-context)
     (scheme time))
+
+  ;; FIXME: Guile's SRFI modules use this but it relies on the module
+  ;; API which we don't implement.
+  (define-syntax-rule (cond-expand-provide module feature)
+    (values))
 
   (define (identity x) x)
 
