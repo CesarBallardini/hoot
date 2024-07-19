@@ -614,7 +614,6 @@
     default-duplicate-binding-handler
     default-duplicate-binding-procedures
     define!
-    define-inlinable
     define-library
     define-macro
     define-module
@@ -1584,6 +1583,7 @@
           default-prompt-tag
           define
           define*
+          define-inlinable
           define-syntax
           define-syntax-rule
           define-values
@@ -1931,6 +1931,9 @@
   ;; API which we don't implement.
   (define-syntax-rule (cond-expand-provide module feature)
     (values))
+
+  (define-syntax-rule (define-inlinable (name formals ...) body0 body ...)
+    (define (name formals ...) body0 body ...))
 
   (define (identity x) x)
 
