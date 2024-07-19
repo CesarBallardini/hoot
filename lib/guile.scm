@@ -953,7 +953,6 @@
     nice
     nil?
     noop
-    object-address
     object-properties
     object-property
     open
@@ -1720,6 +1719,7 @@
           number?
           numerator
           object->string
+          object-address
           odd?
           open-input-file
           open-input-string
@@ -2176,6 +2176,8 @@
 
   (define* (object->string obj #:optional (print write))
     (call-with-output-string (lambda (port) (print obj port))))
+  ;; Object addresses are not visible in Wasm.
+  (define (object-address obj) 0)
 
   (define (string-null? str) (string=? str ""))
 
