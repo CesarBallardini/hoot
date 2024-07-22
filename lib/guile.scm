@@ -1104,7 +1104,6 @@
     resolve-module
     resolve-r6rs-interface
     restore-signals
-    restricted-vector-sort!
     reverse!
     reverse-list->string
     rewinddir
@@ -1226,17 +1225,11 @@
     sockaddr:scopeid
     socket
     socketpair
-    sort
-    sort!
-    sort-list
-    sort-list!
     sorted?
     source-properties
     source-property
     source-whash
     spawn
-    stable-sort
-    stable-sort!
     stack-id
     stack-length
     stack-ref
@@ -1788,6 +1781,7 @@
           record-type-parents
           record?
           remainder
+          restricted-vector-sort!
           reverse
           round
           seek
@@ -1797,7 +1791,13 @@
           simple-exceptions
           simple-format
           sin
+          sort
+          sort!
+          sort-list
+          sort-list!
           sqrt
+          stable-sort
+          stable-sort!
           string
           string->list
           string->number
@@ -1894,7 +1894,8 @@
     (hoot fluids)
     (hoot hashtables)
     (hoot keywords)
-    (hoot lists)
+    (except (hoot lists) sort)
+    (prefix (only (hoot lists) sort) list:)
     (hoot not)
     (hoot numbers)
     (hoot pairs)
@@ -2009,6 +2010,27 @@
            (let ((rest* (delq1! item rest)))
              (set-cdr! lst rest*)
              lst)))))
+
+  (define sort-list list:sort)
+  (define sort-list! sort-list)
+  (define (restricted-vector-sort! v less? start end)
+    (vector-sort! v less? start end))
+  (define (sort! items <)
+    (match items
+      ((? pair?) (sort-list items <))
+      ((? vector?)
+       (restricted-vector-sort! items < 0 (vector-length items))
+       items)))
+  (define (sort items <)
+    (match items
+      ((? pair?) (sort-list items <))
+      ((? vector?)
+       (let ((v (vector-copy items)))
+         (restricted-vector-sort! v < 0 (vector-length v))
+         v))))
+  ;; FIXME: vector-sort! is not stable.
+  (define stable-sort sort)
+  (define stable-sort! sort!)
 
   (define (call-with-input-string str proc)
     (proc (open-input-string str)))
