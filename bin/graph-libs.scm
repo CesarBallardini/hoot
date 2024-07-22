@@ -5,7 +5,8 @@
              (ice-9 match)
              (ice-9 format)
              ((srfi srfi-1) #:select (append-map partition))
-             (srfi srfi-9))
+             (srfi srfi-9)
+             (web uri))
 
 ;; decl := edge | node | attr-decl | graph
 (define-record-type <edge>
@@ -35,7 +36,12 @@
   (attrs graph-attrs))
 
 (define (compute-node-attrs name)
-  '())
+  `((href
+     . ,(string-append "https://gitlab.com/spritely/guile-hoot/-/blob/main/lib/"
+                       (string-join (map symbol->string name) "/")
+                       ".scm"))
+    (fontname . Valkyrie)
+    (tooltip . ,(object->string name))))
 
 (define (module->decls name imports)
   (cons (make-node name (compute-node-attrs name))
@@ -66,6 +72,10 @@
       (name name)))
   (module->decls name (map import-name imports)))
 
+(define (keyword-like-symbol? x)
+  (and (symbol? x)
+       (string-prefix? ":" (symbol->string x))))
+
 (define (visit-file file)
   (call-with-input-file file
     (lambda (port)
@@ -78,9 +88,13 @@
              (()
               (let ((imports (if pure? imports (cons '(guile) imports))))
                 (visit-guile-library name imports)))
+             (((? keyword-like-symbol? kw) . args)
+              (lp (cons (keyword-like-symbol->keyword kw) args) imports pure?))
              ((#:pure . args) (lp args imports #t))
+             ((#:no-backtrace . args) (lp args imports #t))
              ((#:use-module spec . args) (lp args (cons spec imports) pure?))
-             ((#:export exports . args) (lp args imports pure?))
+             ((#:autoload spec bindings . args) (lp args (cons spec imports) pure?))
+             (((? keyword?) kwarg . args) (lp args imports pure?))
              (_ (error "unexpected define-module args" args)))))
         (expr
          (format (current-error-port) "~a: not a recognized library\n" file)
