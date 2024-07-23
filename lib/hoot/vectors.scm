@@ -34,13 +34,15 @@
           vector-concatenate
           vector-append
           vector-for-each
-          vector-map)
+          vector-map
+          vector-sort!)
   (import (hoot primitives)
-    (hoot pairs)
-    (hoot numbers)
-    (hoot lists)
-    (hoot errors)
-    (hoot match))
+          (hoot pairs)
+          (hoot numbers)
+          (hoot lists)
+          (hoot errors)
+          (hoot match)
+          (hoot values))
 
   (define (%generic-vector . args) (list->vector args))
 
@@ -152,4 +154,34 @@
     (apply for-each f (vector->list v) (map vector->list v*)))
 
   (define (vector-map f v . v*)
-    (list->vector (apply map f (vector->list v) (map vector->list v*)))))
+    (list->vector (apply map f (vector->list v) (map vector->list v*))))
+
+  (define* (vector-sort! v less? #:optional (start 0) (end (vector-length v)))
+    (define (partition start end)
+      ;; TODO: Using last element as pivot for simplicity.  Choose a
+      ;; different pivot to avoid worst-case scenarios for sorted or
+      ;; nearly sorted vectors.
+      (let* ((pivot-idx (1- end))
+             (pivot (vector-ref v pivot-idx)))
+        (let lp ((i start) (j start))
+          (if (< j pivot-idx)
+              (let ((item (vector-ref v j)))
+                (if (less? pivot item)
+                    (lp i (1+ j))
+                    (let ((other (vector-ref v i)))
+                      (vector-set! v j other)
+                      (vector-set! v i item)
+                      (lp (1+ i) (1+ j)))))
+              (let ((other (vector-ref v i)))
+                (vector-set! v i pivot)
+                (vector-set! v pivot-idx other)
+                i)))))
+    (define (quicksort start end)
+      (when (< start end)
+        (let ((i (partition start end)))
+          (quicksort start i)
+          (quicksort (1+ i) end))))
+    (check-size end (vector-length v) 'vector-sort!)
+    (check-size start (1- end) 'vector-sort!)
+    (quicksort start end)
+    (values)))
