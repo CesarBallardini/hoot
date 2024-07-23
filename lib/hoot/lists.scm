@@ -26,7 +26,8 @@
           make-list
           reverse append list-copy
           map for-each fold
-          acons)
+          acons
+          sort)
   (import (hoot primitives)
           (hoot cond-expand)
           (hoot match)
@@ -130,6 +131,39 @@
               (lp l1 l2)))))))))
 
   (define (acons x y z) (cons (cons x y) z))
+
+  (define (sort items <)
+    (define (split k items)
+      (if (zero? k)
+          (values '() items)
+          (match items
+            ((x . rest)
+             (call-with-values (lambda () (split (1- k) rest))
+               (lambda (left right)
+                 (values (cons x left) right)))))))
+    (define (merge left right)
+      (match left
+        (() right)
+        ((a . rest-left)
+         (match right
+           (() left)
+           ((b . rest-right)
+            (if (< b a)
+                (cons b (merge left rest-right))
+                (cons a (merge rest-left right))))))))
+    (define (mergesort items k)
+      (match items
+        ((_) items)
+        (_
+         (let ((k/2 (quotient k 2)))
+           (call-with-values (lambda () (split k/2 items))
+             (lambda (left right)
+               (let ((left (mergesort left k/2))
+                     (right (mergesort right (- k k/2))))
+                 (merge left right))))))))
+    (match items
+      (() '())
+      (_ (mergesort items (length items)))))
 
   (cond-expand
    (guile-vm)
