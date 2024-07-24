@@ -48,6 +48,52 @@
 ;;            "studlycaps xxx"
 ;;            "ululululul")
 
+(with-additional-imports
+    ((only (guile) string-index string-prefix? string-prefix-ci?
+           string-suffix? string-suffix-ci?))
+
+  (test-call "2" (lambda (str c) (string-index str c)) "fox" #\x)
+  (test-call "2" (lambda (str c) (string-index str c)) "fox"
+             (lambda (c) (char=? c #\x)))
+
+  (test-call "#t" (lambda (str1 str2) (string-prefix? str1 str2)) "fo" "fox")
+  (test-call "#t" (lambda (str1 str2 start1 end1 start2 end2)
+                    (string-prefix? str1 str2 start1 end1 start2 end2))
+             "bird" "birdie" 1 3 1 4)
+  (test-call "#f" (lambda (str1 str2) (string-prefix? str1 str2)) "Fo" "fox")
+  (test-call "#f" (lambda (str1 str2) (string-prefix? str1 str2)) "of" "fox")
+  (test-call "#f" (lambda (str1 str2 start1 end1 start2 end2)
+                    (string-prefix? str1 str2 start1 end1 start2 end2))
+             "bird" "birdie" 1 3 2 4)
+
+  (test-call "#t" (lambda (str1 str2) (string-prefix-ci? str1 str2)) "fO" "FoX")
+  (test-call "#t" (lambda (str1 str2 start1 end1 start2 end2)
+                    (string-prefix-ci? str1 str2 start1 end1 start2 end2))
+             "bIrD" "BiRdIe" 1 3 1 4)
+  (test-call "#f" (lambda (str1 str2) (string-prefix-ci? str1 str2)) "oF" "FoX")
+  (test-call "#f" (lambda (str1 str2 start1 end1 start2 end2)
+                    (string-prefix-ci? str1 str2 start1 end1 start2 end2))
+             "bIrD" "BiRdIe" 1 3 2 4)
+
+  (test-call "#t" (lambda (str1 str2) (string-suffix? str1 str2)) "ox" "fox")
+  (test-call "#t" (lambda (str1 str2 start1 end1 start2 end2)
+                    (string-suffix? str1 str2 start1 end1 start2 end2))
+             "rdi" "birdie" 1 3 1 5)
+  (test-call "#f" (lambda (str1 str2) (string-suffix? str1 str2)) "Ox" "fox")
+  (test-call "#f" (lambda (str1 str2) (string-suffix? str1 str2)) "xo" "fox")
+  (test-call "#f" (lambda (str1 str2 start1 end1 start2 end2)
+                    (string-suffix? str1 str2 start1 end1 start2 end2))
+             "rdi" "birdie" 1 3 1 3)
+
+  (test-call "#t" (lambda (str1 str2) (string-suffix-ci? str1 str2)) "Ox" "FoX")
+  (test-call "#t" (lambda (str1 str2 start1 end1 start2 end2)
+                    (string-suffix-ci? str1 str2 start1 end1 start2 end2))
+             "IrDi" "BiRdIe" 1 3 1 4)
+  (test-call "#f" (lambda (str1 str2) (string-suffix-ci? str1 str2)) "oF" "FoX")
+  (test-call "#f" (lambda (str1 str2 start1 end1 start2 end2)
+                    (string-suffix-ci? str1 str2 start1 end1 start2 end2))
+             "IrDi" "BiRdIe" 1 3 1 5))
+
 ;; String mutation
 (with-additional-imports
  ((only (hoot strings) mutable-string?))
