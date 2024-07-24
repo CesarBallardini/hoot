@@ -1295,7 +1295,6 @@
     string-index
     string-index-right
     string-join
-    string-map
     string-map!
     string-normalize-nfc
     string-normalize-nfd
@@ -1814,6 +1813,7 @@
           string-fill!
           string-for-each
           string-length
+          string-map
           string-ref
           string-set!
           string-upcase
