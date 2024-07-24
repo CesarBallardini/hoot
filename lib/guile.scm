@@ -2033,12 +2033,14 @@
     (vector-sort! v less? start end))
   (define (sort! items <)
     (match items
+      (() '())
       ((? pair?) (sort-list items <))
       ((? vector?)
        (restricted-vector-sort! items < 0 (vector-length items))
        items)))
   (define (sort items <)
     (match items
+      (() '())
       ((? pair?) (sort-list items <))
       ((? vector?)
        (let ((v (vector-copy items)))
