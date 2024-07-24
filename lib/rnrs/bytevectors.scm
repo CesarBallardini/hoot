@@ -27,6 +27,7 @@
                 #:prefix hoot:
                 #:select (bytevector-copy
                           bytevector-copy!))
+  #:use-module ((hoot strings) #:select (string->utf8 utf8->string))
   ;; Missing bindings:
   ;; bytevector=?
   ;; bytevector-fill!
@@ -36,10 +37,8 @@
   ;; bytevector->uint-list
   ;; uint-list->bytevector
   ;; sint-list->bytevector
-  ;; string->utf8
   ;; string->utf16
   ;; string->utf32
-  ;; utf8->string
   ;; utf16->string
   ;; utf32->string
   #:export (bytevector-copy
@@ -87,7 +86,9 @@
                bytevector-ieee-double-ref
                bytevector-ieee-double-native-ref
                bytevector-ieee-double-set!
-               bytevector-ieee-double-native-set!))
+               bytevector-ieee-double-native-set!
+               string->utf8
+               utf8->string))
 
 (define (bytevector-copy bv)
   (hoot:bytevector-copy bv))
