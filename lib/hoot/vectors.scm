@@ -35,7 +35,8 @@
           vector-append
           vector-for-each
           vector-map
-          vector-sort!)
+          vector-sort!
+          vector-binary-search)
   (import (only (hoot primitives)
                 %vector? %make-vector %vector
                 %vector-length %vector-ref %vector-set!)
@@ -189,4 +190,13 @@
     (check-size end (vector-length v) 'vector-sort!)
     (check-size start (1- end) 'vector-sort!)
     (quicksort start end)
-    (values)))
+    (values))
+
+  (define* (vector-binary-search v x compare #:optional (start 0) (end (vector-length v)))
+    (and (< start end)
+         (let* ((i (+ start (quotient (- end start) 2)))
+                (diff (compare (vector-ref v i) x)))
+           (cond
+            ((zero? diff) i)
+            ((positive? diff) (vector-binary-search v x compare start i))
+            (else (vector-binary-search v x compare (1+ i) end)))))))
