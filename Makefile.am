@@ -79,6 +79,7 @@ TESTS = 					\
   test/test-prompts.scm				\
   test/test-read.scm				\
   test/test-records.scm				\
+  test/test-regexps.scm				\
   test/test-string-to-number.scm		\
   test/test-strings.scm				\
   test/test-symbols.scm				\

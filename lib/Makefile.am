@@ -41,6 +41,7 @@ SOURCES = 					\
   hoot/procedures.scm				\
   hoot/read.scm					\
   hoot/records.scm				\
+  hoot/regexps.scm				\
   hoot/strings.scm				\
   hoot/symbols.scm				\
   hoot/syntax.scm				\
@@ -59,6 +60,7 @@ SOURCES = 					\
   ice-9/optargs.scm				\
   ice-9/ports/internal.scm			\
   ice-9/rdelim.scm				\
+  ice-9/regex.scm				\
   rnrs/bytevectors.scm				\
   rnrs/bytevectors/gnu.scm			\
   scheme/base.scm				\

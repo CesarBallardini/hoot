@@ -29,6 +29,7 @@
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 binary-ports)
   #:use-module (ice-9 exceptions)
+  #:use-module (ice-9 regex)
   #:use-module (rnrs bytevectors)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-9 gnu)
@@ -613,6 +614,13 @@
 (define (async-invoke-later thunk delay)
   (scheduler-delay! (assert-scheduler (current-scheduler)) thunk delay))
 
+(define (make-regexp* pattern flags)
+  (let ((flags (map (match-lambda
+                      (#\i regexp/icase)
+                      (#\m regexp/newline))
+                    (string->list flags))))
+    (apply make-regexp pattern flags)))
+
 (define %runtime-imports
   `(("rt" .
      (("bignum_from_string" . ,string->number)
@@ -668,6 +676,13 @@
       ("promise_complete" . ,(lambda (callback val) (callback val)))
       ("wtf8_to_string" . ,wtf8->string)
       ("string_to_wtf8" . ,string->wtf8)
+      ("make_regexp" . ,make-regexp*)
+      ("regexp_exec" . ,regexp-exec)
+      ("regexp_match_string" . ,match:string)
+      ("regexp_match_start" . ,match:start)
+      ("regexp_match_end" . ,match:end)
+      ("regexp_match_count" . ,match:count)
+      ("regexp_match_substring" . ,match:substring)
       ("die" . ,(lambda (key . args)
                   (apply throw (string->symbol key) args)))
       ("quit" . ,(lambda (status) (exit status)))))

@@ -844,7 +844,6 @@
     make-object-property
     make-procedure-with-setter
     make-record-type
-    make-regexp
     make-socket-address
     make-soft-port
     make-stack
@@ -1056,14 +1055,6 @@
     recv!
     recvfrom!
     redirect-port
-    regexp-exec
-    regexp/basic
-    regexp/extended
-    regexp/icase
-    regexp/newline
-    regexp/notbol
-    regexp/noteol
-    regexp?
     release-port-handle
     reload-module
     remove-hook!
@@ -1691,6 +1682,7 @@
           make-promise
           make-prompt-tag
           make-rectangular
+          make-regexp
           make-shared-array
           make-string
           make-symbol
@@ -1760,6 +1752,14 @@
           real?
           record-type-parents
           record?
+          regexp-exec
+          regexp/basic
+          regexp/extended
+          regexp/icase
+          regexp/newline
+          regexp/notbol
+          regexp/noteol
+          regexp?
           remainder
           restricted-vector-sort!
           reverse
@@ -1905,6 +1905,7 @@
     (hoot procedures)
     (only (hoot read) read string->number)
     (hoot records)
+    (hoot regexps)
     (hoot strings)
     (hoot syntax)
     (hoot symbols)
@@ -2617,4 +2618,12 @@ Each call is of the form @code{(proc key value)}."
          ('doubly-weak (raise (make-unimplemented-error 'hash-for-each)))))))
 
   (define (hash-for-each-handle proc table)
-    (raise (make-unimplemented-error 'hash-for-each-handle))))
+    (raise (make-unimplemented-error 'hash-for-each-handle)))
+
+  ;; Regular expressions
+  (define regexp/basic 'basic)
+  (define regexp/extended 'extended)
+  (define regexp/icase 'case-insensitive)
+  (define regexp/newline 'multiline)
+  (define regexp/notbol 'notbol)
+  (define regexp/noteol 'noteol))
