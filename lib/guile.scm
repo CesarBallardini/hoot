@@ -1298,7 +1298,6 @@
     string-normalize-nfd
     string-normalize-nfkc
     string-normalize-nfkd
-    string-null?
     string-pad
     string-pad-right
     string-prefix-length
@@ -2138,6 +2137,8 @@
 
   (define* (object->string obj #:optional (print write))
     (call-with-output-string (lambda (port) (print obj port))))
+
+  (define (string-null? str) (string=? str ""))
 
   (define (last-pair l)
     (match l
