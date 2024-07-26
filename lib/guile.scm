@@ -1809,6 +1809,7 @@
           string-map
           string-prefix-ci?
           string-prefix?
+          string-pad
           string-ref
           string-set!
           string-split
@@ -2206,6 +2207,16 @@
       (if final
           (cons (if end (substring final 0 end) final) strs)
           strs))))
+
+  (define* (string-pad str len #:optional
+                       (char #\space) (start 0) (end (string-length str)))
+    (let ((k (- len (- end start))))
+      (cond
+       ((zero? k) (substring str start end))
+       ((< k 0) (substring str (+ start (* k -1)) end))
+       (else
+        (string-append (make-string k char)
+                       (substring str start end))))))
 
   (define (last-pair l)
     (match l
