@@ -1341,7 +1341,6 @@
     substring-move!
     substring/copy
     substring/read-only
-    substring/shared
     supports-source-properties?
     symbol
     symbol-append
@@ -1823,6 +1822,7 @@
           string>?
           string?
           substring
+          substring/shared
           symbol->keyword
           symbol->string
           symbol?
@@ -2197,6 +2197,8 @@
           (match strs
             (() '())
             ((str . rest) (cons* str delimiter (lp rest)))))))))
+
+  (define substring/shared substring)
 
   (define (last-pair l)
     (match l
