@@ -681,7 +681,6 @@
     export
     export!
     export-syntax
-    false-if-exception
     fcntl
     fdes->inport
     fdes->outport
@@ -1607,6 +1606,7 @@
           exit
           exp
           expt
+          false-if-exception
           file-position
           finite?
           floor
@@ -2170,6 +2170,11 @@
 
   (define (throw key . args)
     (raise-exception (make-exception-from-throw key args)))
+
+  (define-syntax-rule (false-if-exception expr)
+    (with-exception-handler (lambda (exn) #f)
+      (lambda () expr)
+      #:unwind? #t))
 
   ;; Hash table API compatibility shim:
   ;;
