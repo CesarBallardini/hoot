@@ -1968,6 +1968,7 @@ Valid result types are:
 @item f32: 32-bit float
 @item f64: 64-bit float
 @item (ref string): a string
+@item (ref null string): a possibly null string
 @item (ref extern): a non-null external value
 @item (ref null extern): a possibly null external value
 @item (ref eq): a Scheme value
