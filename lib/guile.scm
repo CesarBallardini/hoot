@@ -1271,7 +1271,6 @@
     string-ci>=
     string-compare
     string-compare-ci
-    string-concatenate
     string-concatenate-reverse
     string-concatenate-reverse/shared
     string-concatenate/shared
@@ -1291,7 +1290,6 @@
     string-hash
     string-hash-ci
     string-index-right
-    string-join
     string-map!
     string-normalize-nfc
     string-normalize-nfd
@@ -1307,7 +1305,6 @@
     string-rindex
     string-skip
     string-skip-right
-    string-split
     string-suffix-length
     string-suffix-length-ci
     string-tabulate
@@ -1801,18 +1798,21 @@
           string-ci=?
           string-ci>=?
           string-ci>?
+          string-concatenate
           string-copy
           string-copy!
           string-downcase
           string-fill!
           string-for-each
           string-index
+          string-join
           string-length
           string-map
           string-prefix-ci?
           string-prefix?
           string-ref
           string-set!
+          string-split
           string-suffix-ci?
           string-suffix?
           string-upcase
@@ -2147,6 +2147,56 @@
     (call-with-output-string (lambda (port) (print obj port))))
 
   (define (string-null? str) (string=? str ""))
+
+  (define (string-concatenate strs)
+    (apply string-append strs))
+
+  (define (string-split str char-pred)
+    (let ((char-pred (match char-pred
+                       ((? char? a) (lambda (b) (char=? a b)))
+                       ((? procedure?) char-pred))))
+      (call-with-input-string str
+        (lambda (port)
+          (define (read-to-delimiter)
+            (match (let lp ()
+                     (match (read-char port)
+                       ((? eof-object?) '())
+                       ((? char-pred) '())
+                       (char (cons char (lp)))))
+              (() #f)
+              (chars (list->string chars))))
+          (let lp ()
+            (match (read-to-delimiter)
+              (#f '())
+              (substr (cons substr (lp)))))))))
+
+  (define* (string-join strs #:optional (delimiter " ") (grammar 'infix))
+    (string-concatenate
+     (match grammar
+       ('infix
+        (match strs
+          (() ' ())
+          (_ (let lp ((strs strs))
+               (match strs
+                 ((str) (list delimiter str))
+                 ((str . rest) (cons* delimiter str (lp rest))))))))
+       ('strict-infix
+        (match strs
+          ((_ . _)
+           (let lp ((strs strs))
+             (match strs
+               ((str) (list delimiter str))
+               ((str . rest) (cons* delimiter str (lp rest))))))))
+       ('prefix
+        (let lp ((strs strs))
+          (match strs
+            (() '())
+            ((str . rest) (cons* delimiter str (lp rest))))))
+       ('suffix
+        (let lp ((strs strs))
+          (match strs
+            (() '())
+            ((str . rest) (cons* str delimiter (lp rest)))))))))
 
   (define (last-pair l)
     (match l
