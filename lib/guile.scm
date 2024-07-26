@@ -694,7 +694,6 @@
     file-port?
     file-set-position
     fileno
-    filter
     filter!
     flock
     fluid->parameter
@@ -1607,6 +1606,7 @@
           expt
           false-if-exception
           file-position
+          filter
           finite?
           floor
           floor-quotient
@@ -1985,6 +1985,14 @@
       (() #f)
       ((x . l)
        (or (f x) (or-map f l)))))
+
+  (define (filter pred l)
+    (match l
+      (() '())
+      ((head . tail)
+       (if (pred head)
+           (cons head (filter pred tail))
+           (filter pred tail)))))
 
   (define (and=> x f) (and x (f x)))
 
