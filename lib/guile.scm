@@ -506,15 +506,11 @@
     centered/
     char-general-category
     char-is-both?
-    char-set
-    char-set->list
-    char-set->string
     char-set-adjoin
     char-set-adjoin!
     char-set-any
     char-set-complement
     char-set-complement!
-    char-set-contains?
     char-set-copy
     char-set-count
     char-set-cursor
@@ -538,7 +534,6 @@
     char-set-size
     char-set-unfold
     char-set-unfold!
-    char-set-union
     char-set-union!
     char-set-xor
     char-set-xor!
@@ -562,7 +557,6 @@
     char-set:whitespace
     char-set<=
     char-set=
-    char-set?
     char-titlecase
     chdir
     chmod
@@ -798,7 +792,6 @@
     link
     list->array
     list->bitvector
-    list->char-set
     list->char-set!
     list->symbol
     list->typed-array
@@ -1218,7 +1211,6 @@
     status:term-sig
     strerror
     strftime
-    string->char-set
     string->char-set!
     string-any
     string-any-c-code
@@ -1524,6 +1516,12 @@
           char>=?
           char>?
           char?
+          char-set
+          char-set-union
+          char-set->list
+          char-set->string
+          char-set?
+          char-set-contains?
           close
           close-input-port
           close-output-port
@@ -1652,6 +1650,7 @@
           letrec*
           letrec-syntax
           list
+          list->char-set
           list->string
           list->vector
           list-copy
@@ -1782,6 +1781,7 @@
           stable-sort
           stable-sort!
           string
+          string->char-set
           string->list
           string->number
           string->symbol
@@ -1803,6 +1803,7 @@
           string-join
           string-length
           string-map
+          string-null?
           string-prefix-ci?
           string-prefix?
           string-pad
@@ -1927,7 +1928,8 @@
                 with-output-to-file)
           (scheme lazy)
           (scheme process-context)
-          (scheme time))
+          (scheme time)
+          (srfi srfi-14))
 
   ;; FIXME: Guile's SRFI modules use this but it relies on the module
   ;; API which we don't implement.
