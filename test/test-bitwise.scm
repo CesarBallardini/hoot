@@ -41,6 +41,9 @@
  (test-call "-2" (lambda (x n) (ash x n)) -1 1)
  (test-call "64" (lambda (x n) (ash x n)) 32 1)
 
+ ;; lsh/immediate
+ (test-call "8589934592" (lambda (x) (ash x 33)) 1)
+
  (test-call "-2" (lambda (x) (ash x 1)) -1)
  (test-call "-1" (lambda (x) (ash x -1)) -1)
 

@@ -1287,7 +1287,8 @@
                     (call $s64->scm))
                   `((i64.const ,y)
                     (call $lsh)))
-                 `((i64.const ,y)
+                 `(,(local.get x)
+                   (i64.const ,y)
                    (call $lsh))))
 
             ;; Arithmetic on real numbers.
