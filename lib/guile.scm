@@ -2218,6 +2218,51 @@
         (string-append (make-string k char)
                        (substring str start end))))))
 
+  (define* (string-index s char-pred #:optional
+                         (start 0) (end (string-length s)))
+    (let ((char-pred
+           (match char-pred
+             ((? char?) (lambda (c) (char=? c char-pred)))
+             ((? procedure?) char-pred))))
+      (let lp ((i 0)
+               (sl (string->list (substring s start end))))
+        (match sl
+          (() #f)
+          ((c . rest)
+           (if (char-pred c) i (lp (1+ i) rest)))))))
+
+  (define (%string-prefix? s1 s2 start1 end1 start2 end2 string-equal?)
+    (let ((k (- end1 start1)))
+      (and (<= k (- end2 start2))
+           (string-equal? (substring s1 start1 end1)
+                          (substring s2 start2 (+ start2 k))))))
+
+  (define* (string-prefix? s1 s2 #:optional
+                           (start1 0) (end1 (string-length s1))
+                           (start2 0) (end2 (string-length s2)))
+    (%string-prefix? s1 s2 start1 end1 start2 end2 string=?))
+
+  (define* (string-prefix-ci? s1 s2 #:optional
+                              (start1 0) (end1 (string-length s1))
+                              (start2 0) (end2 (string-length s2)))
+    (%string-prefix? s1 s2 start1 end1 start2 end2 string-ci=?))
+
+  (define (%string-suffix? s1 s2 start1 end1 start2 end2 string-equal?)
+    (let ((k (- end1 start1)))
+      (and (<= k (- end2 start2))
+           (string-equal? (substring s1 start1 end1)
+                          (substring s2 (- end2 k) end2)))))
+
+  (define* (string-suffix? s1 s2 #:optional
+                           (start1 0) (end1 (string-length s1))
+                           (start2 0) (end2 (string-length s2)))
+    (%string-suffix? s1 s2 start1 end1 start2 end2 string=?))
+
+  (define* (string-suffix-ci? s1 s2 #:optional
+                              (start1 0) (end1 (string-length s1))
+                              (start2 0) (end2 (string-length s2)))
+    (%string-suffix? s1 s2 start1 end1 start2 end2 string-ci=?))
+
   (define (last-pair l)
     (match l
       ((_ . (and l (_ . _))) (last-pair l))
@@ -2504,49 +2549,4 @@ Each call is of the form @code{(proc key value)}."
          ('doubly-weak (raise (make-unimplemented-error 'hash-for-each)))))))
 
   (define (hash-for-each-handle proc table)
-    (raise (make-unimplemented-error 'hash-for-each-handle)))
-
-  (define* (string-index s char-pred #:optional
-                         (start 0) (end (string-length s)))
-    (let ((char-pred
-           (match char-pred
-             ((? char?) (lambda (c) (char=? c char-pred)))
-             ((? procedure?) char-pred))))
-      (let lp ((i 0)
-               (sl (string->list (substring s start end))))
-        (match sl
-          (() #f)
-          ((c . rest)
-           (if (char-pred c) i (lp (1+ i) rest)))))))
-
-  (define (%string-prefix? s1 s2 start1 end1 start2 end2 string-equal?)
-    (let ((k (- end1 start1)))
-      (and (<= k (- end2 start2))
-           (string-equal? (substring s1 start1 end1)
-                          (substring s2 start2 (+ start2 k))))))
-
-  (define* (string-prefix? s1 s2 #:optional
-                           (start1 0) (end1 (string-length s1))
-                           (start2 0) (end2 (string-length s2)))
-    (%string-prefix? s1 s2 start1 end1 start2 end2 string=?))
-
-  (define* (string-prefix-ci? s1 s2 #:optional
-                              (start1 0) (end1 (string-length s1))
-                              (start2 0) (end2 (string-length s2)))
-    (%string-prefix? s1 s2 start1 end1 start2 end2 string-ci=?))
-
-  (define (%string-suffix? s1 s2 start1 end1 start2 end2 string-equal?)
-    (let ((k (- end1 start1)))
-      (and (<= k (- end2 start2))
-           (string-equal? (substring s1 start1 end1)
-                          (substring s2 (- end2 k) end2)))))
-
-  (define* (string-suffix? s1 s2 #:optional
-                           (start1 0) (end1 (string-length s1))
-                           (start2 0) (end2 (string-length s2)))
-    (%string-suffix? s1 s2 start1 end1 start2 end2 string=?))
-
-  (define* (string-suffix-ci? s1 s2 #:optional
-                              (start1 0) (end1 (string-length s1))
-                              (start2 0) (end2 (string-length s2)))
-    (%string-suffix? s1 s2 start1 end1 start2 end2 string-ci=?)))
+    (raise (make-unimplemented-error 'hash-for-each-handle))))
