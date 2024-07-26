@@ -1271,7 +1271,6 @@
     string-ci>=
     string-compare
     string-compare-ci
-    string-concatenate-reverse
     string-concatenate-reverse/shared
     string-concatenate/shared
     string-contains
@@ -1798,6 +1797,7 @@
           string-ci>=?
           string-ci>?
           string-concatenate
+          string-concatenate-reverse
           string-copy
           string-copy!
           string-downcase
@@ -2199,6 +2199,13 @@
             ((str . rest) (cons* str delimiter (lp rest)))))))))
 
   (define substring/shared substring)
+
+  (define* (string-concatenate-reverse strs #:optional final end)
+    (string-concatenate
+     (reverse
+      (if final
+          (cons (if end (substring final 0 end) final) strs)
+          strs))))
 
   (define (last-pair l)
     (match l
