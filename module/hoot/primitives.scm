@@ -74,6 +74,7 @@
                 #:select
                 (make-bytevector
                  bytevector?
+                 bytevector-copy!
                  bytevector-length
                  bytevector-u8-ref bytevector-u8-set!
                  bytevector-s8-ref bytevector-s8-set!
@@ -238,6 +239,7 @@
    (hashv . guile:hashv)
    (hash . guile:hash)
    (make-bytevector . guile:make-bytevector)
+   (bytevector-copy! . guile:bytevector-copy!)
    (string->list . guile:string->list)
 
    ;; R7RS control

@@ -977,39 +977,50 @@
   (define (bytevector-append . args)
     (bytevector-concatenate args))
 
-  (define* (bytevector-copy x #:optional (start 0) (end (bytevector-length x)))
-    (check-type x bytevector? 'bytevector-copy)
-    (check-range start 0 (bytevector-length x) 'bytevector-copy)
-    (check-range end start (bytevector-length x) 'bytevector-copy)
-    (%inline-wasm
-     '(func (param $src (ref $bytevector)) (param $start i32) (param $end i32)
-            (result (ref eq))
-            (local $i0 i32)
-            (local $vu0 (ref $raw-bytevector))
-            (local.set $i0 (i32.sub (local.get $end) (local.get $start)))
-            (local.set $vu0 (array.new_default $raw-bytevector (local.get $i0)))
-            (array.copy $raw-bytevector $raw-bytevector
-                        (local.get $vu0) (i32.const 0)
-                        (struct.get $bytevector $vals (local.get $src))
-                        (local.get $start) (local.get $i0))
-            (struct.new $bytevector (i32.const 0) (local.get $vu0)))
-     x start end))
+  (cond-expand
+   (guile-vm
+    (define* (bytevector-copy x #:optional (start 0) (end (bytevector-length x)))
+      (let* ((len (- end start))
+             (new (make-bytevector len)))
+        (guile:bytevector-copy! x start new 0 len)
+        new))
+    (define* (bytevector-copy! to at from #:optional
+                               (start 0) (end (bytevector-length from)))
+      (guile:bytevector-copy! from start to at (- end start))))
+   (hoot
+    (define* (bytevector-copy x #:optional (start 0) (end (bytevector-length x)))
+      (check-type x bytevector? 'bytevector-copy)
+      (check-range start 0 (bytevector-length x) 'bytevector-copy)
+      (check-range end start (bytevector-length x) 'bytevector-copy)
+      (%inline-wasm
+       '(func (param $src (ref $bytevector)) (param $start i32) (param $end i32)
+              (result (ref eq))
+              (local $i0 i32)
+              (local $vu0 (ref $raw-bytevector))
+              (local.set $i0 (i32.sub (local.get $end) (local.get $start)))
+              (local.set $vu0 (array.new_default $raw-bytevector (local.get $i0)))
+              (array.copy $raw-bytevector $raw-bytevector
+                          (local.get $vu0) (i32.const 0)
+                          (struct.get $bytevector $vals (local.get $src))
+                          (local.get $start) (local.get $i0))
+              (struct.new $bytevector (i32.const 0) (local.get $vu0)))
+       x start end))
 
-  (define* (bytevector-copy! to at from #:optional
-                             (start 0) (end (bytevector-length from)))
-    ;; FIXME: check that `to` is mutable
-    (check-type to bytevector? 'bytevector-copy!)
-    (check-range at 0 (bytevector-length to) 'bytevector-copy!)
-    (check-type from bytevector? 'bytevector-copy!)
-    (check-range start 0 (bytevector-length from) 'bytevector-copy!)
-    (check-range end start (bytevector-length from) 'bytevector-copy!)
-    (%inline-wasm
-     '(func (param $to (ref $mutable-bytevector)) (param $at i32)
-            (param $from (ref $bytevector)) (param $start i32) (param $end i32)
-            (array.copy $raw-bytevector $raw-bytevector
-                        (struct.get $mutable-bytevector $vals (local.get $to))
-                        (local.get $at)
-                        (struct.get $bytevector $vals (local.get $from))
-                        (local.get $start)
-                        (i32.sub (local.get $end) (local.get $start))))
-     to at from start end)))
+    (define* (bytevector-copy! to at from #:optional
+                               (start 0) (end (bytevector-length from)))
+      ;; FIXME: check that `to` is mutable
+      (check-type to bytevector? 'bytevector-copy!)
+      (check-range at 0 (bytevector-length to) 'bytevector-copy!)
+      (check-type from bytevector? 'bytevector-copy!)
+      (check-range start 0 (bytevector-length from) 'bytevector-copy!)
+      (check-range end start (bytevector-length from) 'bytevector-copy!)
+      (%inline-wasm
+       '(func (param $to (ref $mutable-bytevector)) (param $at i32)
+              (param $from (ref $bytevector)) (param $start i32) (param $end i32)
+              (array.copy $raw-bytevector $raw-bytevector
+                          (struct.get $mutable-bytevector $vals (local.get $to))
+                          (local.get $at)
+                          (struct.get $bytevector $vals (local.get $from))
+                          (local.get $start)
+                          (i32.sub (local.get $end) (local.get $start))))
+       to at from start end)))))
