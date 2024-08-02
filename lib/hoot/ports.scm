@@ -642,7 +642,7 @@
           (call-with-values (lambda ()
                               (%fill-input port (%port-read-buffer port) len))
             (lambda (buf avail)
-              (when (< len avail)
+              (when (< avail len)
                 (error "decoding error: partial utf-8 sequence"))
               (match buf
                 (#(bv cur end has-eof?)
@@ -677,7 +677,7 @@
           (call-with-values (lambda ()
                               (%fill-input port (%port-read-buffer port) len))
             (lambda (buf avail)
-              (when (< len avail)
+              (when (< avail len)
                 (error "decoding error: partial utf-8 sequence"))
               (match buf
                 (#(bv cur end has-eof?)
