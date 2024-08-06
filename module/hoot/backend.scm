@@ -2291,19 +2291,6 @@
                 `((local.get $nargs)
                   (i32.const ,(add-closure count))
                   (,test)))
-              (define (branch-on-arity-mismatch checks)
-                `(,@checks
-                  (if #f ,void-block-type
-                      ,(if kalt
-                           (do-branch label kalt ctx)
-                           `(,(match func-name
-                                (#f '(ref.null string))
-                                (name
-                                 `(string.const
-                                   ,(symbol->string func-name))))
-                             (local.get $arg0)
-                             (return_call $raise-arity-error)))
-                      ())))
               (define compute-npos
                 (cond
                  ((and (not allow-other-keys?) (null? kw))
@@ -2319,18 +2306,31 @@
                     (i32.const ,(add-closure nreq))
                     (call $compute-npositional/kwargs)
                     (local.set $npos)))))
-              (define check-arity
+              (define (check-arity body)
+                (define (branch-on-arity-mismatch checks)
+                  `(,@checks
+                    (if #f ,void-block-type
+                        ,(if kalt
+                             (do-branch label kalt ctx)
+                             `(,(match func-name
+                                  (#f '(ref.null string))
+                                  (name
+                                   `(string.const
+                                     ,(symbol->string func-name))))
+                               (local.get $arg0)
+                               (return_call $raise-arity-error)))
+                        ,body)))
                 (cond
                  (elide-arity-check?
                   (unless (zero? nopt)
                     (error "unexpected optargs with unchecked arity"))
                   (unless (null? kw)
                     (error "unexpected kwargs with unchecked arity"))
-                  '())
+                  body)
                  ((or allow-other-keys? (pair? kw))
                   (define (maybe-branch-on-arity-mismatch checks)
                     (if (null? checks)
-                        '()
+                        body
                         (branch-on-arity-mismatch checks)))
                   (define (prepend-nreq-check checks)
                     (if (zero? nreq)
@@ -2359,7 +2359,7 @@
                       '())))))
                  (rest
                   (if (zero? nreq)
-                      '()
+                      body
                       (branch-on-arity-mismatch
                        (check-nargs nreq 'i32.lt_u))))
                  ((zero? nopt)
@@ -2531,14 +2531,14 @@
                             ;; Otherwise, fall through: we're done.
                             ())))))))
               `(,@compute-npos
-                ,@check-arity
-                ,@clamp-npos
-                ,@init-req
-                ,@init-opt
-                ,@init-rest
-                ,@init-kw
-                ,@parse-kw
-                ,@(do-branch label kbody ctx)))))))
+                ,@(check-arity
+                   `(,@clamp-npos
+                     ,@init-req
+                     ,@init-opt
+                     ,@init-rest
+                     ,@init-kw
+                     ,@parse-kw
+                     ,@(do-branch label kbody ctx)))))))))
       (define (emit-cont label ctx)
         (match (intmap-ref cps label)
           (($ $kargs names vars term)
