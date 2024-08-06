@@ -45,7 +45,7 @@
 
 (define (run-v8 . args)
   (let* ((v8 (or %node %d8))
-         (pid (spawn %v8 (cons %v8 args))))
+         (pid (spawn v8 (cons v8 args))))
     (exit (status:exit-val (cdr (waitpid pid))))))
 
 (define (compile-expr expr)

@@ -44,8 +44,8 @@
      (lambda () (delete-file wasm-file-name)))))
 
 (define (run-v8 . args)
-  (let ((v8 (or %node %d8))
-        (pid (spawn %v8 (cons %v8 args))))
+  (let* ((v8 (or %node %d8))
+         (pid (spawn v8 (cons v8 args))))
     (exit (status:exit-val (cdr (waitpid pid))))))
 
 (define* (compile-and-run input-file #:key dump-cps? dump-wasm? emit-names?
