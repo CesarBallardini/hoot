@@ -109,6 +109,10 @@
     '((ref.null string)
       (i32.const 0)
       (i32.const 0)))
+  (define propagate-source
+    '((local.get $file)
+      (local.get $line)
+      (local.get $col)))
 
   (wat->wasm
    `((type $kvarargs
@@ -2596,7 +2600,9 @@
                                             (local.get $x)))
                           (unreachable))))))))
 
-     (func $slow-< (param $a (ref eq)) (param $b (ref eq)) (result i32)
+     (func $slow-< (param $a (ref eq)) (param $b (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result i32)
            ,(arith-cond
              'i32
              `((call $fixnum? (local.get $a))
@@ -2606,56 +2612,58 @@
                    (i32.lt_s (i31.get_s (ref.cast i31 (local.get $a)))
                              (i31.get_s (ref.cast i31 (local.get $b)))))
                  `((ref.test $bignum (local.get $b))
-                   (call $lt-fix-big
-                         (call $fixnum->i32 (ref.cast i31 (local.get $a)))
-                         (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))
+                   (return_call $lt-fix-big
+                                (call $fixnum->i32 (ref.cast i31 (local.get $a)))
+                                (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))
                  `((ref.test $flonum (local.get $b))
                    (f64.lt (call $fixnum->f64 (ref.cast i31 (local.get $a)))
                            (call $flonum->f64 (ref.cast $flonum (local.get $b)))))
                  `((ref.test $fraction (local.get $b))
-                   (call $slow-<
-                         (call $mul
-                               (local.get $a)
-                               (struct.get $fraction $denom
-                                           (ref.cast $fraction (local.get $b))))
-                         (struct.get $fraction $num
-                                     (ref.cast $fraction (local.get $b)))))
+                   (return_call $slow-<
+                                (call $mul
+                                      (local.get $a)
+                                      (struct.get $fraction $denom
+                                                  (ref.cast $fraction (local.get $b))))
+                                (struct.get $fraction $num
+                                            (ref.cast $fraction (local.get $b)))
+                                ,@propagate-source))
                  `(else
                    (call $raise-type-error
                          (string.const "<")
                          (string.const "b")
                          (local.get $b)
-                         ,@no-source)
+                         ,@propagate-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
                  'i32
                  `((call $fixnum? (local.get $b))
-                   (call $lt-big-fix
-                         (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
-                         (call $fixnum->i32 (ref.cast i31 (local.get $b)))))
+                   (return_call $lt-big-fix
+                                (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
+                                (call $fixnum->i32 (ref.cast i31 (local.get $b)))))
                  `((ref.test $bignum (local.get $b))
-                   (call $lt-big-big
-                         (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
-                         (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))
+                   (return_call $lt-big-big
+                                (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
+                                (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))
                  `((ref.test $flonum (local.get $b))
-                   (call $lt-big-flo
-                         (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
-                         (struct.get $flonum $val (ref.cast $flonum (local.get $b)))))
+                   (return_call $lt-big-flo
+                                (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
+                                (struct.get $flonum $val (ref.cast $flonum (local.get $b)))))
                  `((ref.test $fraction (local.get $b))
-                   (call $slow-<
-                         (call $mul
-                               (local.get $a)
-                               (struct.get $fraction $denom
-                                           (ref.cast $fraction (local.get $b))))
-                         (struct.get $fraction $num
-                                     (ref.cast $fraction (local.get $b)))))
+                   (return_call $slow-<
+                                (call $mul
+                                      (local.get $a)
+                                      (struct.get $fraction $denom
+                                                  (ref.cast $fraction (local.get $b))))
+                                (struct.get $fraction $num
+                                            (ref.cast $fraction (local.get $b)))
+                                ,@propagate-source))
                  `(else
                    (call $raise-type-error
                          (string.const "<")
                          (string.const "b")
                          (local.get $b)
-                         ,@no-source)
+                         ,@propagate-source)
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
@@ -2664,9 +2672,9 @@
                    (f64.lt (struct.get $flonum $val (ref.cast $flonum (local.get $a)))
                            (call $fixnum->f64 (ref.cast i31 (local.get $b)))))
                  `((ref.test $bignum (local.get $b))
-                   (call $lt-flo-big
-                         (struct.get $flonum $val (ref.cast $flonum (local.get $a)))
-                         (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))
+                   (return_call $lt-flo-big
+                                (struct.get $flonum $val (ref.cast $flonum (local.get $a)))
+                                (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))
                  `((ref.test $flonum (local.get $b))
                    (f64.lt (struct.get $flonum $val (ref.cast $flonum (local.get $a)))
                            (struct.get $flonum $val (ref.cast $flonum (local.get $b)))))
@@ -2683,16 +2691,17 @@
                        (f64.lt (call $flonum->f64
                                      (ref.cast $flonum (local.get $a)))
                                (f64.const 0)))
-                     '(else
-                       (call $slow-<
-                             (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $a))))
-                             (local.get $b)))))
+                     `(else
+                       (return_call $slow-<
+                                    (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $a))))
+                                    (local.get $b)
+                                    ,@propagate-source))))
                  `(else
                    (call $raise-type-error
                          (string.const "<")
                          (string.const "b")
                          (local.get $b)
-                         ,@no-source)
+                         ,@propagate-source)
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
@@ -2700,13 +2709,14 @@
                  `((i32.or (call $fixnum? (local.get $b))
                            (i32.or (ref.test $bignum (local.get $b))
                                    (ref.test $fraction (local.get $b))))
-                   (call $slow-<
-                         (struct.get $fraction $num
-                                     (ref.cast $fraction (local.get $a)))
-                         (call $mul
-                               (local.get $b)
-                               (struct.get $fraction $denom
-                                           (ref.cast $fraction (local.get $a))))))
+                   (return_call $slow-<
+                                (struct.get $fraction $num
+                                            (ref.cast $fraction (local.get $a)))
+                                (call $mul
+                                      (local.get $b)
+                                      (struct.get $fraction $denom
+                                                  (ref.cast $fraction (local.get $a))))
+                                ,@propagate-source))
                  `((ref.test $flonum (local.get $b))
                    ,(arith-cond
                      'i32
@@ -2720,25 +2730,26 @@
                        (f64.lt (f64.const 0)
                                (call $flonum->f64
                                      (ref.cast $flonum (local.get $b)))))
-                     '(else
-                       (call $slow-<
-                             (local.get $a)
-                             (call $f64->exact
-                                   (call $flonum->f64
-                                         (ref.cast $flonum (local.get $b))))))))
+                     `(else
+                       (return_call $slow-<
+                                    (local.get $a)
+                                    (call $f64->exact
+                                          (call $flonum->f64
+                                                (ref.cast $flonum (local.get $b))))
+                                    ,@propagate-source))))
                  `(else
                    (call $raise-type-error
                          (string.const "<")
                          (string.const "b")
                          (local.get $b)
-                         ,@no-source)
+                         ,@propagate-source)
                    (unreachable))))
              `(else
                (call $raise-type-error
                      (string.const "<")
                      (string.const "a")
                      (local.get $a)
-                     ,@no-source)
+                     ,@propagate-source)
                (unreachable))))
 
      (func $slow-<= (param $a (ref eq)) (param $b (ref eq)) (result i32)

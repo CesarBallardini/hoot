@@ -1957,7 +1957,7 @@
 
           (_ (error "unexpected expression" exp))))
 
-      (define (compile-test op param args)
+      (define (compile-test src op param args)
         (match (vector op param args)
           ;; Immediate type tag predicates.
           (#('fixnum? #f (a))
@@ -2071,7 +2071,7 @@
                                             '((local.get $i0)
                                               (local.get $i1)
                                               (i32.lt_s))
-                                            '((call $slow-<))))
+                                            `(,@(push-exception-source src) (call $slow-<))))
           (#('<= #f (a b))
            (compile-fixnum-fixnum-fast-path a b i32-block-type
                                             '((local.get $i0)
@@ -2266,7 +2266,7 @@
              (($ $kreceive ($ $arity req () rest () #f) kargs)
               (error "kreceive should be tailified away"))))
           (($ $branch kf kt src op param args)
-           `(,@(compile-test op param args)
+           `(,@(compile-test src op param args)
              (if #f ,void-block-type
                  ,(do-branch label kt (push-if ctx))
                  ,(do-branch label kf (push-if ctx)))))
