@@ -58,6 +58,10 @@
           &origin make-exception-with-origin exception-with-origin?
           exception-origin
 
+          &source make-exception-with-source exception-with-source?
+          exception-source-file exception-source-line
+          exception-source-column
+
           &lexical make-lexical-violation lexical-violation?
 
           &i/o make-i/o-error i/o-error?
@@ -194,6 +198,12 @@ object @var{exception}."
     make-exception-with-origin
     exception-with-origin?
     (origin exception-origin))
+  (define-exception-type &source &exception
+    make-exception-with-source
+    exception-with-source?
+    (file exception-source-file)
+    (line exception-source-line)
+    (column exception-source-column))
   (define-exception-type &lexical &violation
     make-lexical-violation
     lexical-violation?)
@@ -294,6 +304,9 @@ object @var{exception}."
                          "keyword missing an argument")
                         (make-exception-with-irritants (list kw))))
 
+      (define (annotate-with-source exn file line column)
+        (make-exception exn (make-exception-with-source file line column)))
+
       (define-syntax-rule (initialize-globals (global type proc) ...)
         (%inline-wasm
          '(func (param global type) ...
@@ -319,5 +332,6 @@ object @var{exception}."
        ($make-invalid-keyword-error make-invalid-keyword-error)
        ($make-unrecogized-keyword-error make-unrecognized-keyword-error)
        ($make-missing-keyword-argument-error
-        make-missing-keyword-argument-error))))
+        make-missing-keyword-argument-error)
+       ($annotate-with-source annotate-with-source))))
    (else)))

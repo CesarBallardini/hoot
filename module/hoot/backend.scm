@@ -428,6 +428,10 @@
         (match (intmap-ref cps kfun)
           (($ $kfun src meta self ktail kentry)
            (assq-ref meta 'name))))
+      (define func-source
+        (match (intmap-ref cps kfun)
+          (($ $kfun src meta self ktail kentry)
+           src)))
       (define used-vars (compute-used-vars cps))
       (define (var-used? var) (intset-ref used-vars var))
       (define preds (compute-predecessors cps kfun))
@@ -2138,30 +2142,48 @@
              (f64.const 0)
              (f64.eq)))))
 
+      (define (push-exception-source src)
+        (match src
+          ((or #f #(#f #f #f))
+           `((ref.null string)
+             (i32.const 0)
+             (i32.const 0)))
+          (#(file line col)
+           `(,(if (string? file)
+                  `(string.const ,file)
+                  '(ref.null string))
+             (i32.const ,(logand #xffffFFFF (1+ line)))
+             (i32.const ,(logand #xffffFFFF col))))))
+
       (define (compile-throw src op param args)
         (match (vector op param args)
           (#('raise-type-error #(subr pos what) (val))
            `((string.const ,subr)
              (string.const ,what)
              ,(local.get val)
+             ,@(push-exception-source src)
              (return_call $raise-type-error)))
           (#('raise-range-error #(subr pos) (val))
            `((string.const ,subr)
              ,(local.get val)
+             ,@(push-exception-source src)
              (return_call $raise-range-error)))
           (#('raise-arity-error #(subr) (val))
            `(,(if subr
                   `(string.const ,subr)
                   '(ref.null string))
              ,(local.get val)
+             ,@(push-exception-source src)
              (return_call $raise-arity-error)))
           (#('raise-unbound-error #(subr) (val))
            `((string.const ,subr)
              ,(local.get val)
+             ,@(push-exception-source src)
              (return_call $raise-unbound-error)))
           (#('raise-exception #f (exn))
            `(,(local.get exn)
-             (return_call $raise-exception)))))
+             ,@(push-exception-source src)
+             (return_call $raise-exception-with-annotation)))))
 
       ;; See "Beyond Relooper: Recursive Translation of Unstructured
       ;; Control Flow to Structured Control Flow", Norman Ramsey, ICFP
@@ -2318,6 +2340,7 @@
                                    `(string.const
                                      ,(symbol->string func-name))))
                                (local.get $arg0)
+                               ,@(push-exception-source func-source)
                                (return_call $raise-arity-error)))
                         ,body)))
                 (cond
@@ -2460,7 +2483,8 @@
                              (if #f ,void-block-type
                                  ,(if rest
                                       '((br $next))
-                                      '((local.get $s0)
+                                      `((local.get $s0)
+                                        ,@(push-exception-source func-source)
                                         (call $raise-invalid-keyword-error)))
                                  ())
                              ;; Determine which keyword it corresponds
@@ -2486,6 +2510,7 @@
                                    (i32.eq)
                                    (if #f ,void-block-type
                                        ((local.get $s0)
+                                        ,@(push-exception-source func-source)
                                         (call $raise-unrecognized-keyword-error))
                                        ()))))
                              ;; At this point the kw is recognized.
@@ -2500,6 +2525,7 @@
                              (i32.eq)
                              (if #f ,void-block-type
                                  ((local.get $s0)
+                                  ,@(push-exception-source func-source)
                                   (call $raise-missing-keyword-argument-error))
                                  ())
                              ;; Get the argument.

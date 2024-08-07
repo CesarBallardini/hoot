@@ -105,6 +105,11 @@
   (define vtable-nfields (length vtable-fields))
   (define max-struct-nfields* (max max-struct-nfields vtable-nfields))
 
+  (define no-source
+    '((ref.null string)
+      (i32.const 0)
+      (i32.const 0)))
+
   (wat->wasm
    `((type $kvarargs
            (func (param $nargs i32)
@@ -409,14 +414,16 @@
                        (drop)
                        (call $raise-range-error
                              (string.const "struct-ref")
-                             (local.get $arg2))
+                             (local.get $arg2)
+                             ,@no-source)
                        (unreachable))
                 (local.set $val))
                (else
                 (call $raise-type-error
                       (string.const "struct-ref")
                       (string.const "idx")
-                      (local.get $arg2))
+                      (local.get $arg2)
+                      ,@no-source)
                 (unreachable)))
            (i32.const 1)
            (local.get $val)
@@ -437,6 +444,11 @@
                             (ref.i31 (i32.const 1))
                             (struct.get $proc $func (global.get $raise-exception))))
 
+     (func $raise-exception-with-annotation (param $exn (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           ;; FIXME: Annotate the exception.
+           (return_call $raise-exception (local.get $exn)))
+
      (func $raise-returned-value
            (param $nargs i32)
            (param $arg0 (ref eq)) (param $arg1 (ref eq)) (param $arg2 (ref eq))
@@ -452,10 +464,13 @@
                       (i32.sub (global.get $ret-sp) (i32.const 1))
                       (ref.func $raise-returned-value)))
 
+     ;; FIXME: In all of these, we need to plumb $file, $line, and $col
+     ;; to $annotate-with-source.
      (func $raise-type-error
            (param $subr (ref string))
            (param $what (ref string))
            (param $val (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
            (call $push-raise-returned-value)
            (global.set $arg3 (struct.new $string (i32.const 0)
                                          (local.get $what)))
@@ -471,6 +486,7 @@
      (func $raise-range-error
            (param $subr (ref string))
            (param $val (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
            (call $push-raise-returned-value)
            (global.set $arg3 (ref.i31 (i32.const 1)))
            (global.set $arg4 (local.get $val))
@@ -485,6 +501,7 @@
      (func $raise-arity-error
            (param $subr (ref null string))
            (param $val (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
            (call $push-raise-returned-value)
            (return_call_ref $kvarargs
                             (i32.const 3)
@@ -500,6 +517,7 @@
                                         (global.get $make-arity-error))))
 
      (func $raise-invalid-keyword-error (param $kw (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
            (call $push-raise-returned-value)
            (return_call_ref
             $kvarargs
@@ -512,6 +530,7 @@
            (unreachable))
 
      (func $raise-unrecognized-keyword-error (param $kw (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
            (call $push-raise-returned-value)
            (return_call_ref
             $kvarargs
@@ -524,6 +543,7 @@
            (unreachable))
 
      (func $raise-missing-keyword-argument-error (param $kw (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
            (call $push-raise-returned-value)
            (return_call_ref
             $kvarargs
@@ -537,6 +557,7 @@
 
      (func $raise-runtime-error-with-message
            (param $message (ref string))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
            (call $push-raise-returned-value)
            (return_call_ref $kvarargs
                             (i32.const 2)
@@ -551,6 +572,7 @@
      (func $raise-runtime-error-with-message+irritants
            (param $message (ref string))
            (param $irritants (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
            (call $push-raise-returned-value)
            (return_call_ref $kvarargs
                             (i32.const 3)
@@ -1632,7 +1654,8 @@
                         (struct.new $pair
                                     (i32.const 0)
                                     (local.get $tag)
-                                    (ref.i31 (i32.const 13)))))))
+                                    (ref.i31 (i32.const 13)))
+                        ,@no-source))))
            (unreachable))
 
      (func $rewind
@@ -2112,7 +2135,8 @@
                (then
                 (return_call $raise-arity-error
                              (string.const "abort-to-prompt")
-                             (global.get $abort-to-prompt-primitive))))
+                             (global.get $abort-to-prompt-primitive)
+                             ,@no-source)))
            ;; $arg0 is the closure, $arg1 is tag, and the values are in
            ;; $arg2 and up, which we collect to a rest list.
            (return_call $unwind-to-prompt (local.get $arg1)
@@ -2267,7 +2291,8 @@
                  (struct.new $pair
                              (i32.const 0)
                              (local.get $tail)
-                             (ref.i31 (i32.const 13)))))
+                             (ref.i31 (i32.const 13)))
+                 ,@no-source))
      (func $get-callee-code (param $callee (ref eq)) (result (ref $kvarargs))
            (call $die (string.const "$get-callee-code") (local.get $callee))
            (unreachable))
@@ -2279,7 +2304,8 @@
                (then
                 (return_call $raise-arity-error
                              (string.const "apply")
-                             (global.get $apply-primitive))))
+                             (global.get $apply-primitive)
+                             ,@no-source)))
            (local.set $arg0 (local.get $arg1))
            (local.set $args
                       (if (ref eq)
@@ -2530,11 +2556,12 @@
                                            (ref.cast $fraction (local.get $b))))
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "<")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -2559,11 +2586,12 @@
                                            (ref.cast $fraction (local.get $b))))
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "<")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
@@ -2595,11 +2623,12 @@
                        (call $slow-<
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $a))))
                              (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "<")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
@@ -2633,17 +2662,19 @@
                              (call $f64->exact
                                    (call $flonum->f64
                                          (ref.cast $flonum (local.get $b))))))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "<")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "<")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $slow-<= (param $a (ref eq)) (param $b (ref eq)) (result i32)
@@ -2670,11 +2701,12 @@
                                            (ref.cast $fraction (local.get $b))))
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "<=")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -2699,11 +2731,12 @@
                                            (ref.cast $fraction (local.get $b))))
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "<=")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
@@ -2735,11 +2768,12 @@
                        (call $slow-<=
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $a))))
                              (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "<=")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
@@ -2771,17 +2805,19 @@
                        (call $slow-<=
                              (local.get $a)
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $b))))))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "<=")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "<=")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $slow-= (param $a (ref eq)) (param $b (ref eq)) (result i32)
@@ -2808,11 +2844,12 @@
                                            (ref.cast $fraction (local.get $b))))
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "=")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -2837,11 +2874,12 @@
                                            (ref.cast $fraction (local.get $b))))
                          (struct.get $fraction $num
                                      (ref.cast $fraction (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "=")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
@@ -2873,11 +2911,12 @@
                        (call $slow-=
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $a))))
                              (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "=")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
@@ -2909,17 +2948,19 @@
                        (call $slow-=
                              (local.get $a)
                              (call $f64->exact (call $flonum->f64 (ref.cast $flonum (local.get $b))))))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "=")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "=")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $heap-numbers-equal? (param $a (ref eq)) (param $b (ref eq))
@@ -3146,7 +3187,8 @@
                      (ref.i31 (i32.const 0)))
                (then
                 (call $raise-runtime-error-with-message
-                              (string.const "division by zero"))))
+                      (string.const "division by zero")
+                      ,@no-source)))
            (if (call $negative-integer? (struct.get $fraction $denom (local.get $a)))
                (then (local.set $a
                                 (struct.new $fraction
@@ -3943,11 +3985,12 @@
                    (return (call $add-complex-fixnum
                                  (ref.cast $complex (local.get $b))
                                  (ref.cast i31 (local.get $a)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "+")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -3980,11 +4023,12 @@
                    (return (call $add-complex-bignum
                                  (ref.cast $complex (local.get $b))
                                  (ref.cast $bignum (local.get $a)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "+")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
@@ -4018,11 +4062,12 @@
                    (return (call $add-complex-flonum
                                  (ref.cast $complex (local.get $b))
                                  (ref.cast $flonum (local.get $a)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "+")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
@@ -4050,11 +4095,12 @@
                    (return (call $add-complex-fracnum
                                  (ref.cast $complex (local.get $b))
                                  (ref.cast $fraction (local.get $a)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "+")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $complex (local.get $a))
                ,(arith-cond
@@ -4078,17 +4124,19 @@
                    (return (call $add-complex-complex
                                  (ref.cast $complex (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "+")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "+")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $sub (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4122,11 +4170,12 @@
                    (return (call $sub-fixnum-complex
                                  (ref.cast i31 (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "-")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4158,11 +4207,12 @@
                    (return (call $sub-bignum-complex
                                  (ref.cast $bignum (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "-")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
@@ -4196,11 +4246,12 @@
                    (return (call $sub-flonum-complex
                                  (ref.cast $flonum (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "-")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
@@ -4229,11 +4280,12 @@
                    (return (call $sub-fracnum-complex
                                  (ref.cast $fraction (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "-")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $complex (local.get $a))
                ,(arith-cond
@@ -4257,17 +4309,19 @@
                    (return (call $sub-complex-complex
                                  (ref.cast $complex (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "-")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "-")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $mul (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4301,11 +4355,12 @@
                    (return (call $mul-complex-fixnum
                                  (ref.cast $complex (local.get $b))
                                  (ref.cast i31 (local.get $a)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "*")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4337,11 +4392,12 @@
                    (return (call $mul-complex-bignum
                                  (ref.cast $complex (local.get $b))
                                  (ref.cast $bignum (local.get $a)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "*")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
@@ -4375,11 +4431,12 @@
                    (return (call $mul-complex-flonum
                                  (ref.cast $complex (local.get $b))
                                  (ref.cast $flonum (local.get $a)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "*")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
@@ -4407,11 +4464,12 @@
                    (return (call $mul-complex-fracnum
                                  (ref.cast $complex (local.get $b))
                                  (ref.cast $fraction (local.get $a)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "*")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $complex (local.get $a))
                ,(arith-cond
@@ -4435,17 +4493,19 @@
                    (return (call $mul-complex-complex
                                  (ref.cast $complex (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "*")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "*")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $div (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4478,11 +4538,12 @@
                    (return (call $div-fixnum-complex
                                  (ref.cast i31 (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "/")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4512,11 +4573,12 @@
                    (return (call $div-bignum-complex
                                  (ref.cast $bignum (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "/")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
@@ -4550,11 +4612,12 @@
                    (return (call $div-flonum-complex
                                  (ref.cast $flonum (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "/")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
@@ -4582,11 +4645,12 @@
                    (return (call $div-fracnum-complex
                                  (ref.cast $fraction (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "/")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $complex (local.get $a))
                ,(arith-cond
@@ -4610,17 +4674,19 @@
                    (return (call $div-complex-complex
                                  (ref.cast $complex (local.get $a))
                                  (ref.cast $complex (local.get $b)))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "/")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "/")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $quo (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4638,7 +4704,8 @@
                    (if (i32.eqz (local.get $b-i32))
                        (then
                         (call $raise-runtime-error-with-message
-                              (string.const "division by zero"))
+                              (string.const "division by zero")
+                              ,@no-source)
                         (unreachable)))
                    (local.set $a-i32
                               (i32.div_s (local.get $a-i32)
@@ -4665,7 +4732,7 @@
                                                          (call $fixnum->i32
                                                                (ref.cast i31 (local.get $a)))))
                                        (ref.cast $bignum (local.get $b))))))
-                 '((ref.test $flonum (local.get $b))
+                 `((ref.test $flonum (local.get $b))
                    (if (ref eq)
                        (call $flonum-integer? (local.get $b))
                        (then
@@ -4677,7 +4744,8 @@
                         (call $raise-type-error
                               (string.const "quotient")
                               (string.const "b")
-                              (local.get $b))
+                              (local.get $b)
+                              ,@no-source)
                         (unreachable))))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4695,7 +4763,7 @@
                                  (call $bignum-quo*
                                        (ref.cast $bignum (local.get $a))
                                        (ref.cast $bignum (local.get $b))))))
-                 '((ref.test $flonum (local.get $b))
+                 `((ref.test $flonum (local.get $b))
                    (if (ref eq)
                        (call $flonum-integer? (local.get $b))
                        (then
@@ -4707,7 +4775,8 @@
                         (call $raise-type-error
                               (string.const "quotient")
                               (string.const "b")
-                              (local.get $b))
+                              (local.get $b)
+                              ,@no-source)
                         (unreachable))))))
              `((ref.test $flonum (local.get $a))
                (if (ref eq)
@@ -4721,7 +4790,8 @@
                     (call $raise-type-error
                           (string.const "quotient")
                           (string.const "a")
-                          (local.get $a))
+                          (local.get $a)
+                          ,@no-source)
                     (unreachable))))))
 
      (func $rem (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4731,7 +4801,7 @@
              `((call $fixnum? (local.get $a))
                ,(arith-cond
                  ;; Adapted from the `rem' fixnum fast path in (hoot compile).
-                 '((call $fixnum? (local.get $b))
+                 `((call $fixnum? (local.get $b))
                    (local.set $a-i32
                               (call $fixnum->i32
                                     (ref.cast i31 (local.get $a))))
@@ -4741,7 +4811,8 @@
                    (if (i32.eqz (local.get $b-i32))
                        (then
                         (call $raise-runtime-error-with-message
-                              (string.const "division by zero"))
+                              (string.const "division by zero")
+                              ,@no-source)
                         (unreachable)))
                    (call $i32->fixnum
                          (i32.rem_s
@@ -4756,7 +4827,7 @@
                                                          (call $fixnum->i32
                                                                (ref.cast i31 (local.get $a)))))
                                        (ref.cast $bignum (local.get $b))))))
-                 '((ref.test $flonum (local.get $b))
+                 `((ref.test $flonum (local.get $b))
                    (if (ref eq)
                        (call $flonum-integer? (local.get $b))
                        (then
@@ -4768,7 +4839,8 @@
                         (call $raise-type-error
                               (string.const "remainder")
                               (string.const "b")
-                              (local.get $b))
+                              (local.get $b)
+                              ,@no-source)
                         (unreachable))))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4786,7 +4858,7 @@
                                  (call $bignum-rem*
                                        (ref.cast $bignum (local.get $a))
                                        (ref.cast $bignum (local.get $b))))))
-                 '((ref.test $flonum (local.get $b))
+                 `((ref.test $flonum (local.get $b))
                    (if (ref eq)
                        (call $flonum-integer? (local.get $b))
                        (then
@@ -4798,9 +4870,10 @@
                         (call $raise-type-error
                               (string.const "remainder")
                               (string.const "b")
-                              (local.get $b))
+                              (local.get $b)
+                              ,@no-source)
                         (unreachable))))))
-             '((ref.test $flonum (local.get $a))
+             `((ref.test $flonum (local.get $a))
                (if (ref eq)
                    (call $flonum-integer? (local.get $a))
                    (then
@@ -4812,7 +4885,8 @@
                     (call $raise-type-error
                           (string.const "remainder")
                           (string.const "a")
-                          (local.get $a))
+                          (local.get $a)
+                          ,@no-source)
                     (unreachable))))))
 
      (func $mod (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4823,7 +4897,7 @@
              `((call $fixnum? (local.get $a))
                ,(arith-cond
                  ;; Adapted from the `mod' fixnum fast path in (hoot compile).
-                 '((call $fixnum? (local.get $b))
+                 `((call $fixnum? (local.get $b))
                    (local.set $a-i32 (call $fixnum->i32
                                            (ref.cast i31 (local.get $a))))
                    (local.set $b-i32 (call $fixnum->i32
@@ -4831,7 +4905,8 @@
                    (if (i32.eqz (local.get $b-i32))
                        (then
                         (call $raise-runtime-error-with-message
-                              (string.const "division by zero"))
+                              (string.const "division by zero")
+                              ,@no-source)
                         (unreachable)))
                    (local.set $tem
                               (i32.rem_s (local.get $a-i32)
@@ -4855,7 +4930,7 @@
                                                          (call $fixnum->i32
                                                                (ref.cast i31 (local.get $a)))))
                                        (ref.cast $bignum (local.get $b))))))
-                 '((ref.test $flonum (local.get $b))
+                 `((ref.test $flonum (local.get $b))
                    (if (ref eq)
                        (call $flonum-integer? (local.get $b))
                        (then
@@ -4867,7 +4942,8 @@
                         (call $raise-type-error
                               (string.const "modulo")
                               (string.const "b")
-                              (local.get $b))
+                              (local.get $b)
+                              ,@no-source)
                         (unreachable))))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4885,7 +4961,7 @@
                                  (call $bignum-mod*
                                        (ref.cast $bignum (local.get $a))
                                        (ref.cast $bignum (local.get $b))))))
-                 '((ref.test $flonum (local.get $b))
+                 `((ref.test $flonum (local.get $b))
                    (if (ref eq)
                        (call $flonum-integer? (local.get $b))
                        (then
@@ -4897,9 +4973,10 @@
                         (call $raise-type-error
                               (string.const "modulo")
                               (string.const "b")
-                              (local.get $b))
+                              (local.get $b)
+                              ,@no-source)
                         (unreachable))))))
-             '((ref.test $flonum (local.get $a))
+             `((ref.test $flonum (local.get $a))
                (if (ref eq)
                    (call $flonum-integer? (local.get $a))
                    (then
@@ -4911,7 +4988,8 @@
                     (call $raise-type-error
                           (string.const "modulo")
                           (string.const "a")
-                          (local.get $a))
+                          (local.get $a)
+                          ,@no-source)
                     (unreachable))))))
 
      ;; Bitwise operators and shifts
@@ -4931,11 +5009,12 @@
                                      (call $bignum-logand-i32
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $b)))
                                            (call $fixnum->i32 (ref.cast i31 (local.get $a)))))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "logand")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -4957,13 +5036,15 @@
                    (call $raise-type-error
                          (string.const "logand")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "logand")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $logior (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -4981,11 +5062,12 @@
                                 (call $bignum-logior-i32
                                       (struct.get $bignum $val (ref.cast $bignum (local.get $b)))
                                       (call $fixnum->i32 (ref.cast i31 (local.get $a)))))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "logior")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -5007,13 +5089,15 @@
                    (call $raise-type-error
                          (string.const "logior")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "logior")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $logxor (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -5031,11 +5115,12 @@
                                      (call $bignum-logxor-i32
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $b)))
                                            (call $fixnum->i32 (ref.cast i31 (local.get $a)))))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "logxor")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -5057,13 +5142,15 @@
                    (call $raise-type-error
                          (string.const "logxor")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "logxor")
                      (string.const "a")
-                     (local.get $a))
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $logsub (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
@@ -5084,11 +5171,12 @@
                                      (call $i32-logsub-bignum
                                            (call $fixnum->i32 (ref.cast i31 (local.get $a)))
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $b)))))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "logsub")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
@@ -5106,17 +5194,19 @@
                                      (call $bignum-logsub-bignum
                                            (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
                                            (struct.get $bignum $val (ref.cast i31 (local.get $b)))))))
-                 '(else
+                 `(else
                    (call $raise-type-error
                          (string.const "logsub")
                          (string.const "b")
-                         (local.get $b))
+                         (local.get $b)
+                         ,@no-source)
                    (unreachable))))
-             '(else
+             `(else
                (call $raise-type-error
                      (string.const "logsub")
                      (string.const "b")
-                     (local.get $b))
+                     (local.get $b)
+                     ,@no-source)
                (unreachable))))
 
      (func $rsh (param $a (ref eq)) (param $b i64) (result (ref eq))
@@ -5129,10 +5219,12 @@
                                        (struct.get $bignum $val
                                                    (ref.cast $bignum (local.get $a)))
                                        (local.get $b)))))
-             '(else
-               (call $die
-                     (string.const "$rsh bad first arg")
-                     (local.get $a))
+             `(else
+               (call $raise-type-error
+                     (string.const "rsh")
+                     (string.const "first argument")
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $lsh (param $a (ref eq)) (param $b i64) (result (ref eq))
@@ -5151,10 +5243,12 @@
                                  (struct.get $bignum $val
                                              (ref.cast $bignum (local.get $a)))
                                  (local.get $b))))
-             '(else
-               (call $die
-                     (string.const "$lsh bad first arg")
-                     (local.get $a))
+             `(else
+               (call $raise-type-error
+                     (string.const "lsh")
+                     (string.const "first argument")
+                     (local.get $a)
+                     ,@no-source)
                (unreachable))))
 
      (func $inexact (param $x (ref eq)) (result (ref $flonum))
@@ -5449,7 +5543,8 @@
                (then
                 (return_call $raise-arity-error
                              (string.const "[parameter conversion result]")
-                             (ref.i31 (i32.const 1)))))
+                             (ref.i31 (i32.const 1))
+                             ,@no-source)))
            (global.set $scm-sp (i32.sub (global.get $scm-sp) (i32.const 1)))
            (local.set $fluid
                       (ref.cast $fluid
@@ -5483,7 +5578,8 @@
                (then
                 (return_call $raise-arity-error
                              (string.const "[parameter]")
-                             (local.get $arg0))))
+                             (local.get $arg0)
+                             ,@no-source)))
            (global.set $scm-sp (i32.add (global.get $scm-sp) (i32.const 1)))
            (call $maybe-grow-scm-stack)
            (global.set $ret-sp (i32.add (global.get $ret-sp) (i32.const 1)))
@@ -5572,6 +5668,8 @@
      (global ,@(maybe-import '$make-unrecogized-keyword-error) (mut (ref $proc))
              ,@maybe-init-proc)
      (global ,@(maybe-import '$make-missing-keyword-argument-error) (mut (ref $proc))
+             ,@maybe-init-proc)
+     (global ,@(maybe-import '$annotate-with-source) (mut (ref $proc))
              ,@maybe-init-proc))))
 
 (define (memoize f)
