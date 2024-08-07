@@ -444,6 +444,11 @@
                             (ref.i31 (i32.const 1))
                             (struct.get $proc $func (global.get $raise-exception))))
 
+     (func $raise-exception-with-annotation (param $exn (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           ;; FIXME: Annotate the exception.
+           (return_call $raise-exception (local.get $exn)))
+
      (func $raise-returned-value
            (param $nargs i32)
            (param $arg0 (ref eq)) (param $arg1 (ref eq)) (param $arg2 (ref eq))
@@ -459,67 +464,6 @@
                       (i32.sub (global.get $ret-sp) (i32.const 1))
                       (ref.func $raise-returned-value)))
 
-     (func $annotate-exception (param $exn (ref eq))
-           (param $file (ref null string)) (param $line i32) (param $col i32)
-           (return_call_ref $kvarargs
-                            (i32.const 5)
-                            (global.get $annotate-with-source)
-                            (local.get $exn)
-                            (if (ref eq)
-                                (ref.is_null (local.get $file))
-                                (then (ref.i31 (i32.const 1)))
-                                (else (struct.new
-                                       $string (i32.const 0)
-                                       (ref.as_non_null (local.get $file)))))
-                            (global.set $arg3
-                                        (call $i32->fixnum (local.get $line)))
-                            (global.set $arg4
-                                        (call $i32->fixnum (local.get $col)))
-                            (struct.get $proc $func
-                                        (global.get $annotate-with-source))))
-
-     (func $raise-exception-with-annotation (param $exn (ref eq))
-           (param $file (ref null string)) (param $line i32) (param $col i32)
-           ;; FIXME: Annotate the exception.
-           (call $push-raise-returned-value)
-           (return_call $annotate-exception (local.get $exn)
-                        (local.get $file) (local.get $line) (local.get $col)))
-
-     (global $exception-source-file (mut (ref null string)))
-     (global $exception-source-line (mut i32))
-     (global $exception-source-column (mut i32))
-     (func $annotate-returned-exception
-           (param $nargs i32)
-           (param $arg0 (ref eq)) (param $arg1 (ref eq)) (param $arg2 (ref eq))
-           (if (i32.ne (local.get $nargs) (i32.const 1))
-               (then (call $die0
-                           (string.const "unexpected make-exception return"))))
-           (return_call $annotate-exception
-                        (local.get $arg0)
-                        (global.get $exception-source-file)
-                        (global.get $exception-source-line)
-                        (global.get $exception-source-column)))
-
-     (func $push-annotate-returned-exception
-           (param $file (ref null string)) (param $line i32) (param $col i32)
-           ;; If line is 0, there is no source; nothing to do..
-           (if (local.get $line)
-               (then
-                (global.set $exception-source-file (local.get $file))
-                (global.set $exception-source-line (local.get $line))
-                (global.set $exception-source-column (local.get $col))
-                (global.set $ret-sp (i32.add (global.get $ret-sp) (i32.const 1)))
-                (call $maybe-grow-ret-stack)
-                (table.set $ret-stack
-                           (i32.sub (global.get $ret-sp) (i32.const 1))
-                           (ref.func $annotate-returned-exception)))))
-
-     (func $push-annotate-and-raise-returned-exception
-           (param $file (ref null string)) (param $line i32) (param $col i32)
-           (call $push-raise-returned-value)
-           (call $push-annotate-returned-exception
-                 (local.get $file) (local.get $line) (local.get $col)))
-
      ;; FIXME: In all of these, we need to plumb $file, $line, and $col
      ;; to $annotate-with-source.
      (func $raise-type-error
@@ -527,8 +471,7 @@
            (param $what (ref string))
            (param $val (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
-           (call $push-annotate-and-raise-returned-exception
-                 (local.get $file) (local.get $line) (local.get $col))
+           (call $push-raise-returned-value)
            (global.set $arg3 (struct.new $string (i32.const 0)
                                          (local.get $what)))
            (return_call_ref $kvarargs
@@ -544,8 +487,7 @@
            (param $subr (ref string))
            (param $val (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
-           (call $push-annotate-and-raise-returned-exception
-                 (local.get $file) (local.get $line) (local.get $col))
+           (call $push-raise-returned-value)
            (global.set $arg3 (ref.i31 (i32.const 1)))
            (global.set $arg4 (local.get $val))
            (return_call_ref $kvarargs
@@ -560,8 +502,7 @@
            (param $subr (ref null string))
            (param $val (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
-           (call $push-annotate-and-raise-returned-exception
-                 (local.get $file) (local.get $line) (local.get $col))
+           (call $push-raise-returned-value)
            (return_call_ref $kvarargs
                             (i32.const 3)
                             (global.get $make-arity-error)
@@ -577,8 +518,7 @@
 
      (func $raise-invalid-keyword-error (param $kw (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
-           (call $push-annotate-and-raise-returned-exception
-                 (local.get $file) (local.get $line) (local.get $col))
+           (call $push-raise-returned-value)
            (return_call_ref
             $kvarargs
             (i32.const 2)
@@ -591,8 +531,7 @@
 
      (func $raise-unrecognized-keyword-error (param $kw (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
-           (call $push-annotate-and-raise-returned-exception
-                 (local.get $file) (local.get $line) (local.get $col))
+           (call $push-raise-returned-value)
            (return_call_ref
             $kvarargs
             (i32.const 2)
@@ -605,8 +544,7 @@
 
      (func $raise-missing-keyword-argument-error (param $kw (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
-           (call $push-annotate-and-raise-returned-exception
-                 (local.get $file) (local.get $line) (local.get $col))
+           (call $push-raise-returned-value)
            (return_call_ref
             $kvarargs
             (i32.const 2)
@@ -620,8 +558,7 @@
      (func $raise-runtime-error-with-message
            (param $message (ref string))
            (param $file (ref null string)) (param $line i32) (param $col i32)
-           (call $push-annotate-and-raise-returned-exception
-                 (local.get $file) (local.get $line) (local.get $col))
+           (call $push-raise-returned-value)
            (return_call_ref $kvarargs
                             (i32.const 2)
                             (global.get $make-runtime-error-with-message)
@@ -636,8 +573,7 @@
            (param $message (ref string))
            (param $irritants (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
-           (call $push-annotate-and-raise-returned-exception
-                 (local.get $file) (local.get $line) (local.get $col))
+           (call $push-raise-returned-value)
            (return_call_ref $kvarargs
                             (i32.const 3)
                             (global.get $make-runtime-error-with-message+irritants)
