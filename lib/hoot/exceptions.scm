@@ -305,7 +305,9 @@ object @var{exception}."
                         (make-exception-with-irritants (list kw))))
 
       (define (annotate-with-source exn file line column)
-        (make-exception exn (make-exception-with-source file line column)))
+        (if (exception? exn)
+            (make-exception exn (make-exception-with-source file line column))
+            exn))
 
       (define-syntax-rule (initialize-globals (global type proc) ...)
         (%inline-wasm

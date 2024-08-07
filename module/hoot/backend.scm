@@ -137,7 +137,8 @@
           (make-export "$make-runtime-error-with-message" 'global '$make-runtime-error-with-message)
           (make-export "$make-runtime-error-with-message+irritants" 'global '$make-runtime-error-with-message+irritants)
           (make-export "$make-match-error" 'global '$make-match-error)
-          (make-export "$make-arity-error" 'global '$make-arity-error)))
+          (make-export "$make-arity-error" 'global '$make-arity-error)
+          (make-export "$annotate-with-source" 'global '$annotate-with-source)))
   (define (add-export export exports)
     (cons export exports))
   (match wasm
