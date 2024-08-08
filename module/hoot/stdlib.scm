@@ -2874,11 +2874,12 @@
                          (local.get $b)
                          ,@propagate-source)
                    (unreachable))))
+             `((call $fixnum? (local.get $b))
+               (return_call $slow-= (local.get $b) (local.get $a)
+                            ,@propagate-source))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
                  'i32
-                 `((call $fixnum? (local.get $b))
-                   (i32.const 0))
                  `((ref.test $bignum (local.get $b))
                    (return_call $eq-big-big
                                 (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
@@ -2896,15 +2897,12 @@
                          (local.get $b)
                          ,@propagate-source)
                    (unreachable))))
+             `((ref.test $bignum (local.get $b))
+               (return_call $slow-= (local.get $b) (local.get $a)
+                            ,@propagate-source))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
                  'i32
-                 `((call $fixnum? (local.get $b))
-                   (return_call $slow-=
-                                (local.get $b) (local.get $a) ,@no-source))
-                 `((ref.test $bignum (local.get $b))
-                   (return_call $slow-=
-                                (local.get $b) (local.get $a) ,@no-source))
                  `((ref.test $flonum (local.get $b))
                    (f64.eq (struct.get $flonum $val (ref.cast $flonum (local.get $a)))
                            (struct.get $flonum $val (ref.cast $flonum (local.get $b)))))
@@ -2927,16 +2925,12 @@
                          (local.get $b)
                          ,@propagate-source)
                    (unreachable))))
+             `((ref.test $flonum (local.get $b))
+               (return_call $slow-= (local.get $b) (local.get $a)
+                            ,@propagate-source))
              `((ref.test $fraction (local.get $a))
                ,(arith-cond
                  'i32
-                 `((call $fixnum? (local.get $b))
-                   (i32.const 0))
-                 `((ref.test $bignum (local.get $b))
-                   (i32.const 0))
-                 `((ref.test $flonum (local.get $b))
-                   (return_call $slow-=
-                                (local.get $b) (local.get $a) ,@no-source))
                  `((ref.test $fraction (local.get $b))
                    (if i32
                        (call $slow-=
@@ -3105,10 +3099,10 @@
      (func $numeric-eqv? (param $a (ref eq)) (param $b (ref eq)) (result i32)
            ,(arith-cond
              'i32
-             `((call $fixnum? (local.get $a))
+             `((ref.test i31 (local.get $a))
                ,(arith-cond
                  'i32
-                 '((call $fixnum? (local.get $b))
+                 '((ref.test i31 (local.get $b))
                    (i32.eq (i31.get_s (ref.cast i31 (local.get $a)))
                            (i31.get_s (ref.cast i31 (local.get $b)))))
                  '((ref.test $bignum (local.get $b))
@@ -3117,11 +3111,11 @@
                    (i32.const 0))
                  '((ref.test $fraction (local.get $b))
                    (i32.const 0))))
+             `((ref.test i31 (local.get $b))
+               (i32.const 0))
              `((ref.test $bignum (local.get $a))
                ,(arith-cond
                  'i32
-                 '((call $fixnum? (local.get $b))
-                   (i32.const 0))
                  '((ref.test $bignum (local.get $b))
                    (call $eq-big-big
                          (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
@@ -3130,11 +3124,11 @@
                    (i32.const 0))
                  '((ref.test $fraction (local.get $b))
                    (i32.const 0))))
+             `((ref.test $bignum (local.get $b))
+               (i32.const 0))
              `((ref.test $flonum (local.get $a))
                ,(arith-cond
                  'i32
-                 '((call $fixnum? (local.get $b))
-                   (i32.const 0))
                  '((ref.test $bignum (local.get $b))
                    (i32.const 0))
                  '((ref.test $flonum (local.get $b))
@@ -3142,22 +3136,15 @@
                            (struct.get $flonum $val (ref.cast $flonum (local.get $b)))))
                  '((ref.test $fraction (local.get $b))
                    (i32.const 0))))
-             `((ref.test $fraction (local.get $a))
-               ,(arith-cond
-                 'i32
-                 '((call $fixnum? (local.get $b))
-                   (i32.const 0))
-                 '((ref.test $bignum (local.get $b))
-                   (i32.const 0))
-                 '((ref.test $flonum (local.get $b))
-                   (i32.const 0))
-                 '((ref.test $fraction (local.get $b))
-                   (i32.and (call $numeric-eqv?
-                                  (struct.get $fraction $num (ref.cast $fraction (local.get $a)))
-                                  (struct.get $fraction $num (ref.cast $fraction (local.get $b))))
-                            (call $numeric-eqv?
-                                  (struct.get $fraction $denom (ref.cast $fraction (local.get $a)))
-                                  (struct.get $fraction $denom (ref.cast $fraction (local.get $b))))))))))
+             `((ref.test $flonum (local.get $b))
+               (i32.const 0))
+             `(else
+               (i32.and (call $numeric-eqv?
+                              (struct.get $fraction $num (ref.cast $fraction (local.get $a)))
+                              (struct.get $fraction $num (ref.cast $fraction (local.get $b))))
+                        (call $numeric-eqv?
+                              (struct.get $fraction $denom (ref.cast $fraction (local.get $a)))
+                              (struct.get $fraction $denom (ref.cast $fraction (local.get $b))))))))
 
      (func $integer-is-negative? (param $a (ref eq)) (result i32)
            (if i32
@@ -3468,7 +3455,7 @@
                                  (f64.const 1))))
                (then
                 (call $divide-integers
-                      (call $add
+                      (call $add-integers
                             (call $multiply-integers
                                   (struct.get $fraction $num (local.get $a))
                                   (struct.get $fraction $denom (local.get $b)))
@@ -3480,7 +3467,7 @@
                             (struct.get $fraction $denom (local.get $b)))))
                (else
                 (local.set $t
-                           (call $add
+                           (call $add-integers
                                  (call $multiply-integers
                                        (struct.get $fraction $num (local.get $a))
                                        (call $quo
@@ -3943,186 +3930,156 @@
                                                   (local.get $ib)))
                                 (local.get $d))))
 
-     (func $add (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
-           ,(arith-cond
-             `((call $fixnum? (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (return (call $fixnum-add*
-                                 (ref.cast i31 (local.get $a))
-                                 (ref.cast i31 (local.get $b)))))
-                 '((ref.test $bignum (local.get $b))
-                   (return (call $bignum->scm
-                                 (call $bignum-add
-                                       (call $fixnum->bignum
-                                             (ref.cast i31 (local.get $a)))
-                                       (struct.get $bignum $val
-                                                   (ref.cast $bignum (local.get $b)))))))
-                 '((ref.test $flonum (local.get $b))
-                   (return
+     (func $add-integers (param $a (ref eq)) (param $b (ref eq))
+           (result (ref eq))
+           (if (ref eq)
+               (i32.and (ref.test i31 (local.get $a))
+                        (ref.test i31 (local.get $b)))
+               (then
+                (return_call $fixnum-add*
+                             (ref.cast i31 (local.get $a))
+                             (ref.cast i31 (local.get $b))))
+               (else
+                (return_call
+                 $bignum->scm
+                 (call $bignum-add
+                       (if (ref extern)
+                           (ref.test i31 (local.get $a))
+                           (then (call $fixnum->bignum
+                                       (ref.cast i31 (local.get $a))))
+                           (else (struct.get $bignum $val
+                                             (ref.cast $bignum (local.get $a)))))
+                       (if (ref extern)
+                           (ref.test i31 (local.get $b))
+                           (then (call $fixnum->bignum
+                                       (ref.cast i31 (local.get $b))))
+                           (else (struct.get $bignum $val
+                                             (ref.cast $bignum (local.get $b))))))))))
+
+     (func $add (param $a (ref eq)) (param $b (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $bad-op (ref eq))
+           (block
+            $bad-operand
+            (ref eq)
+            ,(arith-cond
+              `((i32.and (i32.or (call $fixnum? (local.get $a))
+                                 (ref.test $bignum (local.get $a)))
+                         (i32.or (call $fixnum? (local.get $b))
+                                 (ref.test $bignum (local.get $b))))
+                (return_call $add-integers (local.get $a) (local.get $b)))
+              `((ref.test i31 (local.get $a))
+                ,(arith-cond
+                  `((i32.eqz (call $fixnum? (local.get $a)))
+                    (br $bad-operand (local.get $a)))
+                  '((ref.test $flonum (local.get $b))
                     (struct.new $flonum
                                 (i32.const 0)
                                 (f64.add
                                  (call $fixnum->f64 (ref.cast i31 (local.get $a)))
-                                 (call $flonum->f64 (ref.cast $flonum (local.get $b)))))))
-                 '((ref.test $fraction (local.get $b))
-                   (return (call $add-fracnum-fixnum
+                                 (call $flonum->f64 (ref.cast $flonum (local.get $b))))))
+                  '((ref.test $fraction (local.get $b))
+                    (return_call $add-fracnum-fixnum
                                  (ref.cast $fraction (local.get $b))
-                                 (ref.cast i31 (local.get $a)))))
-                 '((ref.test $complex (local.get $b))
-                   (return (call $add-complex-fixnum
+                                 (ref.cast i31 (local.get $a))))
+                  '((ref.test $complex (local.get $b))
+                    (return_call $add-complex-fixnum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast i31 (local.get $a)))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "+")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `((ref.test $bignum (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (return_call $add (local.get $b) (local.get $a)))
-                 '((ref.test $bignum (local.get $b))
-                   (return (call $bignum->scm
+                                 (ref.cast i31 (local.get $a))))
+                  `(else
+                    (br $bad-operand (local.get $b)))))
+              `((ref.test i31 (local.get $b))
+                (return_call $add (local.get $b) (local.get $a)
+                             ,@propagate-source))
+              `((ref.test $bignum (local.get $a))
+                ,(arith-cond
+                  '((ref.test $bignum (local.get $b))
+                    (return_call $bignum->scm
                                  (call $bignum-add
                                        (struct.get $bignum $val
                                                    (ref.cast $bignum
                                                              (local.get $a)))
                                        (struct.get $bignum $val
                                                    (ref.cast $bignum
-                                                             (local.get $b)))))))
-                 '((ref.test $flonum (local.get $b))
-                   (return
+                                                             (local.get $b))))))
+                  '((ref.test $flonum (local.get $b))
                     (struct.new $flonum
                                 (i32.const 0)
                                 (f64.add
                                  (call $bignum->f64 (ref.cast $bignum (local.get $a)))
-                                 (call $flonum->f64 (ref.cast $flonum (local.get $b)))))))
-                 '((ref.test $fraction (local.get $b))
-                   (return (call $add-fracnum-bignum
+                                 (call $flonum->f64 (ref.cast $flonum (local.get $b))))))
+                  '((ref.test $fraction (local.get $b))
+                    (return_call $add-fracnum-bignum
                                  (ref.cast $fraction (local.get $b))
-                                 (ref.cast $bignum (local.get $a)))))
-                 '((ref.test $complex (local.get $b))
-                   (return (call $add-complex-bignum
+                                 (ref.cast $bignum (local.get $a))))
+                  '((ref.test $complex (local.get $b))
+                    (return_call $add-complex-bignum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast $bignum (local.get $a)))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "+")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `((ref.test $flonum (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (return (struct.new $flonum
-                                       (i32.const 0)
-                                       (f64.add
-                                        (call $flonum->f64 (ref.cast $flonum (local.get $a)))
-                                        (call $fixnum->f64 (ref.cast i31 (local.get $b)))))))
-                 '((ref.test $bignum (local.get $b))
-                   (return (struct.new $flonum
-                                       (i32.const 0)
-                                       (f64.add
-                                        (call $flonum->f64 (ref.cast $flonum (local.get $a)))
-                                        (call $bignum->f64 (ref.cast $bignum (local.get $b)))))))
-                 '((ref.test $flonum (local.get $b))
-                   (return (struct.new $flonum
-                                       (i32.const 0)
-                                       (f64.add
-                                        (call $flonum->f64 (ref.cast $flonum (local.get $a)))
-                                        (call $flonum->f64 (ref.cast $flonum (local.get $b)))))))
-                 '((ref.test $fraction (local.get $b))
-                   (return (struct.new $flonum
-                                       (i32.const 0)
-                                       (f64.add
-                                        (struct.get $flonum $val
-                                                    (ref.cast $flonum (local.get $a)))
-                                        (struct.get $flonum $val
-                                                    (call $inexact (local.get $b)))))))
-                 '((ref.test $complex (local.get $b))
-                   (return (call $add-complex-flonum
+                                 (ref.cast $bignum (local.get $a))))
+                  `(else
+                    (br $bad-operand (local.get $b)))))
+              `((ref.test $bignum (local.get $b))
+                (return_call $add (local.get $b) (local.get $a)
+                             ,@propagate-source))
+              `((ref.test $flonum (local.get $a))
+                ,(arith-cond
+                  '((ref.test $flonum (local.get $b))
+                    (struct.new $flonum
+                                (i32.const 0)
+                                (f64.add
+                                 (call $flonum->f64 (ref.cast $flonum (local.get $a)))
+                                 (call $flonum->f64 (ref.cast $flonum (local.get $b))))))
+                  '((ref.test $fraction (local.get $b))
+                    (struct.new $flonum
+                                (i32.const 0)
+                                (f64.add
+                                 (struct.get $flonum $val
+                                             (ref.cast $flonum (local.get $a)))
+                                 (struct.get $flonum $val
+                                             (call $inexact (local.get $b))))))
+                  '((ref.test $complex (local.get $b))
+                    (return_call $add-complex-flonum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast $flonum (local.get $a)))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "+")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `((ref.test $fraction (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (return (call $add-fracnum-fixnum
+                                 (ref.cast $flonum (local.get $a))))
+                  `(else
+                    (br $bad-operand (local.get $b)))))
+              `((ref.test $flonum (local.get $b))
+                (return_call $add (local.get $b) (local.get $a)
+                             ,@propagate-source))
+              `((ref.test $fraction (local.get $a))
+                ,(arith-cond
+                  '((ref.test $fraction (local.get $b))
+                    (return_call $add-fracnum-fracnum
                                  (ref.cast $fraction (local.get $a))
-                                 (ref.cast i31 (local.get $b)))))
-                 '((ref.test $bignum (local.get $b))
-                   (return (call $add-fracnum-bignum
-                                 (ref.cast $fraction (local.get $a))
-                                 (ref.cast $bignum (local.get $b)))))
-                 '((ref.test $flonum (local.get $b))
-                   (return (struct.new $flonum
-                                       (i32.const 0)
-                                       (f64.add
-                                        (struct.get $flonum $val
-                                                    (call $inexact (local.get $a)))
-                                        (struct.get $flonum $val
-                                                    (ref.cast $flonum (local.get $b)))))))
-                 '((ref.test $fraction (local.get $b))
-                   (return (call $add-fracnum-fracnum
-                                 (ref.cast $fraction (local.get $a))
-                                 (ref.cast $fraction (local.get $b)))))
-                 '((ref.test $complex (local.get $b))
-                   (return (call $add-complex-fracnum
+                                 (ref.cast $fraction (local.get $b))))
+                  '((ref.test $complex (local.get $b))
+                    (return_call $add-complex-fracnum
                                  (ref.cast $complex (local.get $b))
-                                 (ref.cast $fraction (local.get $a)))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "+")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `((ref.test $complex (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (return (call $add-complex-fixnum
-                                 (ref.cast $complex (local.get $a))
-                                 (ref.cast i31 (local.get $b)))))
-                 '((ref.test $bignum (local.get $b))
-                   (return (call $add-complex-bignum
-                                 (ref.cast $complex (local.get $a))
-                                 (ref.cast $bignum (local.get $b)))))
-                 '((ref.test $flonum (local.get $b))
-                   (return (call $add-complex-flonum
-                                 (ref.cast $complex (local.get $a))
-                                 (ref.cast $flonum (local.get $b)))))
-                 '((ref.test $fraction (local.get $b))
-                   (return (call $add-complex-fracnum
-                                 (ref.cast $complex (local.get $a))
-                                 (ref.cast $fraction (local.get $b)))))
-                 '((ref.test $complex (local.get $b))
-                   (return (call $add-complex-complex
-                                 (ref.cast $complex (local.get $a))
-                                 (ref.cast $complex (local.get $b)))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "+")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `(else
-               (call $raise-type-error
-                     (string.const "+")
-                     (string.const "a")
-                     (local.get $a)
-                     ,@no-source)
-               (unreachable))))
+                                 (ref.cast $fraction (local.get $a))))
+                  `(else
+                    (br $bad-operand (local.get $b)))))
+              `((ref.test $fraction (local.get $b))
+                (return_call $add (local.get $b) (local.get $a)
+                             ,@propagate-source))
+              `((ref.test $complex (local.get $a))
+                (if (ref.test $complex (local.get $b))
+                    (then
+                     (return_call $add-complex-complex
+                                  (ref.cast $complex (local.get $a))
+                                  (ref.cast $complex (local.get $b)))))
+                (br $bad-operand (local.get $b)))
+              `(else
+                (br $bad-operand (local.get $a))))
+            return)
+           ;; Bad operand is on stack; store to $a while we shuffle args.
+           (local.set $bad-op)
+           (call $raise-type-error
+                 (string.const "+")
+                 (string.const "number")
+                 (local.get $bad-op)
+                 ,@propagate-source)
+           (unreachable))
 
      (func $sub (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
            ,(arith-cond
@@ -5230,7 +5187,7 @@
                  (call $sub
                        (local.get $m)
                        (call $remz
-                             (call $add
+                             (call $add-integers
                                    (call $remz
                                          (local.get $m)
                                          (local.get $n))
@@ -5266,7 +5223,7 @@
                            (i32.const 0)
                            (f64.ceil (call $flonum->f64 (ref.cast $flonum (local.get $x))))))
              `((ref.test $fraction (local.get $x))
-               (call $add
+               (call $add-integers
                      (call $floor (local.get $x))
                      ,(fixnum-immediate 1)))))
 

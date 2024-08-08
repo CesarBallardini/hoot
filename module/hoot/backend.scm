@@ -712,7 +712,7 @@
                   ,(local.get b)
                   ,@slow-expr))))
 
-      (define (compile-values exp)
+      (define (compile-values src exp)
         (match exp
           (($ $const val) (compile-constant val))
           (($ $const-fun k) (compile-constant
@@ -1117,7 +1117,7 @@
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (call $fixnum-add))
-              '((call $add))))
+              `(,@(push-exception-source src) (call $add))))
             (('sub #f x y)
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
@@ -1130,6 +1130,7 @@
               `((local.get $i0) (i32.const ,(ash y 1)) (call $fixnum-add))
               `((i32.const ,(ash y 1))
                 (ref.i31)
+                ,@(push-exception-source src)
                 (call $add))))
             (('sub/immediate y x)
              (compile-fixnum-fast-path
@@ -2263,7 +2264,7 @@
              (($ $ktail)
               (compile-tail exp))
              (($ $kargs _ vars)
-              `(,@(compile-values exp)
+              `(,@(compile-values src exp)
                 ,@(reverse (map local.set vars))
                 ,@(do-branch label k ctx)))
              (($ $kreceive ($ $arity req () rest () #f) kargs)
