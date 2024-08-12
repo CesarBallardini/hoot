@@ -118,6 +118,34 @@
       (local.get $line)
       (local.get $col)))
 
+  ;; For when you know both operands are integers.
+  (define (dispatch-binary-integer-operation op a b)
+    `((block
+       $a-i31 (result (ref i31))
+       (local.get ,a)
+       (br_on_cast $a-i31 (ref eq) (ref i31))
+       (ref.cast $bignum)
+       (struct.get $bignum $val)
+       (block
+        $b-i31 (param (ref extern)) (result (ref extern) (ref i31))
+        (local.get ,b)
+        (br_on_cast $b-i31 (ref eq) (ref i31))
+        (ref.cast $bignum)
+        (struct.get $bignum $val)
+        (return_call ,(symbol-append op '-bignum-bignum)))
+       (i32.shr_s (i31.get_s) (i32.const 1))
+       (return_call ,(symbol-append op '-bignum-fixnum)))
+      (i32.shr_s (i31.get_s) (i32.const 1))
+      (block
+       $b-i31 (param i32) (result i32 (ref i31))
+       (local.get ,b)
+       (br_on_cast $b-i31 (ref eq) (ref i31))
+       (ref.cast $bignum)
+       (struct.get $bignum $val)
+       (return_call ,(symbol-append op '-fixnum-bignum)))
+      (i32.shr_s (i31.get_s) (i32.const 1))
+      (return_call ,(symbol-append op '-fixnum-fixnum))))
+
   (wat->wasm
    `((type $kvarargs
            (func (param $nargs i32)
@@ -3912,31 +3940,23 @@
                                                   (local.get $ib)))
                                 (local.get $d))))
 
+     (func $add-fixnum-fixnum (param $a i32) (param $b i32) (result (ref eq))
+           (return_call $i32->fixnum (i32.add (local.get $a) (local.get $b))))
+     (func $add-fixnum-bignum (param $a i32) (param $b (ref extern))
+           (result (ref eq))
+           (return_call $bignum->scm
+                        (call $bignum-add-i32 (local.get $b) (local.get $a))))
+     (func $add-bignum-fixnum (param $a (ref extern)) (param $b i32)
+           (result (ref eq))
+           (return_call $add-fixnum-bignum (local.get $b) (local.get $a)))
+     (func $add-bignum-bignum (param $a (ref extern)) (param $b (ref extern))
+           (result (ref eq))
+           (return_call $bignum->scm
+                        (call $bignum-add (local.get $a) (local.get $b))))
+
      (func $add-integers (param $a (ref eq)) (param $b (ref eq))
            (result (ref eq))
-           (if (ref eq)
-               (i32.and (ref.test i31 (local.get $a))
-                        (ref.test i31 (local.get $b)))
-               (then
-                (return_call $fixnum-add*
-                             (ref.cast i31 (local.get $a))
-                             (ref.cast i31 (local.get $b))))
-               (else
-                (return_call
-                 $bignum->scm
-                 (call $bignum-add
-                       (if (ref extern)
-                           (ref.test i31 (local.get $a))
-                           (then (call $fixnum->bignum
-                                       (ref.cast i31 (local.get $a))))
-                           (else (struct.get $bignum $val
-                                             (ref.cast $bignum (local.get $a)))))
-                       (if (ref extern)
-                           (ref.test i31 (local.get $b))
-                           (then (call $fixnum->bignum
-                                       (ref.cast i31 (local.get $b))))
-                           (else (struct.get $bignum $val
-                                             (ref.cast $bignum (local.get $b))))))))))
+           ,@(dispatch-binary-integer-operation '$add '$a '$b))
 
      (func $add (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
