@@ -1145,13 +1145,15 @@
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (call $fixnum-mul))
-              '((call $mul))))
+              `(,@(push-exception-source src)
+                (call $mul))))
             (('mul/immediate y x)
              (compile-fixnum-fast-path
               x scm-block-type
               `((local.get $i0) (i32.const ,(ash y 1)) (call $fixnum-mul))
               `((i32.const ,(ash y 1))
                 (ref.i31)
+                ,@(push-exception-source src)
                 (call $mul))))
             (('div #f x y)
              `(,(local.get x)
