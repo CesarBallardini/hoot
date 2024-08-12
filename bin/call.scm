@@ -52,9 +52,9 @@
   (let lp ((form form) (files '()) (first? #t))
     (match form
       (()
-       (define runner (in-vicinity %js-runner-dir "call.js"))
-       (apply run-v8 runner "--" %reflect-js-dir %reflect-wasm-dir
-              (reverse files)))
+       (let ((runner (in-vicinity %js-runner-dir "call.js")))
+         (apply run-v8 runner "--" %reflect-js-dir %reflect-wasm-dir
+                (reverse files))))
       ((x . form)
        (call-with-compiled-wasm-file
         (compile x #:import-abi? (not first?) #:export-abi? first?)
