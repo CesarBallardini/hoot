@@ -273,6 +273,15 @@
 (define $i8-array (canonicalize-type! (make-array-type #t 'i8)))
 (define $i16-array (canonicalize-type! (make-array-type #t 'i16)))
 
+(define (ref-type-difference rt1 rt2)
+  (match rt1
+    (($ <ref-type> nullable1? ht1)
+     (match rt2
+       (($ <ref-type> nullable2? ht2)
+        (if nullable2?
+            (make-ref-type #f ht1)
+            (make-ref-type nullable1? ht1)))))))
+
 (define (compute-stack-effect ctx inst)
   (define (-> params results)
     (make-stack-effect params results #f))
@@ -569,9 +578,11 @@
           ((target rt1 rt2)
            ;; FIXME: assert that last type is rt1.
            (match (branch-arg-types target)
-             ((and types (first ... last))
-              (-> types
-                  (append first (list (if (eq? op 'br_on_cast) rt1 rt2)))))))))
+             ((first ... last)
+              (-> (append first (list rt1))
+                  (append first (list (if (eq? op 'br_on_cast)
+                                          (ref-type-difference rt1 rt2)
+                                          rt2)))))))))
 
        ('struct.get
         (match args
