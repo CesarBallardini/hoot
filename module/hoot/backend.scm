@@ -1122,7 +1122,8 @@
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (call $fixnum-sub))
-              '((call $sub))))
+              `(,@(push-exception-source src)
+                (call $sub))))
             ;; FIXME: Reimplement fast paths
             (('add/immediate y x)
              (compile-fixnum-fast-path
@@ -1138,6 +1139,7 @@
               `((local.get $i0) (i32.const ,(ash y 1)) (call $fixnum-sub))
               `((i32.const ,(ash y 1))
                 (ref.i31)
+                ,@(push-exception-source src)
                 (call $sub))))
             (('mul #f x y)
              (compile-fixnum-fixnum-fast-path
