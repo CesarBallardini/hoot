@@ -146,10 +146,67 @@
       (i32.shr_s (i31.get_s) (i32.const 1))
       (return_call ,(symbol-append op '-fixnum-fixnum))))
 
-  (define* (dispatch-binary-arithmetic-operation op a b #:optional
-                                                 (tmp-i32 '$tmp-i32)
-                                                 (tmp-fraction '$tmp-fraction)
-                                                 (tmp-complex '$tmp-complex))
+  (define* (dispatch-binary-maybe-inexact-integer-operation
+            op a b #:optional (tmp-i32 '$tmp-i32) (tmp-f64 '$tmp-f64))
+    (define (dispatch-b a-params a-type)
+      `((block
+         $b-i31 (param ,@a-params) (result ,@a-params (ref i31))
+         (block
+          $b-bignum (param ,@a-params) (result ,@a-params (ref $bignum))
+          (block
+           $b-flonum (param ,@a-params) (result ,@a-params (ref $flonum))
+           (local.get ,b)
+           (br_on_cast $b-i31 (ref eq) (ref i31))
+           (br_on_cast $b-bignum (ref eq) (ref $bignum))
+           (br_on_cast $b-flonum (ref eq) (ref $flonum))
+           (br $bad-operand))
+          (if (i32.eqz
+               (call $f64-integer?
+                     (local.tee ,tmp-f64 (struct.get $flonum $val))))
+              (then (br $bad-operand (local.get ,b))))
+          (return_call ,(symbol-append op '- a-type '-flonum)
+                       (local.get ,tmp-f64)))
+         (struct.get $bignum $val)
+         (return_call ,(symbol-append op '- a-type '-bignum)))
+        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
+                     (i32.const 1))
+            (then (br $bad-operand (local.get ,a))))
+        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
+        (return_call ,(symbol-append op '- a-type '-fixnum))))
+    (define (dispatch-a)
+      `((block
+         $a-i31 (ref i31)
+         (block
+          $a-bignum (ref $bignum)
+          (block
+           $a-flonum (ref $flonum)
+           (local.get ,a)
+           (br_on_cast $a-i31 (ref eq) (ref i31))
+           (br_on_cast $a-bignum (ref eq) (ref $bignum))
+           (br_on_cast $a-flonum (ref eq) (ref $flonum))
+           (br $bad-operand))
+          (if (i32.eqz
+               (call $f64-integer?
+                     (local.tee ,tmp-f64 (struct.get $flonum $val))))
+              (then (br $bad-operand (local.get ,b))))
+          (local.get ,tmp-f64)
+          ,@(dispatch-b '(f64) 'flonum))
+         (struct.get $bignum $val)
+         ,@(dispatch-b '((ref extern)) 'bignum))
+        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
+                     (i32.const 1))
+            (then (br $bad-operand (local.get ,b))))
+        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
+        ,@(dispatch-b '(i32) 'fixnum)))
+    `(block
+      $bad-operand
+      (ref eq)
+      ,@(dispatch-a)))
+
+  (define* (dispatch-binary-numeric-operation op a b #:optional
+                                              (tmp-i32 '$tmp-i32)
+                                              (tmp-fraction '$tmp-fraction)
+                                              (tmp-complex '$tmp-complex))
     (define (dispatch-b a-params a-type)
       `((block
          $b-i31 (param ,@a-params) (result ,@a-params (ref i31))
@@ -4031,6 +4088,48 @@
                                                   (local.get $b-imag)))
                                 (local.get $d))))
 
+     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+     ;; Quotient
+     (func $quo-fixnum-fixnum
+           (param $a i32) (param $b i32) (result (ref eq))
+           (if (i32.eq (local.get $b) (i32.const -1))
+               (then (return_call $negate-fixnum (local.get $a))))
+           (call $i32->fixnum (i32.div_s (local.get $a) (local.get $b))))
+     (func $quo-fixnum-bignum
+           (param $a i32) (param $b (ref extern)) (result (ref eq))
+           ,(fixnum-immediate 0))
+     (func $quo-fixnum-flonum
+           (param $a i32) (param $b f64) (result (ref eq))
+           (return_call $quo-flonum-flonum
+                        (f64.convert_i32_s (local.get $a)) (local.get $b)))
+     (func $quo-bignum-fixnum
+           (param $a (ref extern)) (param $b i32) (result (ref eq))
+           (if (i32.eq (local.get $b) (i32.const -1))
+               (then (return_call $negate-bignum (local.get $a))))
+           (call $bignum->scm
+                 (call $bignum-quo
+                       (local.get $a) (call $bignum-from-i32 (local.get $b)))))
+     (func $quo-bignum-bignum
+           (param $a (ref extern)) (param $b (ref extern)) (result (ref eq))
+           (call $bignum->scm
+                 (call $bignum-quo (local.get $a) (local.get $b))))
+     (func $quo-bignum-flonum
+           (param $a (ref extern)) (param $b f64) (result (ref eq))
+           (return_call $quo-flonum-flonum
+                        (call $bignum-to-f64 (local.get $a)) (local.get $b)))
+     (func $quo-flonum-fixnum
+           (param $a f64) (param $b i32) (result (ref eq))
+           (return_call $quo-flonum-flonum
+                        (local.get $a) (f64.convert_i32_s (local.get $b))))
+     (func $quo-flonum-bignum
+           (param $a f64) (param $b (ref extern)) (result (ref eq))
+           (return_call $quo-flonum-flonum
+                        (local.get $a) (call $bignum-to-f64 (local.get $b))))
+     (func $quo-flonum-flonum
+           (param $a f64) (param $b f64) (result (ref eq))
+           (struct.new $flonum (i32.const 0)
+                       (f64.trunc (f64.div (local.get $a) (local.get $b)))))
+
      ,@(commutative-arithmetic-operation-implementations '$add)
      ,@(commutative-arithmetic-operation-implementations '$mul)
 
@@ -4067,7 +4166,7 @@
            (local $tmp-fraction (ref $fraction))
            (local $tmp-complex (ref $complex))
            (local $bad-op (ref eq))
-           ,(dispatch-binary-arithmetic-operation '$add '$a '$b)
+           ,(dispatch-binary-numeric-operation '$add '$a '$b)
            ;; Bad operand is on stack.
            (local.set $bad-op)
            (call $raise-type-error
@@ -4084,7 +4183,7 @@
            (local $tmp-fraction (ref $fraction))
            (local $tmp-complex (ref $complex))
            (local $bad-op (ref eq))
-           ,(dispatch-binary-arithmetic-operation '$sub '$a '$b)
+           ,(dispatch-binary-numeric-operation '$sub '$a '$b)
            ;; Bad operand is on stack.
            (local.set $bad-op)
            (call $raise-type-error
@@ -4101,7 +4200,7 @@
            (local $tmp-fraction (ref $fraction))
            (local $tmp-complex (ref $complex))
            (local $bad-op (ref eq))
-           ,(dispatch-binary-arithmetic-operation '$mul '$a '$b)
+           ,(dispatch-binary-numeric-operation '$mul '$a '$b)
            ;; Bad operand is on stack.
            (local.set $bad-op)
            (call $raise-type-error
@@ -4124,7 +4223,7 @@
                       (string.const "division by zero")
                       ,@propagate-source)
                 (unreachable)))
-           ,(dispatch-binary-arithmetic-operation '$div '$a '$b)
+           ,(dispatch-binary-numeric-operation '$div '$a '$b)
            ;; Bad operand is on stack.
            (local.set $bad-op)
            (call $raise-type-error
@@ -4134,93 +4233,27 @@
                  ,@propagate-source)
            (unreachable))
 
-     (func $quo (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
-           (local $a-i32 i32)
-           (local $b-i32 i32)
-           ,(arith-cond
-             `((ref.eq (local.get $b) ,(fixnum-immediate 0))
-               (call $raise-runtime-error-with-message
+     (func $quo (param $a (ref eq)) (param $b (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $tmp-i32 i32)
+           (local $tmp-f64 f64)
+           (local $bad-op (ref eq))
+           (if (ref.eq (local.get $b) ,(fixnum-immediate 0))
+               (then
+                (call $raise-runtime-error-with-message
                       (string.const "division by zero")
-                      ,@no-source)
-               (unreachable))
-             `((call $fixnum? (local.get $a))
-               ,(arith-cond
-                 ;; Adapted from the `quo' fixnum fast path in (hoot compile).
-                 `((ref.eq (local.get $b) ,(fixnum-immediate -1))
-                   (return_call $negate-integer (local.get $a)))
-                 `((call $fixnum? (local.get $b))
-                   (ref.i31
-                    (i32.shl (i32.div_s (i31.get_s (ref.cast i31 (local.get $a)))
-                                        (i31.get_s (ref.cast i31 (local.get $b))))
-                             (i32.const 1))))
-                 '((ref.test $bignum (local.get $b))
-                   (return_call $bignum->scm
-                                (call $bignum-quo
-                                      (call $fixnum->bignum
-                                            (ref.cast i31 (local.get $a)))
-                                      (struct.get $bignum $val
-                                                  (ref.cast $bignum (local.get $b))))))
-                 `((ref.test $flonum (local.get $b))
-                   (if (ref eq)
-                       (call $flonum-integer? (local.get $b))
-                       (then
-                        (return_call $inexact
-                                     (call $quo
-                                           (local.get $a)
-                                           (call $flonum->integer (local.get $b)))))
-                       (else
-                        (call $raise-type-error
-                              (string.const "quotient")
-                              (string.const "b")
-                              (local.get $b)
-                              ,@no-source)
-                        (unreachable))))))
-             `((ref.test $bignum (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (return_call $bignum->scm
-                                (call $bignum-quo
-                                      (struct.get $bignum $val
-                                                  (ref.cast $bignum (local.get $a)))
-                                      (call $fixnum->bignum
-                                            (ref.cast i31 (local.get $b))))))
-                 '((ref.test $bignum (local.get $b))
-                   (return_call $bignum->scm
-                                (call $bignum-quo
-                                      (struct.get $bignum $val
-                                                  (ref.cast $bignum (local.get $a)))
-                                      (struct.get $bignum $val
-                                                  (ref.cast $bignum (local.get $b))))))
-                 `((ref.test $flonum (local.get $b))
-                   (if (ref eq)
-                       (call $flonum-integer? (local.get $b))
-                       (then
-                        (call $inexact
-                              (call $quo
-                                    (local.get $a)
-                                    (call $flonum->integer (local.get $b)))))
-                       (else
-                        (call $raise-type-error
-                              (string.const "quotient")
-                              (string.const "b")
-                              (local.get $b)
-                              ,@no-source)
-                        (unreachable))))))
-             `((ref.test $flonum (local.get $a))
-               (if (ref eq)
-                   (call $flonum-integer? (local.get $a))
-                   (then
-                    (call $inexact
-                          (call $quo
-                                (call $flonum->integer (local.get $a))
-                                (local.get $b))))
-                   (else
-                    (call $raise-type-error
-                          (string.const "quotient")
-                          (string.const "a")
-                          (local.get $a)
-                          ,@no-source)
-                    (unreachable))))))
+                      ,@propagate-source)
+                (unreachable)))
+           ,(dispatch-binary-maybe-inexact-integer-operation '$quo '$a '$b)
+           ;; Bad operand is on stack.
+           (local.set $bad-op)
+           (call $raise-type-error
+                 (string.const "quotient")
+                 (string.const "integer")
+                 (local.get $bad-op)
+                 ,@propagate-source)
+           (unreachable))
 
      (func $rem (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
            ,(arith-cond
