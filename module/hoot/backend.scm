@@ -1180,7 +1180,8 @@
                 (i32.rem_s)
                 (i32.const 1) (i32.shl)
                 (ref.i31))
-              '((call $rem))
+              `(,@(push-exception-source src)
+                (call $rem))
               #:fast-checks '(((local.get $i1) (i32.eqz)))))
             (('mod #f x y)
              (compile-fixnum-fixnum-fast-path
