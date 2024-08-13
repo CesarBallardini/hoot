@@ -1158,6 +1158,7 @@
             (('div #f x y)
              `(,(local.get x)
                ,(local.get y)
+               ,@(push-exception-source src)
                (call $div)))
             (('quo #f x y)
              (compile-fixnum-fixnum-fast-path
