@@ -265,52 +265,41 @@
   (define (truncate-quotient x y) (quotient x y))
   (define (truncate-remainder x y) (remainder x y))
 
-  (define (%binary-gcd x y)
-    (check-type x integer? 'gcd)
-    (check-type y integer? 'gcd)
-    (let ((result
-           (%inline-wasm
-            '(func (param $x (ref eq)) (param $y (ref eq))
-                   (result (ref eq))
-                   (call $gcd (local.get $x) (local.get $y)))
-            (exact x)
-            (exact y))))
-      (if (or (inexact? x) (inexact? y))
-          (inexact result)
-          result)))
-  (define-syntax %gcd
-    (syntax-rules ()
-      ((_) 0)
-      ((_ x) x)
-      ((_ x y) (%binary-gcd x y))))
+  (define gcd
+    (case-lambda
+     (() 0)
+     ((x)
+      (check-type x integer? 'gcd)
+      x)
+     ((x y)
+      (cond
+       ((or (eq? x 0) (eq? y 0)) 0)
+       ((and (exact-integer? x) (exact-integer? y))
+        (/ (abs y) (denominator (/ x y))))
+       (else
+        (check-type x integer? 'gcd)
+        (check-type y integer? 'gcd)
+        (inexact (gcd (exact x) (exact y))))))
+     ((x y . z)
+      (apply gcd (gcd x y) z))))
 
-  (define (%binary-lcm x y)
-    (check-type x integer? 'lcm)
-    (check-type y integer? 'lcm)
-    (let* ((exact-x (exact x))
-           (exact-y (exact y))
-           (result (if (and (eqv? exact-x 0) (eqv? exact-y 0))
-                       0
-                       (quotient (abs (* exact-x exact-y))
-                                 (gcd exact-x exact-y)))))
-      (if (or (inexact? x) (inexact? y))
-          (inexact result)
-          result)))
-  (define-syntax %lcm
-    (syntax-rules ()
-      ((_) 1)
-      ((_ x) x)
-      ((_ x y) (%binary-lcm x y))))
-
-  (define-syntax-rule (define-associative-eta-expansion f %f)
-    (define f
-      (case-lambda
-       (() (%f))
-       ((x) (%f x))
-       ((x y) (%f x y))
-       ((x y . z) (apply f (%f x y) z)))))
-  (define-associative-eta-expansion gcd %gcd)
-  (define-associative-eta-expansion lcm %lcm)
+  (define lcm
+    (case-lambda
+     (() 1)
+     ((x)
+      (check-type x integer? 'lcm)
+      x)
+     ((x y)
+      (cond
+       ((and (eq? x 0) (eq? y 0)) 0)
+       ((and (exact-integer? x) (exact-integer? y))
+        (quotient (abs (* x y)) (gcd x y)))
+       (else
+        (check-type x integer? 'lcm)
+        (check-type y integer? 'lcm)
+        (inexact (lcm (exact x) (exact y))))))
+     ((x y . z)
+      (apply lcm (lcm x y) z))))
 
   (define max
     (case-lambda

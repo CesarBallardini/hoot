@@ -3419,48 +3419,6 @@
                     (br $lp)))
            (return (local.get $a)))
 
-     (func $gcd (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
-           (if (ref eq)
-               (ref.test i31 (local.get $a))
-               (then
-                (if (ref eq)
-                    (ref.test i31 (local.get $b))
-                    (then
-                     (call $i32->fixnum
-                           (call $gcd-i32
-                                 (call $fixnum->i32
-                                       (ref.cast i31 (local.get $a)))
-                                 (call $fixnum->i32
-                                       (ref.cast i31 (local.get $b))))))
-                    (else
-                     (call $bignum->scm
-                           (call $bignum-gcd
-                                 (call $fixnum->bignum
-                                       (ref.cast i31 (local.get $a)))
-                                 (struct.get $bignum $val
-                                             (ref.cast $bignum
-                                                       (local.get $b))))))))
-               (else
-                (if (ref eq)
-                    (ref.test i31 (local.get $b))
-                    (then
-                     (call $bignum->scm
-                           (call $bignum-gcd
-                                 (struct.get $bignum $val
-                                             (ref.cast $bignum
-                                                       (local.get $a)))
-                                 (call $fixnum->bignum
-                                       (ref.cast i31 (local.get $b))))))
-                    (else
-                     (call $bignum->scm
-                           (call $bignum-gcd
-                                 (struct.get $bignum $val
-                                             (ref.cast $bignum
-                                                       (local.get $a)))
-                                 (struct.get $bignum $val
-                                             (ref.cast $bignum
-                                                       (local.get $b))))))))))
-
      (func $negate-fixnum (param $n i32) (result (ref eq))
            (if (ref eq)
                (i32.eq (local.get $n) (i32.const ,min-fixnum))
