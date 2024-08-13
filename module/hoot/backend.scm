@@ -1214,13 +1214,15 @@
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (i32.and) (ref.i31))
-              '((call $logand))))
+              `(,@(push-exception-source src)
+                (call $logand))))
             (('logand/immediate y x)
              (compile-fixnum-fast-path
               x scm-block-type
               `((local.get $i0) (i32.const ,(ash y 1)) (i32.and) (ref.i31))
               `((i32.const ,(ash y 1))
                 (ref.i31)
+                ,@(push-exception-source src)
                 (call $logand))))
             (('logior #f x y)
              (compile-fixnum-fixnum-fast-path

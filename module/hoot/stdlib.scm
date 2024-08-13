@@ -203,6 +203,45 @@
       (ref eq)
       ,@(dispatch-a)))
 
+  (define* (dispatch-binary-exact-integer-operation
+            op a b #:optional (tmp-i32 '$tmp-i32))
+    (define (dispatch-b a-params a-type)
+      `((block
+         $b-i31 (param ,@a-params) (result ,@a-params (ref i31))
+         (block
+          $b-bignum (param ,@a-params) (result ,@a-params (ref $bignum))
+          (local.get ,b)
+          (br_on_cast $b-i31 (ref eq) (ref i31))
+          (br_on_cast $b-bignum (ref eq) (ref $bignum))
+          (br $bad-operand))
+         (struct.get $bignum $val)
+         (return_call ,(symbol-append op '- a-type '-bignum)))
+        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
+                     (i32.const 1))
+            (then (br $bad-operand (local.get ,a))))
+        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
+        (return_call ,(symbol-append op '- a-type '-fixnum))))
+    (define (dispatch-a)
+      `((block
+         $a-i31 (ref i31)
+         (block
+          $a-bignum (ref $bignum)
+          (local.get ,a)
+          (br_on_cast $a-i31 (ref eq) (ref i31))
+          (br_on_cast $a-bignum (ref eq) (ref $bignum))
+          (br $bad-operand))
+         (struct.get $bignum $val)
+         ,@(dispatch-b '((ref extern)) 'bignum))
+        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
+                     (i32.const 1))
+            (then (br $bad-operand (local.get ,b))))
+        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
+        ,@(dispatch-b '(i32) 'fixnum)))
+    `(block
+      $bad-operand
+      (ref eq)
+      ,@(dispatch-a)))
+
   (define* (dispatch-binary-numeric-operation op a b #:optional
                                               (tmp-i32 '$tmp-i32)
                                               (tmp-fraction '$tmp-fraction)
@@ -4396,52 +4435,38 @@
 
      ;; Bitwise operators and shifts
 
-     (func $logand (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
-           ,(arith-cond
-             `((call $fixnum? (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (call $i32->fixnum
-                         (i32.and (call $fixnum->i32 (ref.cast i31 (local.get $a)))
-                                  (call $fixnum->i32 (ref.cast i31 (local.get $b))))))
-                 '((ref.test $bignum (local.get $b))
-                   (call $bignum->scm
-                         (call $bignum-logand-i32
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $b)))
-                               (call $fixnum->i32 (ref.cast i31 (local.get $a))))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "logand")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `((ref.test $bignum (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (call $bignum->scm
-                         (call $bignum-logand-i32
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
-                               (call $fixnum->i32 (ref.cast i31 (local.get $b))))))
-                 '((ref.test $bignum (local.get $b))
-                   (call $bignum->scm
-                         (call $bignum-logand-bignum
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $b))))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "logand")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `(else
-               (call $raise-type-error
-                     (string.const "logand")
-                     (string.const "a")
-                     (local.get $a)
-                     ,@no-source)
-               (unreachable))))
+     (func $logand-fixnum-fixnum
+           (param $a i32) (param $b i32) (result (ref eq))
+           (return_call $i32->fixnum (i32.and (local.get $a (local.get $b)))))
+     (func $logand-fixnum-bignum
+           (param $a i32) (param $b (ref extern)) (result (ref eq))
+           (return_call
+            $i32->fixnum
+            (i32.wrap_i64
+             (call $bignum-get-i64
+                   (call $bignum-logand-i32 (local.get $b) (local.get $a))))))
+     (func $logand-bignum-fixnum
+           (param $a (ref extern)) (param $b i32) (result (ref eq))
+           (return_call $logand-fixnum-bignum (local.get $b) (local.get $a)))
+     (func $logand-bignum-bignum
+           (param $a (ref extern)) (param $b (ref extern)) (result (ref eq))
+           (return_call $bignum->scm
+                        (call $bignum-logand-bignum (local.get $a) (local.get $b))))
+
+     (func $logand (param $a (ref eq)) (param $b (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $tmp-i32 i32)
+           (local $bad-op (ref eq))
+           ,(dispatch-binary-exact-integer-operation '$logand '$a '$b)
+           ;; Bad operand is on stack.
+           (local.set $bad-op)
+           (call $raise-type-error
+                 (string.const "logand")
+                 (string.const "exact integer")
+                 (local.get $bad-op)
+                 ,@propagate-source)
+           (unreachable))
 
      (func $logior (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
            ,(arith-cond
