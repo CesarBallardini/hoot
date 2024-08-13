@@ -4312,6 +4312,9 @@
      (func $divide-integers (param $a (ref eq)) (param $b (ref eq))
            (result (ref eq))
            ,@(dispatch-binary-integer-operation '$div '$a '$b))
+     (func $rem-integers (param $a (ref eq)) (param $b (ref eq))
+           (result (ref eq))
+           ,@(dispatch-binary-integer-operation '$rem '$a '$b))
 
      (func $add (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
@@ -4630,48 +4633,16 @@
            (local $tmp-fraction (ref $fraction))
            ,@(dispatch-unary-real-operation '$abs '$x))
 
-     (func $remz (param $m (ref eq)) (param $n (ref eq))
-           (result (ref eq))
-           ,(arith-cond
-             `((ref.test $bignum (local.get $m))
-               (return_call $bignum->scm
-                            (call $bignum-rem
-                                  (struct.get $bignum $val
-                                              (ref.cast $bignum (local.get $m)))
-                                  (if (ref extern)
-                                      (ref.test i31 (local.get $n))
-                                      (then
-                                       (call $fixnum->bignum
-                                             (ref.cast i31 (local.get $n))))
-                                      (else
-                                       (struct.get $bignum $val
-                                                   (ref.cast $bignum
-                                                             (local.get $n))))))))
-             '((ref.test i31 (local.get $n))
-               (return_call $i32->fixnum
-                            (i32.rem_s
-                             (call $fixnum->i32
-                                   (ref.cast i31 (local.get $m)))
-                             (call $fixnum->i32
-                                   (ref.cast i31 (local.get $n))))))
-             '(else
-               (return_call $bignum->scm
-                            (call $bignum-rem
-                                  (call $fixnum->bignum (ref.cast i31 (local.get $m)))
-                                  (struct.get $bignum $val
-                                              (ref.cast $bignum (local.get $n))))))))
-
      ;; floor of $M/$N, with $M, $N in Z and $N > 0 and both integers
      ;; normalized: (m - m mod n)/n, where m mod n = (% (+ (% m n) n) n)
      (func $fracfloor (param $m (ref eq)) (param $n (ref eq)) (result (ref eq))
            (call $divide-integers
                  (call $sub-integers
                        (local.get $m)
-                       (call $remz
+                       (call $rem-integers
                              (call $add-integers
-                                   (call $remz
-                                         (local.get $m)
-                                         (local.get $n))
+                                   (call $rem-integers
+                                         (local.get $m) (local.get $n))
                                    (local.get $n))
                              (local.get $n)))
                  (local.get $n)))
