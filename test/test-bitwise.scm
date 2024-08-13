@@ -29,8 +29,7 @@
  (test-call "8" (lambda (a b) (logand a b)) #b1100 #b1010)
  (test-call "14" (lambda (a b) (logior a b)) #b1100 #b1010)
  (test-call "6" (lambda (a b) (logxor a b)) #b1100 #b1010)
- ;; FIXME: logsub not accessible from scheme
- ;;(test-call "4" (lambda (a b) (logsub a b)) #b1100 #b1010)
+ (test-call "8" (lambda (a b) (logand a (lognot b))) #b1100 #b0100)
 
  (test-call "0" (lambda (x n) (ash x n)) 1 -2)
  (test-call "-1" (lambda (x n) (ash x n)) -1 -1)

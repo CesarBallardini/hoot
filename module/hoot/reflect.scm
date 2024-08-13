@@ -572,9 +572,6 @@
       (wasm-array-set! array i (bytevector-u8-ref bv i)))
     array))
 
-(define (logsub a b)
-  (logand a (lognot b)))
-
 (define (rsh a b)
   (ash a (- b)))
 
@@ -637,7 +634,6 @@
       ("bignum_logand" . ,logand)
       ("bignum_logior" . ,logior)
       ("bignum_logxor" . ,logxor)
-      ("bignum_logsub" . ,logsub)
       ("bignum_lt" . ,<)
       ("bignum_le" . ,<=)
       ("bignum_eq" . ,=)

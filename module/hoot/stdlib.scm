@@ -1079,18 +1079,6 @@
            (param (ref extern))
            (param (ref extern))
            (result (ref extern)))
-     (func $i32-logsub-bignum (import "rt" "bignum_logsub")
-           (param i32)
-           (param (ref extern))
-           (result (ref extern)))
-     (func $bignum-logsub-i32 (import "rt" "bignum_logsub")
-           (param (ref extern))
-           (param i32)
-           (result (ref extern)))
-     (func $bignum-logsub-bignum (import "rt" "bignum_logsub")
-           (param (ref extern))
-           (param (ref extern))
-           (result (ref extern)))
 
      (func $lt-fix-big (import "rt" "bignum_lt")
            (param i32)
@@ -4318,6 +4306,30 @@
            (return_call $bignum->scm
                         (call $bignum-logxor-bignum (local.get $a) (local.get $b))))
 
+     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+     ;; Bitwise subtraction.
+     (func $logsub-fixnum-fixnum
+           (param $a i32) (param $b i32) (result (ref eq))
+           (return_call $i32->fixnum
+                        (i32.and (local.get $a)
+                                 (i32.xor (local.get $b) (i32.const -1)))))
+     (func $logsub-fixnum-bignum
+           (param $a i32) (param $b (ref extern)) (result (ref eq))
+           (return_call $logand-fixnum-bignum (local.get $a)
+                        (call $bignum-logxor-i32
+                              (local.get $b) (i32.const -1))))
+     (func $logsub-bignum-fixnum
+           (param $a (ref extern)) (param $b i32) (result (ref eq))
+           (return_call $logand-bignum-fixnum (local.get $a)
+                        (i32.xor (local.get $b) (i32.const -1))))
+     (func $logsub-bignum-bignum
+           (param $a (ref extern)) (param $b (ref extern)) (result (ref eq))
+           (return_call $bignum->scm
+                        (call $bignum-logand-bignum
+                              (local.get $a)
+                              (call $bignum-logxor-i32
+                                    (local.get $b) (i32.const -1)))))
+
      ,@(commutative-arithmetic-operation-implementations '$add)
      ,@(commutative-arithmetic-operation-implementations '$mul)
 
@@ -4532,55 +4544,20 @@
                  ,@propagate-source)
            (unreachable))
 
-     (func $logsub (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
-           ,(arith-cond
-             `((call $fixnum? (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   '(call $i32->fixnum
-                          (i32.and
-                           (call $fixnum->i32 (ref.cast i31 (local.get $a)))
-                           (i32.xor (call $fixnum->i32
-                                          (ref.cast i31 (local.get $b)))
-                                    (i32.const -1)))))
-                 '((ref.test $bignum (local.get $b))
-                   (call $bignum->scm
-                         (call $i32-logsub-bignum
-                               (call $fixnum->i32 (ref.cast i31 (local.get $a)))
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $b))))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "logsub")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `((ref.test $bignum (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (call $bignum->scm
-                         (call $bignum-logsub-i32
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
-                               (call $fixnum->i32 (ref.cast i31 (local.get $b))))))
-                 '((ref.test $bignum (local.get $b))
-                   (call $bignum->scm
-                         (call $bignum-logsub-bignum
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
-                               (struct.get $bignum $val (ref.cast i31 (local.get $b))))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "logsub")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `(else
-               (call $raise-type-error
-                     (string.const "logsub")
-                     (string.const "b")
-                     (local.get $b)
-                     ,@no-source)
-               (unreachable))))
+     (func $logsub (param $a (ref eq)) (param $b (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $tmp-i32 i32)
+           (local $bad-op (ref eq))
+           ,(dispatch-binary-exact-integer-operation '$logsub '$a '$b)
+           ;; Bad operand is on stack.
+           (local.set $bad-op)
+           (call $raise-type-error
+                 (string.const "logsub")
+                 (string.const "exact integer")
+                 (local.get $bad-op)
+                 ,@propagate-source)
+           (unreachable))
 
      (func $rsh (param $a (ref eq)) (param $b i64) (result (ref eq))
            ,(arith-cond

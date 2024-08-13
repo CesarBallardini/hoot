@@ -469,7 +469,6 @@ class SchemeModule {
         bignum_logand(a, b) { return BigInt(a) & BigInt(b); },
         bignum_logior(a, b) { return BigInt(a) | BigInt(b); },
         bignum_logxor(a, b) { return BigInt(a) ^ BigInt(b); },
-        bignum_logsub(a, b) { return BigInt(a) & (~ BigInt(b)); },
 
         bignum_lt(a, b) { return a < b; },
         bignum_le(a, b) { return a <= b; },

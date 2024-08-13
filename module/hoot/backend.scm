@@ -1245,7 +1245,8 @@
                 (i32.xor)
                 (i32.and)
                 (ref.i31))
-              '((call $logsub))))
+              `(,@(push-exception-source src)
+                (call $logsub))))
             (('rsh #f x y)
              (compile-fixnum-u64-fast-path
               x y scm-block-type
