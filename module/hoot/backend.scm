@@ -1234,7 +1234,8 @@
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (i32.xor) (ref.i31))
-              '((call $logxor))))
+              `(,@(push-exception-source src)
+                (call $logxor))))
             (('logsub #f x y)
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
