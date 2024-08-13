@@ -1228,7 +1228,8 @@
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (i32.or) (ref.i31))
-              '((call $logior))))
+              `(,@(push-exception-source src)
+                (call $logior))))
             (('logxor #f x y)
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type

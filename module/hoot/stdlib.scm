@@ -4264,6 +4264,43 @@
                                           (f64.div (local.get $a)
                                                    (local.get $b)))))))
 
+     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+     ;; Bitwise AND.
+     (func $logand-fixnum-fixnum
+           (param $a i32) (param $b i32) (result (ref eq))
+           (return_call $i32->fixnum (i32.and (local.get $a (local.get $b)))))
+     (func $logand-fixnum-bignum
+           (param $a i32) (param $b (ref extern)) (result (ref eq))
+           (return_call
+            $i32->fixnum
+            (i32.wrap_i64
+             (call $bignum-get-i64
+                   (call $bignum-logand-i32 (local.get $b) (local.get $a))))))
+     (func $logand-bignum-fixnum
+           (param $a (ref extern)) (param $b i32) (result (ref eq))
+           (return_call $logand-fixnum-bignum (local.get $b) (local.get $a)))
+     (func $logand-bignum-bignum
+           (param $a (ref extern)) (param $b (ref extern)) (result (ref eq))
+           (return_call $bignum->scm
+                        (call $bignum-logand-bignum (local.get $a) (local.get $b))))
+
+     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+     ;; Bitwise OR.
+     (func $logior-fixnum-fixnum
+           (param $a i32) (param $b i32) (result (ref eq))
+           (return_call $i32->fixnum (i32.or (local.get $a (local.get $b)))))
+     (func $logior-fixnum-bignum
+           (param $a i32) (param $b (ref extern)) (result (ref eq))
+           (return_call $bignum->scm
+                        (call $bignum-logior-i32 (local.get $b) (local.get $a))))
+     (func $logior-bignum-fixnum
+           (param $a (ref extern)) (param $b i32) (result (ref eq))
+           (return_call $logior-fixnum-bignum (local.get $b) (local.get $a)))
+     (func $logior-bignum-bignum
+           (param $a (ref extern)) (param $b (ref extern)) (result (ref eq))
+           (return_call $bignum->scm
+                        (call $bignum-logior-bignum (local.get $a) (local.get $b))))
+
      ,@(commutative-arithmetic-operation-implementations '$add)
      ,@(commutative-arithmetic-operation-implementations '$mul)
 
@@ -4435,24 +4472,6 @@
 
      ;; Bitwise operators and shifts
 
-     (func $logand-fixnum-fixnum
-           (param $a i32) (param $b i32) (result (ref eq))
-           (return_call $i32->fixnum (i32.and (local.get $a (local.get $b)))))
-     (func $logand-fixnum-bignum
-           (param $a i32) (param $b (ref extern)) (result (ref eq))
-           (return_call
-            $i32->fixnum
-            (i32.wrap_i64
-             (call $bignum-get-i64
-                   (call $bignum-logand-i32 (local.get $b) (local.get $a))))))
-     (func $logand-bignum-fixnum
-           (param $a (ref extern)) (param $b i32) (result (ref eq))
-           (return_call $logand-fixnum-bignum (local.get $b) (local.get $a)))
-     (func $logand-bignum-bignum
-           (param $a (ref extern)) (param $b (ref extern)) (result (ref eq))
-           (return_call $bignum->scm
-                        (call $bignum-logand-bignum (local.get $a) (local.get $b))))
-
      (func $logand (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
@@ -4468,52 +4487,20 @@
                  ,@propagate-source)
            (unreachable))
 
-     (func $logior (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
-           ,(arith-cond
-             `((call $fixnum? (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (call $i32->fixnum
-                         (i32.or (call $fixnum->i32 (ref.cast i31 (local.get $a)))
-                                 (call $fixnum->i32 (ref.cast i31 (local.get $b))))))
-                 '((ref.test $bignum (local.get $b))
-                   (call $bignum->scm
-                         (call $bignum-logior-i32
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $b)))
-                               (call $fixnum->i32 (ref.cast i31 (local.get $a))))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "logior")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `((ref.test $bignum (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (call $bignum->scm
-                         (call $bignum-logior-i32
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
-                               (call $fixnum->i32 (ref.cast i31 (local.get $b))))))
-                 '((ref.test $bignum (local.get $b))
-                   (call $bignum->scm
-                         (call $bignum-logior-bignum
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $a)))
-                               (struct.get $bignum $val (ref.cast $bignum (local.get $b))))))
-                 `(else
-                   (call $raise-type-error
-                         (string.const "logior")
-                         (string.const "b")
-                         (local.get $b)
-                         ,@no-source)
-                   (unreachable))))
-             `(else
-               (call $raise-type-error
-                     (string.const "logior")
-                     (string.const "a")
-                     (local.get $a)
-                     ,@no-source)
-               (unreachable))))
+     (func $logior (param $a (ref eq)) (param $b (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $tmp-i32 i32)
+           (local $bad-op (ref eq))
+           ,(dispatch-binary-exact-integer-operation '$logior '$a '$b)
+           ;; Bad operand is on stack.
+           (local.set $bad-op)
+           (call $raise-type-error
+                 (string.const "logior")
+                 (string.const "exact integer")
+                 (local.get $bad-op)
+                 ,@propagate-source)
+           (unreachable))
 
      (func $logxor (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
            ,(arith-cond
