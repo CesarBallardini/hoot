@@ -147,7 +147,7 @@
       (return_call ,(symbol-append op '-fixnum-fixnum))))
 
   (define* (dispatch-binary-maybe-inexact-integer-operation
-            op a b #:optional (tmp-i32 '$tmp-i32) (tmp-f64 '$tmp-f64))
+            op a b #:key (tmp-i32 '$tmp-i32) (tmp-f64 '$tmp-f64))
     (define (dispatch-b a-params a-type)
       `((block
          $b-i31 (param ,@a-params) (result ,@a-params (ref i31))
@@ -204,7 +204,7 @@
       ,@(dispatch-a)))
 
   (define* (dispatch-binary-exact-integer-operation
-            op a b #:optional (tmp-i32 '$tmp-i32))
+            op a b #:key (tmp-i32 '$tmp-i32))
     (define (dispatch-b a-params a-type)
       `((block
          $b-i31 (param ,@a-params) (result ,@a-params (ref i31))
@@ -242,7 +242,7 @@
       (ref eq)
       ,@(dispatch-a)))
 
-  (define* (dispatch-binary-numeric-operation op a b #:optional
+  (define* (dispatch-binary-numeric-operation op a b #:key
                                               (tmp-i32 '$tmp-i32)
                                               (tmp-fraction '$tmp-fraction)
                                               (tmp-complex '$tmp-complex))
@@ -317,7 +317,7 @@
       (ref eq)
       ,@(dispatch-a)))
 
-  (define* (dispatch-unary-real-operation op x #:optional
+  (define* (dispatch-unary-real-operation op x #:key
                                           (tmp-fraction '$tmp-fraction))
     ;; Precondition: x is real.
     `((block
@@ -341,7 +341,7 @@
       (i32.shr_s (i31.get_s) (i32.const 1))
       (return_call ,(symbol-append op '-fixnum))))
 
-  (define* (dispatch-unary-numeric-operation op x #:optional
+  (define* (dispatch-unary-numeric-operation op x #:key
                                              (tmp-fraction '$tmp-fraction)
                                              (tmp-complex '$tmp-complext))
     ;; Precondition: x is real.
@@ -2826,8 +2826,8 @@
                (then
                 (call $divide-integers
                       (call $s64->scm (local.get $frac))
-                      (call $lsh
-                            ,(fixnum-immediate 2)
+                      (call $lsh-fixnum
+                            (i32.const 2)
                             (i64.mul (i64.const -1)
                                      (i64.extend_i32_s
                                       (i32.add
@@ -2837,8 +2837,8 @@
                (else
                 (call $multiply-integers
                       (call $s64->scm (local.get $frac))
-                      (call $lsh
-                            ,(fixnum-immediate 2)
+                      (call $lsh-fixnum
+                            (i32.const 2)
                             (i64.extend_i32_s
                              (i32.add (local.get $expt)
                                       (i32.const 1))))))))
@@ -4578,27 +4578,39 @@
                  ,@propagate-source)
            (unreachable))
 
-     (func $lsh (param $a (ref eq)) (param $b i64) (result (ref eq))
-           ,(arith-cond
-             '((call $fixnum? (local.get $a))
-               (call $bignum->scm
-                     (call $i32-lsh
-                           (call $fixnum->i32 (ref.cast i31 (local.get $a)))
-                           (local.get $b))))
-             '((ref.test $bignum (local.get $a))
-               (struct.new $bignum
-                           (i32.const 0)
-                           (call $bignum-lsh
-                                 (struct.get $bignum $val
-                                             (ref.cast $bignum (local.get $a)))
-                                 (local.get $b))))
-             `(else
-               (call $raise-type-error
-                     (string.const "lsh")
-                     (string.const "first argument")
-                     (local.get $a)
-                     ,@no-source)
-               (unreachable))))
+     (func $lsh-fixnum
+           (param $a i32) (param $b i64) (result (ref eq))
+           (return_call $bignum->scm
+                        (call $i32-lsh (local.get $a) (local.get $b))))
+     (func $lsh-bignum
+           (param $a (ref extern)) (param $b i64) (result (ref eq))
+           (return_call $bignum->scm
+                        (call $bignum-lsh (local.get $a) (local.get $b))))
+
+     (func $lsh (param $a (ref eq)) (param $b i64)
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $tmp-i32 i32)
+           (block
+            $bad-operand
+            (block $i31 (ref i31)
+                   (block $bignum (ref $bignum)
+                          (local.get $a)
+                          (br_on_cast $i31 (ref eq) (ref i31))
+                          (br_on_cast $bignum (ref eq) (ref $bignum))
+                          (br $bad-operand))
+                   (struct.get $bignum $val)
+                   (return_call $lsh-bignum (local.get $b)))
+            (if (i32.and (local.tee $tmp-i32 (i31.get_s)) (i32.const 1))
+                (then (br $bad-operand)))
+            (i32.shr_s (local.get $tmp-i32) (i32.const 1))
+            (return_call $lsh-fixnum (local.get $b)))
+           (call $raise-type-error
+                 (string.const "lsh")
+                 (string.const "exact integer")
+                 (local.get $a)
+                 ,@propagate-source)
+           (unreachable))
 
      (func $inexact (param $x (ref eq)) (result (ref $flonum))
            ,(arith-cond '(ref $flonum)

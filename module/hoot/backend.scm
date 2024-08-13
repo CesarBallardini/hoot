@@ -1278,7 +1278,8 @@
                 ,(local.get y)
                 (i64.shl)
                 (call $s64->scm))
-              '((call $lsh))
+              `(,@(push-exception-source src)
+                (call $lsh))
               #:fast-checks `((,(local.get y) (i64.const 32) (i64.gt_u)))))
             (('rsh/immediate y x)
              (compile-fixnum-fast-path
@@ -1307,9 +1308,11 @@
                     (i64.shl)
                     (call $s64->scm))
                   `((i64.const ,y)
+                    ,@(push-exception-source src)
                     (call $lsh)))
                  `(,(local.get x)
                    (i64.const ,y)
+                   ,@(push-exception-source src)
                    (call $lsh))))
 
             ;; Arithmetic on real numbers.
