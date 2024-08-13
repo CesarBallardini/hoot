@@ -1266,7 +1266,8 @@
                 (i32.const -2)
                 (i32.and)
                 (ref.i31))
-              '((call $rsh))))
+              `(,@(push-exception-source src)
+                (call $rsh))))
             (('lsh #f x y)
              (compile-fixnum-u64-fast-path
               x y scm-block-type
@@ -1292,6 +1293,7 @@
                    `((i32.const 0)
                      (ref.i31)))
               `((i64.const ,y)
+                ,@(push-exception-source src)
                 (call $rsh))))
             (('lsh/immediate y x)
              (if (<= y 32)

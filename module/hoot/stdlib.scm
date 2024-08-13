@@ -4559,21 +4559,24 @@
                  ,@propagate-source)
            (unreachable))
 
-     (func $rsh (param $a (ref eq)) (param $b i64) (result (ref eq))
-           ,(arith-cond
-             '((ref.test $bignum (local.get $a))
-               (call $bignum->scm
-                     (call $bignum-rsh
-                           (struct.get $bignum $val
-                                       (ref.cast $bignum (local.get $a)))
-                           (local.get $b))))
-             `(else
-               (call $raise-type-error
-                     (string.const "rsh")
-                     (string.const "first argument")
-                     (local.get $a)
-                     ,@no-source)
-               (unreachable))))
+     (func $rsh (param $a (ref eq)) (param $b i64)
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (block
+            $bad-operand
+            (ref eq)
+            (br_on_cast_fail $bad-operand (ref eq) (ref $bignum)
+                             (local.get $a))
+            (return_call $bignum->scm
+                         (call $bignum-rsh
+                               (struct.get $bignum $val)
+                               (local.get $b))))
+           (call $raise-type-error
+                 (string.const "rsh")
+                 (string.const "exact integer")
+                 (local.get $a)
+                 ,@propagate-source)
+           (unreachable))
 
      (func $lsh (param $a (ref eq)) (param $b i64) (result (ref eq))
            ,(arith-cond
