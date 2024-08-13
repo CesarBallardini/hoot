@@ -1204,7 +1204,8 @@
                     ((local.get $i0) (local.get $i1) (i32.add))
                     ((local.get $i0)))
                 (ref.i31))
-              '((call $mod))
+              `(,@(push-exception-source src)
+                (call $mod))
               #:fast-checks '(((local.get $i1) (i32.eqz)))))
 
             ;; Integer bitwise operations.  Fast path for fixnums and

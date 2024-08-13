@@ -4174,6 +4174,57 @@
                                           (f64.div (local.get $a)
                                                    (local.get $b)))))))
 
+     ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+     ;; Modulo
+     (func $mod-fixnum-fixnum
+           (param $a i32) (param $b i32) (result (ref eq))
+           (local $res i32)
+           (local.set $res (i32.rem_s (local.get $a) (local.get $b)))
+           (if (i32.ne (i32.lt_s (local.get $b) (i32.const 0))
+                       (i32.lt_s (local.get $res) (i32.const 0)))
+               (then
+                (return_call $i32->scm
+                             (i32.add (local.get $res) (local.get $b)))))
+           (return_call $i32->fixnum (local.get $res)))
+     (func $mod-fixnum-bignum
+           (param $a i32) (param $b (ref extern)) (result (ref eq))
+           (return_call $mod-bignum-bignum
+                        (call $bignum-from-i32 (local.get $a))
+                        (local.get $b)))
+     (func $mod-fixnum-flonum
+           (param $a i32) (param $b f64) (result (ref eq))
+           (return_call $mod-flonum-flonum
+                        (f64.convert_i32_s (local.get $a)) (local.get $b)))
+     (func $mod-bignum-fixnum
+           (param $a (ref extern)) (param $b i32) (result (ref eq))
+           (return_call $mod-bignum-bignum
+                        (local.get $a)
+                        (call $bignum-from-i32 (local.get $b))))
+     (func $mod-bignum-bignum
+           (param $a (ref extern)) (param $b (ref extern)) (result (ref eq))
+           (call $bignum->scm
+                 (call $bignum-mod (local.get $a) (local.get $b))))
+     (func $mod-bignum-flonum
+           (param $a (ref extern)) (param $b f64) (result (ref eq))
+           (return_call $mod-flonum-flonum
+                        (call $bignum-to-f64 (local.get $a)) (local.get $b)))
+     (func $mod-flonum-fixnum
+           (param $a f64) (param $b i32) (result (ref eq))
+           (return_call $mod-flonum-flonum
+                        (local.get $a) (f64.convert_i32_s (local.get $b))))
+     (func $mod-flonum-bignum
+           (param $a f64) (param $b (ref extern)) (result (ref eq))
+           (return_call $mod-flonum-flonum
+                        (local.get $a) (call $bignum-to-f64 (local.get $b))))
+     (func $mod-flonum-flonum
+           (param $a f64) (param $b f64) (result (ref eq))
+           (struct.new $flonum (i32.const 0)
+                       (f64.sub (local.get $a)
+                                (f64.mul (local.get $b)
+                                         (f64.floor
+                                          (f64.div (local.get $a)
+                                                   (local.get $b)))))))
+
      ,@(commutative-arithmetic-operation-implementations '$add)
      ,@(commutative-arithmetic-operation-implementations '$mul)
 
@@ -4321,105 +4372,27 @@
                  ,@propagate-source)
            (unreachable))
 
-     (func $mod (param $a (ref eq)) (param $b (ref eq)) (result (ref eq))
-           (local $a-i32 i32)
-           (local $b-i32 i32)
-           (local $tem i32)
-           ,(arith-cond
-             `((ref.eq (local.get $b) ,(fixnum-immediate 0))
-               (call $raise-runtime-error-with-message
+     (func $mod (param $a (ref eq)) (param $b (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $tmp-i32 i32)
+           (local $tmp-f64 f64)
+           (local $bad-op (ref eq))
+           (if (ref.eq (local.get $b) ,(fixnum-immediate 0))
+               (then
+                (call $raise-runtime-error-with-message
                       (string.const "division by zero")
-                      ,@no-source)
-               (unreachable))
-             `((call $fixnum? (local.get $a))
-               ,(arith-cond
-                 ;; Adapted from the `mod' fixnum fast path in (hoot compile).
-                 `((call $fixnum? (local.get $b))
-                   (local.set $a-i32 (call $fixnum->i32
-                                           (ref.cast i31 (local.get $a))))
-                   (local.set $b-i32 (call $fixnum->i32
-                                           (ref.cast i31 (local.get $b))))
-                   (local.set $tem
-                              (i32.rem_s (local.get $a-i32)
-                                         (local.get $b-i32)))
-                   ;; If $B and the remainder have different signs,
-                   ;; adjust the remainder by adding $B.
-                   (if (i32.or
-                        (i32.and (i32.lt_s (local.get $tem) (i32.const 0))
-                                 (i32.gt_s (local.get $b-i32) (i32.const 0)))
-                        (i32.and (i32.gt_s (local.get $tem) (i32.const 0))
-                                 (i32.lt_s (local.get $b-i32) (i32.const 0))))
-                       (then (local.set $tem (i32.add (local.get $tem)
-                                                      (local.get $b-i32)))))
-                   (call $i32->fixnum (local.get $tem)))
-                 '((ref.test $bignum (local.get $b))
-                   (return (call $bignum->scm
-                                 (call $bignum-mod
-                                       (call $fixnum->bignum
-                                             (ref.cast i31 (local.get $a)))
-                                       (struct.get $bignum $val
-                                                   (ref.cast $bignum (local.get $b)))))))
-                 `((ref.test $flonum (local.get $b))
-                   (if (ref eq)
-                       (call $flonum-integer? (local.get $b))
-                       (then
-                        (call $inexact
-                              (call $mod
-                                    (local.get $a)
-                                    (call $flonum->integer (local.get $b)))))
-                       (else
-                        (call $raise-type-error
-                              (string.const "modulo")
-                              (string.const "b")
-                              (local.get $b)
-                              ,@no-source)
-                        (unreachable))))))
-             `((ref.test $bignum (local.get $a))
-               ,(arith-cond
-                 '((call $fixnum? (local.get $b))
-                   (return (call $bignum->scm
-                                 (call $bignum-mod
-                                       (struct.get $bignum $val
-                                                   (ref.cast $bignum (local.get $a)))
-                                       (call $fixnum->bignum
-                                             (ref.cast i31 (local.get $b)))))))
-                 '((ref.test $bignum (local.get $b))
-                   (return (call $bignum->scm
-                                 (call $bignum-mod
-                                       (struct.get $bignum $val
-                                                   (ref.cast $bignum (local.get $a)))
-                                       (struct.get $bignum $val
-                                                   (ref.cast $bignum (local.get $b)))))))
-                 `((ref.test $flonum (local.get $b))
-                   (if (ref eq)
-                       (call $flonum-integer? (local.get $b))
-                       (then
-                        (call $inexact
-                              (call $mod
-                                    (local.get $a)
-                                    (call $flonum->integer (local.get $b)))))
-                       (else
-                        (call $raise-type-error
-                              (string.const "modulo")
-                              (string.const "b")
-                              (local.get $b)
-                              ,@no-source)
-                        (unreachable))))))
-             `((ref.test $flonum (local.get $a))
-               (if (ref eq)
-                   (call $flonum-integer? (local.get $a))
-                   (then
-                    (call $inexact
-                          (call $mod
-                                (call $flonum->integer (local.get $a))
-                                (local.get $b))))
-                   (else
-                    (call $raise-type-error
-                          (string.const "modulo")
-                          (string.const "a")
-                          (local.get $a)
-                          ,@no-source)
-                    (unreachable))))))
+                      ,@propagate-source)
+                (unreachable)))
+           ,(dispatch-binary-maybe-inexact-integer-operation '$mod '$a '$b)
+           ;; Bad operand is on stack.
+           (local.set $bad-op)
+           (call $raise-type-error
+                 (string.const "modulo")
+                 (string.const "integer")
+                 (local.get $bad-op)
+                 ,@propagate-source)
+           (unreachable))
 
      ;; Bitwise operators and shifts
 
