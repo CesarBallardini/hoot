@@ -1318,18 +1318,22 @@
             ;; Arithmetic on real numbers.
             (('inexact #f x)
              `(,(local.get x)
+               ,@(push-exception-source src)
                (call $inexact)))
             (('abs #f x)
              `(,(local.get x)
+               ,@(push-exception-source src)
                (call $abs)))
             (('sqrt #f x)
              `(,(local.get x)
                (call $sqrt)))
             (('floor #f x)
              `(,(local.get x)
+               ,@(push-exception-source src)
                (call $floor)))
             (('ceiling #f x)
              `(,(local.get x)
+               ,@(push-exception-source src)
                (call $ceiling)))
 
             ;; Trig functions.  Probably just call out for now.
@@ -1544,8 +1548,9 @@
                (struct.new $mutable-string)))
 
             ;; Unboxing and boxing numbers.
-            (('scm->f64 #f src)
-             `(,(local.get src)
+            (('scm->f64 #f x)
+             `(,(local.get x)
+               ,@(push-exception-source src)
                (call $scm->f64)))
             (('flonum->f64 #f src)
              `(,(local.get src)

@@ -45,16 +45,6 @@
                   (then ,@res1)
                   (else ,(apply arith-cond type (cdr clauses)))))))))
 
-(define (call-fmath fn . args)
-  `(struct.new $flonum
-               (i32.const 0)
-               (call ,fn
-                     ,@(map (lambda (arg)
-                              `(struct.get $flonum
-                                           $val
-                                           (call $inexact ,arg)))
-                            args))))
-
 (define (fixnum-immediate i) `(ref.i31 (i32.const ,(ash i 1))))
 (define min-fixnum (- (ash 1 29)))
 (define max-fixnum (1- (ash 1 29)))
@@ -117,6 +107,16 @@
     '((local.get $file)
       (local.get $line)
       (local.get $col)))
+
+  (define (call-fmath fn . args)
+    `(struct.new $flonum
+                 (i32.const 0)
+                 (call ,fn
+                       ,@(map (lambda (arg)
+                                `(call $scm->f64 ,arg
+                                       ;; FIXME: propagate-source.
+                                       ,@no-source))
+                              args))))
 
   ;; For when you know both operands are integers.
   (define (dispatch-binary-integer-operation op a b)
@@ -379,60 +379,86 @@
       (ref eq)
       ,@(dispatch-a)))
 
-  (define* (dispatch-unary-real-operation op x #:key
-                                          (tmp-fraction '$tmp-fraction))
-    ;; Precondition: x is real.
-    `((block
-       $i31 (ref i31)
-       (block
-        $bignum (ref $bignum)
+  (define* (dispatch-unary-numeric-operation
+            op x #:key
+            (tmp-i32 '$tmp-i32)
+            (tmp-fraction '$tmp-fraction)
+            (tmp-complex '$tmp-complex)
+            (check? #t)
+            (subr #f)
+            (expected-type #f)
+            (source propagate-source)
+            (real? #f)
+            (case-name
+             (lambda (tp)
+               (symbol-append op '- tp)))
+            (fixnum-case
+             `(,@(if check?
+                     `((if (i32.and (local.tee ,tmp-i32 (i31.get_s))
+                                    (i32.const 1))
+                           (then (br $bad-operand (local.get ,x))))
+                       (i32.shr_s (local.get ,tmp-i32) (i32.const 1)))
+                     `((i32.shr_s (i31.get_s) (i32.const 1))))
+               (return_call ,(case-name 'fixnum))))
+            (bignum-case
+             `((struct.get $bignum $val)
+               (return_call ,(case-name 'bignum))))
+            (flonum-case
+             `((struct.get $flonum $val)
+               (return_call ,(case-name 'flonum))))
+            (fraction-case
+             `((struct.get $fraction $num (local.tee ,tmp-fraction))
+               (struct.get $fraction $denom (local.get ,tmp-fraction))
+               (return_call ,(case-name 'fraction))))
+            (complex-case
+             `((struct.get $complex $real (local.tee ,tmp-complex))
+               (struct.get $complex $imag (local.get ,tmp-complex))
+               (return_call ,(case-name 'complex)))))
+    (define (maybe-bad-operand-block body)
+      (if check?
+          `((block $bad-operand (ref eq) ,@body)
+            (call $raise-type-error
+                  (string.const ,subr)
+                  (string.const ,expected-type)
+                  (local.get ,x)
+                  ,@source)
+            (unreachable))
+          body))
+    (define (maybe-complex-block body)
+      (if real?
+          body
+          `((block $complex (ref $complex) ,@body) ,@complex-case)))
+    (define (test-type type label) `(br_on_cast ,label (ref eq) (ref ,type)))
+    (define (test-type/tail type label)
+      (if check?
+          `(,(test-type type label)
+            (br $bad-operand))
+          `((ref.cast ,type))))
+    (define (type-checks types)
+      (match types
+        (((head-type head-label) ... (tail-type tail-label))
+         (append (map test-type head-type head-label)
+                 (test-type/tail tail-type tail-label )))))
+    (maybe-bad-operand-block
+     `((block
+        $i31 (ref i31)
         (block
-         $flonum (ref $flonum)
-         (local.get ,x)
-         (br_on_cast $i31 (ref eq) (ref i31))
-         (br_on_cast $bignum (ref eq) (ref $bignum))
-         (br_on_cast $flonum (ref eq) (ref $flonum))
-         (ref.cast $fraction (local.get ,x))
-         (struct.get $fraction $num (local.tee ,tmp-fraction))
-         (struct.get $fraction $denom (local.get ,tmp-fraction))
-         (return_call ,(symbol-append op '-fraction)))
-        (struct.get $flonum $val)
-        (return_call ,(symbol-append op '-flonum)))
-       (struct.get $bignum $val)
-       (return_call ,(symbol-append op '-bignum)))
-      (i32.shr_s (i31.get_s) (i32.const 1))
-      (return_call ,(symbol-append op '-fixnum))))
-
-  (define* (dispatch-unary-numeric-operation op x #:key
-                                             (tmp-fraction '$tmp-fraction)
-                                             (tmp-complex '$tmp-complext))
-    ;; Precondition: x is real.
-    `((block
-       $i31 (ref i31)
-       (block
-        $bignum (ref $bignum)
-        (block
-         $flonum (ref $flonum)
+         $bignum (ref $bignum)
          (block
-          $complex (ref $complex)
-          (local.get ,x)
-          (br_on_cast $i31 (ref eq) (ref i31))
-          (br_on_cast $bignum (ref eq) (ref $bignum))
-          (br_on_cast $flonum (ref eq) (ref $flonum))
-          (br_on_cast $fraction (ref eq) (ref $fraction))
-          (ref.cast $complex (local.get ,x))
-          (struct.get $complex $real (local.tee ,tmp-complex))
-          (struct.get $complex $imag (local.get ,tmp-complex))
-          (return_call ,(symbol-append op '-complex)))
-         (struct.get $fraction $num (local.tee ,tmp-fraction))
-         (struct.get $fraction $denom (local.get ,tmp-fraction))
-         (return_call ,(symbol-append op '-fraction)))
-        (struct.get $flonum $val)
-        (return_call ,(symbol-append op '-flonum)))
-       (struct.get $bignum $val)
-       (return_call ,(symbol-append op '-bignum)))
-      (i32.shr_s (i31.get_s) (i32.const 1))
-      (return_call ,(symbol-append op '-fixnum))))
+          $flonum (ref $flonum)
+          (block
+           $fraction (ref $fraction)
+           ,@(maybe-complex-block
+              `((local.get ,x)
+                ,@(type-checks `((i31 $i31)
+                                 ($bignum $bignum)
+                                 ($flonum $flonum)
+                                 ($fraction $fraction)
+                                 ,@(if real? '() '(($complex $complex))))))))
+          ,@fraction-case)
+         ,@flonum-case)
+        ,@bignum-case)
+       ,@fixnum-case)))
 
   (define (commutative-arithmetic-operation-implementations op)
     `((func ,(symbol-append op '-bignum-fixnum)
@@ -1177,7 +1203,7 @@
            (param f64)
            (result i32))
 
-     (func $bignum-to-f64 (import "rt" "bignum_to_f64")
+     (func $bignum->f64 (import "rt" "bignum_to_f64")
            (param (ref extern))
            (result f64))
 
@@ -2869,10 +2895,6 @@
                                (i32.const 1))))))))
            (struct.new $bignum (i32.const 0) (local.get $val)))
 
-     (func $fixnum->bignum (param $x (ref i31)) (result (ref extern))
-           (call $bignum-from-i32
-                 (i32.shr_s (i31.get_s (local.get $x)) (i32.const 1))))
-
      ;; Helper function for $f64->exact
      (func $decode-f64 (param $frac i64) (param $expt i32) (param $sign i32)
            (result (ref eq) (ref eq))
@@ -2999,9 +3021,6 @@
                        (call $bignum-from-i64
                              (i64.extend_i32_s (local.get $a)))))
 
-     (func $bignum->f64 (param $a (ref $bignum)) (result f64)
-           (call $bignum-to-f64 (struct.get $bignum $val (local.get $a))))
-
      (func $f64-integer? (param $a f64) (result i32)
            ;; Adapted from the f64-int test in (hoot compile). The
            ;; subtraction here detects infinities: (f64.trunc ±inf.0)
@@ -3011,20 +3030,20 @@
            (f64.eq (f64.sub (f64.trunc (local.get $a)) (local.get $a))
                    (f64.const 0)))
 
+     (func $fixnum->f64 (param $i i32) (result f64)
+           (f64.convert_i32_s (local.get $i)))
      (func $integer->f64 (param $i (ref eq)) (result f64)
            (block
-            $i31
-            (ref i31)
-            (local.get $i)
-            (br_on_cast $i31 (ref eq) (ref i31))
-            (ref.cast $bignum)
-            (struct.get $bignum $val)
-            (return_call $bignum-to-f64))
-           (f64.convert_i32_s (i32.shr_s (i31.get_s) (i32.const 1))))
+            $i31 (ref i31)
+            (br_on_cast $i31 (ref eq) (ref i31) (local.get $i))
+            (return_call $bignum->f64
+                         (struct.get $bignum $val (ref.cast $bignum))))
+           (return_call $fixnum->f64 (i32.shr_s (i31.get_s) (i32.const 1))))
      (func $fraction->f64 (param $num (ref eq)) (param $denom (ref eq))
            (result f64)
            (f64.div (call $integer->f64 (local.get $num))
                     (call $integer->f64 (local.get $denom))))
+
      (func $i64->scm (param $n i64) (result (ref eq))
            (if (ref eq)
                (i32.and (i64.ge_s (local.get $n) (i64.const ,min-fixnum))
@@ -3036,25 +3055,18 @@
      (func $i32->scm (param $n i32) (result (ref eq))
            (return_call $i64->scm (i64.extend_i32_s (local.get $n))))
 
-     (func $scm->f64 (param $a (ref eq)) (result f64)
-           (local $tmp (ref $fraction))
-           (block
-            $fixnum (ref i31)
-            (block
-             $bignum (ref $bignum)
-             (block
-              $flonum (ref $flonum)
-              (local.get $a)
-              (br_on_cast $fixnum (ref eq) (ref i31))
-              (br_on_cast $bignum (ref eq) (ref $bignum))
-              (br_on_cast $flonum (ref eq) (ref $flonum))
-              (local.set $tmp-fraction (ref.cast $fraction))
-              (return_call $fraction->f64
-                           (struct.get $fraction $num (local.get $tmp))
-                           (struct.get $fraction $denom (local.get $tmp))))
-             (return (struct.get $flonum $val)))
-            (return_call $bignum-to-f64 (struct.get $bignum $val)))
-           (return (f64.convert_i32_s (i32.shr_s (i31.get_s) (i32.const 1)))))
+     (func $scm->f64 (param $a (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result f64)
+           (local $tmp-i32 i32)
+           (local $tmp-fraction (ref $fraction))
+           ,@(dispatch-unary-numeric-operation
+              '$scm->f64 '$a
+              #:real? #t
+              #:subr "scm->f64"
+              #:expected-type "real number"
+              #:flonum-case '((struct.get $flonum $val) (return))
+              #:case-name (lambda (tp) (symbol-append '$ tp '->f64))))
 
      ;; Greatest common divisor: v. TAOCP II 4.5.2 Algorithm A (modern
      ;; Euclidean algorithm). TODO: use a modernized version of
@@ -3114,7 +3126,7 @@
      (func $negate (param $n (ref eq)) (result (ref eq))
            (local $tmp-fraction (ref $fraction))
            (local $tmp-complex (ref $complex))
-           ,@(dispatch-unary-numeric-operation '$negate '$n))
+           ,@(dispatch-unary-numeric-operation '$negate '$n #:check? #f))
 
      ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
      ;; Less-than.
@@ -3548,7 +3560,7 @@
      (func $add-bignum-flonum (param $a (ref extern)) (param $b f64)
            (result (ref eq))
            (return_call $add-flonum-flonum
-                        (call $bignum-to-f64 (local.get $a))
+                        (call $bignum->f64 (local.get $a))
                         (local.get $b)))
      (func $add-bignum-fraction (param $a (ref extern))
            (param $b-num (ref eq)) (param $b-denom (ref eq))
@@ -3562,7 +3574,7 @@
            (param $b-real f64) (param $b-imag f64)
            (result (ref eq))
            (return_call $add-complex-complex
-                        (call $bignum-to-f64 (local.get $a)) (f64.const 0)
+                        (call $bignum->f64 (local.get $a)) (f64.const 0)
                         (local.get $b-real) (local.get $b-imag)))
      (func $add-flonum-flonum (param $a f64) (param $b f64)
            (result (ref eq))
@@ -3666,7 +3678,7 @@
            (param $b-real f64) (param $b-imag f64)
            (result (ref eq))
            (return_call $sub-complex-complex
-                        (call $bignum-to-f64 (local.get $a)) (f64.const 0)
+                        (call $bignum->f64 (local.get $a)) (f64.const 0)
                         (local.get $b-real) (local.get $b-imag)))
      (func $sub-flonum-fixnum (param $a f64) (param $b i32)
            (result (ref eq))
@@ -3679,7 +3691,7 @@
            (struct.new $flonum
                        (i32.const 0)
                        (f64.sub (local.get $a)
-                                (call $bignum-to-f64 (local.get $b)))))
+                                (call $bignum->f64 (local.get $b)))))
      (func $sub-flonum-flonum (param $a f64) (param $b f64)
            (result (ref eq))
            (struct.new $flonum
@@ -3764,7 +3776,7 @@
            (result (ref eq))
            (return_call $sub-complex-complex
                         (local.get $a-real) (local.get $a-imag)
-                        (call $bignum-to-f64 (local.get $b)) (f64.const 0)))
+                        (call $bignum->f64 (local.get $b)) (f64.const 0)))
      (func $sub-complex-flonum
            (param $a-real f64) (param $a-imag f64)
            (param $b f64)
@@ -3826,7 +3838,7 @@
      (func $mul-bignum-flonum (param $a (ref extern)) (param $b f64)
            (result (ref eq))
            (return_call $mul-flonum-flonum
-                        (call $bignum-to-f64 (local.get $a))
+                        (call $bignum->f64 (local.get $a))
                         (local.get $b)))
      (func $mul-bignum-fraction (param $a (ref extern))
            (param $b-num (ref eq)) (param $b-denom (ref eq))
@@ -3840,7 +3852,7 @@
            (param $b-real f64) (param $b-imag f64)
            (result (ref eq))
            (return_call $mul-complex-complex
-                        (call $bignum-to-f64 (local.get $a)) (f64.const 0)
+                        (call $bignum->f64 (local.get $a)) (f64.const 0)
                         (local.get $b-real) (local.get $b-imag)))
      (func $mul-flonum-flonum (param $a f64) (param $b f64)
            (result (ref eq))
@@ -3966,7 +3978,7 @@
                              (call $bignum-quo (local.get $b) (local.get $gcd)))))
      (func $div-bignum-flonum (param $a (ref extern)) (param $b f64)
            (result (ref eq))
-           (return_call $div-flonum-flonum (call $bignum-to-f64 (local.get $a))
+           (return_call $div-flonum-flonum (call $bignum->f64 (local.get $a))
                         (local.get $b)))
      (func $div-bignum-fraction (param $a (ref extern))
            (param $b-num (ref eq)) (param $b-denom (ref eq))
@@ -3980,7 +3992,7 @@
            (param $b-real f64) (param $b-imag f64)
            (result (ref eq))
            (return_call $div-complex-complex
-                        (call $bignum-to-f64 (local.get $a)) (f64.const 0)
+                        (call $bignum->f64 (local.get $a)) (f64.const 0)
                         (local.get $b-real) (local.get $b-imag)))
      (func $div-flonum-fixnum (param $a f64) (param $b i32)
            (result (ref eq))
@@ -3990,7 +4002,7 @@
            (result (ref eq))
            (return_call $div-flonum-flonum
                         (local.get $a)
-                        (call $bignum-to-f64 (local.get $b))))
+                        (call $bignum->f64 (local.get $b))))
      (func $div-flonum-flonum (param $a f64) (param $b f64)
            (result (ref eq))
            (struct.new $flonum
@@ -4068,7 +4080,7 @@
            (result (ref eq))
            (return_call $div-complex-complex
                         (local.get $a-real) (local.get $a-imag)
-                        (call $bignum-to-f64 (local.get $b)) (f64.const 0)))
+                        (call $bignum->f64 (local.get $b)) (f64.const 0)))
      (func $div-complex-flonum
            (param $a-real f64) (param $a-imag f64)
            (param $b f64)
@@ -4135,7 +4147,7 @@
      (func $quo-bignum-flonum
            (param $a (ref extern)) (param $b f64) (result (ref eq))
            (return_call $quo-flonum-flonum
-                        (call $bignum-to-f64 (local.get $a)) (local.get $b)))
+                        (call $bignum->f64 (local.get $a)) (local.get $b)))
      (func $quo-flonum-fixnum
            (param $a f64) (param $b i32) (result (ref eq))
            (return_call $quo-flonum-flonum
@@ -4143,7 +4155,7 @@
      (func $quo-flonum-bignum
            (param $a f64) (param $b (ref extern)) (result (ref eq))
            (return_call $quo-flonum-flonum
-                        (local.get $a) (call $bignum-to-f64 (local.get $b))))
+                        (local.get $a) (call $bignum->f64 (local.get $b))))
      (func $quo-flonum-flonum
            (param $a f64) (param $b f64) (result (ref eq))
            (struct.new $flonum (i32.const 0)
@@ -4175,7 +4187,7 @@
      (func $rem-bignum-flonum
            (param $a (ref extern)) (param $b f64) (result (ref eq))
            (return_call $rem-flonum-flonum
-                        (call $bignum-to-f64 (local.get $a)) (local.get $b)))
+                        (call $bignum->f64 (local.get $a)) (local.get $b)))
      (func $rem-flonum-fixnum
            (param $a f64) (param $b i32) (result (ref eq))
            (return_call $rem-flonum-flonum
@@ -4183,7 +4195,7 @@
      (func $rem-flonum-bignum
            (param $a f64) (param $b (ref extern)) (result (ref eq))
            (return_call $rem-flonum-flonum
-                        (local.get $a) (call $bignum-to-f64 (local.get $b))))
+                        (local.get $a) (call $bignum->f64 (local.get $b))))
      (func $rem-flonum-flonum
            (param $a f64) (param $b f64) (result (ref eq))
            (struct.new $flonum (i32.const 0)
@@ -4226,7 +4238,7 @@
      (func $mod-bignum-flonum
            (param $a (ref extern)) (param $b f64) (result (ref eq))
            (return_call $mod-flonum-flonum
-                        (call $bignum-to-f64 (local.get $a)) (local.get $b)))
+                        (call $bignum->f64 (local.get $a)) (local.get $b)))
      (func $mod-flonum-fixnum
            (param $a f64) (param $b i32) (result (ref eq))
            (return_call $mod-flonum-flonum
@@ -4234,7 +4246,7 @@
      (func $mod-flonum-bignum
            (param $a f64) (param $b (ref extern)) (result (ref eq))
            (return_call $mod-flonum-flonum
-                        (local.get $a) (call $bignum-to-f64 (local.get $b))))
+                        (local.get $a) (call $bignum->f64 (local.get $b))))
      (func $mod-flonum-flonum
            (param $a f64) (param $b f64) (result (ref eq))
            (struct.new $flonum (i32.const 0)
@@ -4607,29 +4619,28 @@
                  ,@propagate-source)
            (unreachable))
 
-     (func $inexact (param $x (ref eq)) (result (ref $flonum))
-           ,(arith-cond '(ref $flonum)
-                        `((call $fixnum? (local.get $x))
-                          (struct.new $flonum
-                                      (i32.const 0)
-                                      (call $fixnum->f64
-                                            (ref.cast i31 (local.get $x)))))
-                        `((ref.test $bignum (local.get $x))
-                          (struct.new $flonum
-                                      (i32.const 0)
-                                      (call $bignum->f64
-                                            (ref.cast $bignum (local.get $x)))))
-                        `((ref.test $flonum (local.get $x))
-                          (ref.cast $flonum (local.get $x)))
-                        `((ref.test $fraction (local.get $x))
-                          (struct.new
-                           $flonum
-                           (i32.const 0)
-                           (call $fraction->f64
-                                 (struct.get $fraction $num
-                                             (ref.cast $fraction (local.get $x)))
-                                 (struct.get $fraction $denom
-                                             (ref.cast $fraction (local.get $x))))))))
+     (func $inexact-fixnum (param $i i32) (result (ref eq))
+           (struct.new $flonum (i32.const 0)
+                       (call $fixnum->f64 (local.get $i))))
+     (func $inexact-bignum (param $i (ref extern)) (result (ref eq))
+           (struct.new $flonum (i32.const 0)
+                       (call $bignum->f64 (local.get $i))))
+     (func $inexact-fraction (param $num (ref eq)) (param $denom (ref eq))
+           (result (ref eq))
+           (struct.new $flonum (i32.const 0)
+                       (call $fraction->f64
+                             (local.get $num) (local.get $denom))))
+     (func $inexact (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $tmp-i32 i32)
+           (local $tmp-fraction (ref $fraction))
+           ,@(dispatch-unary-numeric-operation
+              '$inexact '$x
+              #:subr "inexact"
+              #:expected-type "number"
+              #:flonum-case '((return))
+              #:complex-case '((return))))
 
      ;; compute (logand x #xffffFFFF).  precondition: x is exact integer.
      (func $scm->u32/truncate (param $x (ref eq)) (result i32)
@@ -4667,13 +4678,21 @@
                        (call $abs-integer (local.get $x-num))
                        (local.get $x-denom)))
      (func $abs (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
+           (local $tmp-i32 i32)
            (local $tmp-fraction (ref $fraction))
-           ,@(dispatch-unary-real-operation '$abs '$x))
+           ,@(dispatch-unary-numeric-operation '$abs '$x
+                                               #:subr "abs"
+                                               #:expected-type "real number"
+                                               #:real? #t))
 
+     (func $floor-flonum (param $x f64) (result (ref eq))
+           (struct.new $flonum (i32.const 0) (f64.floor (local.get $x))))
      ;; floor of $M/$N, with $M, $N in Z and $N > 0 and both integers
      ;; normalized: (m - m mod n)/n, where m mod n = (% (+ (% m n) n) n)
-     (func $fracfloor (param $m (ref eq)) (param $n (ref eq)) (result (ref eq))
+     (func $floor-fraction
+           (param $m (ref eq)) (param $n (ref eq)) (result (ref eq))
            (call $divide-integers
                  (call $sub-integers
                        (local.get $m)
@@ -4684,38 +4703,40 @@
                                    (local.get $n))
                              (local.get $n)))
                  (local.get $n)))
+     (func $floor (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $tmp-fraction (ref $fraction))
+           ,@(dispatch-unary-numeric-operation
+              '$floor '$x
+              #:real? #t
+              #:subr "floor"
+              #:expected-type "real number"
+              #:fixnum-case `((if (i32.and (i31.get_s) (i32.const 1))
+                                  (then (br $bad-operand (local.get $x))))
+                              (return (local.get $x)))
+              #:bignum-case '((return))))
 
-     (func $floor (param $x (ref eq)) (result (ref eq))
-           ,(arith-cond
-             '((call $fixnum? (local.get $x))
-               (local.get $x))
-             '((ref.test $bignum (local.get $x))
-               (local.get $x))
-             '((ref.test $flonum (local.get $x))
-               (struct.new $flonum
-                           (i32.const 0)
-                           (f64.floor (call $flonum->f64 (ref.cast $flonum (local.get $x))))))
-             '((ref.test $fraction (local.get $x))
-               (call $fracfloor
-                     (struct.get $fraction $num
-                                 (ref.cast $fraction (local.get $x)))
-                     (struct.get $fraction $denom
-                                 (ref.cast $fraction (local.get $x)))))))
-
-     (func $ceiling (param $x (ref eq)) (result (ref eq))
-           ,(arith-cond
-             '((call $fixnum? (local.get $x))
-               (local.get $x))
-             '((ref.test $bignum (local.get $x))
-               (local.get $x))
-             '((ref.test $flonum (local.get $x))
-               (struct.new $flonum
-                           (i32.const 0)
-                           (f64.ceil (call $flonum->f64 (ref.cast $flonum (local.get $x))))))
-             `((ref.test $fraction (local.get $x))
-               (call $add-integers
-                     (call $floor (local.get $x))
-                     ,(fixnum-immediate 1)))))
+     (func $ceiling-flonum (param $x f64) (result (ref eq))
+           (struct.new $flonum (i32.const 0) (f64.ceil (local.get $x))))
+     (func $ceiling-fraction
+           (param $m (ref eq)) (param $n (ref eq)) (result (ref eq))
+           (return_call $add-integers
+                        (call $floor-fraction (local.get $m) (local.get $n))
+                        ,(fixnum-immediate 1)))
+     (func $ceiling (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
+           (local $tmp-fraction (ref $fraction))
+           ,@(dispatch-unary-numeric-operation
+              '$ceiling '$x
+              #:real? #t
+              #:subr "ceiling"
+              #:expected-type "real number"
+              #:fixnum-case `((if (i32.and (i31.get_s) (i32.const 1))
+                                  (then (br $bad-operand (local.get $x))))
+                              (return (local.get $x)))
+              #:bignum-case '((return))))
 
      (func $sqrt (param $x (ref eq)) (result (ref $flonum))
            ,(call-fmath '$fsqrt '(local.get $x)))
