@@ -137,6 +137,26 @@
                          ((#:key (c 3)) (list 'second c)))
            10 #:b 20)
 
+(with-additional-imports ((hoot exceptions))
+  (test-call "not-a-procedure"
+             (lambda (proc)
+               (with-exception-handler (lambda (exn)
+                                         (and (failed-type-check? exn)
+                                              'not-a-procedure))
+                 (lambda ()
+                   (proc 'arg))
+                 #:unwind? #t))
+             'nope)
+  (test-call "not-a-procedure"
+             (lambda (proc . args)
+               (with-exception-handler (lambda (exn)
+                                         (and (failed-type-check? exn)
+                                              'not-a-procedure))
+                 (lambda ()
+                   (apply proc args))
+                 #:unwind? #t))
+             'nope 1 2 3))
+
 ;; (test-call "9227465" (lambda (n)
 ;;                        (let fib ((n n))
 ;;                          (if (<= n 1)
