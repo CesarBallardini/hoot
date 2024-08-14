@@ -3037,20 +3037,24 @@
            (return_call $i64->scm (i64.extend_i32_s (local.get $n))))
 
      (func $scm->f64 (param $a (ref eq)) (result f64)
-           ,(arith-cond
-             'f64
-             '((call $fixnum? (local.get $a))
-               (call $fixnum->f64 (ref.cast i31 (local.get $a))))
-             '((ref.test $bignum (local.get $a))
-               (call $bignum->f64 (ref.cast $bignum (local.get $a))))
-             '((ref.test $flonum (local.get $a))
-               (struct.get $flonum $val (ref.cast $flonum (local.get $a))))
-             '((ref.test $fraction (local.get $a))
-               (return_call $fraction->f64
-                            (struct.get $fraction $num
-                                        (ref.cast $fraction (local.get $a)))
-                            (struct.get $fraction $num
-                                        (ref.cast $fraction (local.get $a)))))))
+           (local $tmp (ref $fraction))
+           (block
+            $fixnum (ref i31)
+            (block
+             $bignum (ref $bignum)
+             (block
+              $flonum (ref $flonum)
+              (local.get $a)
+              (br_on_cast $fixnum (ref eq) (ref i31))
+              (br_on_cast $bignum (ref eq) (ref $bignum))
+              (br_on_cast $flonum (ref eq) (ref $flonum))
+              (local.set $tmp-fraction (ref.cast $fraction))
+              (return_call $fraction->f64
+                           (struct.get $fraction $num (local.get $tmp))
+                           (struct.get $fraction $denom (local.get $tmp))))
+             (return (struct.get $flonum $val)))
+            (return_call $bignum-to-f64 (struct.get $bignum $val)))
+           (return (f64.convert_i32_s (i32.shr_s (i31.get_s) (i32.const 1)))))
 
      ;; Greatest common divisor: v. TAOCP II 4.5.2 Algorithm A (modern
      ;; Euclidean algorithm). TODO: use a modernized version of
