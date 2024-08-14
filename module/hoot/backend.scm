@@ -2091,7 +2091,7 @@
                                               (local.get $i1)
                                               (i32.lt_s))
                                             `(,@(push-exception-source src)
-                                              (call $slow-<))))
+                                              (call $<))))
           (#('<= #f (a b))
            (compile-fixnum-fixnum-fast-path a b i32-block-type
                                             '((local.get $i0)

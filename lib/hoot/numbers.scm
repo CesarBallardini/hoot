@@ -189,11 +189,13 @@
      ((exact? x) x)
      (else
       (check-type x finite? 'exact)
-      (%inline-wasm
-       '(func (param $x f64)
-              (result (ref eq))
-              (call $f64->exact (local.get $x)))
-       x))))
+      (call-with-values (lambda ()
+                          (%inline-wasm
+                           '(func (param $x f64)
+                                  (result (ref eq) (ref eq))
+                                  (call $f64->ratio (local.get $x)))
+                           x))
+        (lambda (num denom) (/ num denom))))))
 
   (define (quotient x y) (%quotient x y))
   (define (remainder x y) (%remainder x y))
