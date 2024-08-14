@@ -92,13 +92,14 @@
       (local.get $col)))
 
   (define (call-fmath fn . args)
+    ;; FIXME: Most of these operations are specified to support complex
+    ;; numbers, but we don't do that yet.
     `(struct.new $flonum
                  (i32.const 0)
                  (call ,fn
                        ,@(map (lambda (arg)
                                 `(call $scm->f64 ,arg
-                                       ;; FIXME: propagate-source.
-                                       ,@no-source))
+                                       ,@propagate-source))
                               args))))
 
   ;; For when you know both operands are integers.
@@ -4716,27 +4717,44 @@
                               (return (local.get $x)))
               #:bignum-case '((return))))
 
-     (func $sqrt (param $x (ref eq)) (result (ref $flonum))
+     (func $sqrt (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref $flonum))
            ,(call-fmath '$fsqrt '(local.get $x)))
 
-     (func $sin (param $x (ref eq)) (result (ref eq))
+     (func $sin (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
            ,(call-fmath '$fsin '(local.get $x)))
-     (func $cos (param $x (ref eq)) (result (ref eq))
+     (func $cos (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
            ,(call-fmath '$fcos '(local.get $x)))
-     (func $tan (param $x (ref eq)) (result (ref eq))
+     (func $tan (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
            ,(call-fmath '$ftan '(local.get $x)))
-     (func $asin (param $x (ref eq)) (result (ref eq))
+     (func $asin (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
            ,(call-fmath '$fasin '(local.get $x)))
-     (func $acos (param $x (ref eq)) (result (ref eq))
+     (func $acos (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
            ,(call-fmath '$facos '(local.get $x)))
-     (func $atan (param $x (ref eq)) (result (ref eq))
+     (func $atan (param $x (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
            ,(call-fmath '$fatan '(local.get $x)))
-     (func $atan2 (param $x (ref eq)) (param $y (ref eq)) (result (ref eq))
+     (func $atan2 (param $x (ref eq)) (param $y (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref eq))
            ,(call-fmath '$fatan2 '(local.get $x) '(local.get $y)))
-     (func $log (param $x (ref eq)) (result (ref eq))
-           ,(call-fmath '$flog '(local.get $x)))
-     (func $exp (param $x (ref eq)) (result (ref eq))
-           ,(call-fmath '$fexp '(local.get $x)))
+
+     (func $log (param $x f64) (result (ref eq))
+           (struct.new $flonum (i32.const 0) (call $flog (local.get $x))))
+     (func $exp (param $x f64) (result (ref eq))
+           (struct.new $flonum (i32.const 0) (call $fexp (local.get $x))))
 
      (func $u64->bignum (param $i64 i64) (result (ref eq))
            (struct.new $bignum
@@ -4746,16 +4764,6 @@
            (struct.new $bignum
                        (i32.const 0)
                        (call $bignum-from-i64 (local.get $i64))))
-     (func $bignum->u64 (param $x (ref $bignum)) (result i64)
-           (local $n (ref extern))
-           (local.set $n (struct.get $bignum $val (local.get $x)))
-           (if i64
-               (call $bignum-is-u64 (local.get $n))
-               (then (call $bignum-get-i64 (local.get $n)))
-               (else
-                (call $die (string.const "$bignum->u64 out of range")
-                      (local.get $x))
-                (unreachable))))
 
      (func $scm->s64 (param $a (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)

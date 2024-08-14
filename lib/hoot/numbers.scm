@@ -331,10 +331,11 @@
 
   (define* (log x #:optional y)
     (define (%log x)
+      (check-type x real? 'log)
       (%inline-wasm
-       '(func (param $x (ref eq)) (result (ref eq))
+       '(func (param $x f64) (result (ref eq))
               (call $log (local.get $x)))
-       x))
+       (inexact x)))
     (if y
         (/ (%log x)
            (%log y))
@@ -342,10 +343,11 @@
 
   (define (exp x)
     (define (%exp x)
+      (check-type x real? 'log)
       (%inline-wasm
-       '(func (param $x (ref eq)) (result (ref eq))
+       '(func (param $x f64) (result (ref eq))
               (call $exp (local.get $x)))
-       x))
+       (inexact x)))
     (%exp x))
 
   ;; Adapted from the comments for scm_rationalize in libguile's numbers.c
