@@ -2736,9 +2736,18 @@
                              (local.get $tail)
                              (ref.i31 (i32.const 13)))
                  ,@no-source))
-     (func $get-callee-code (param $callee (ref eq)) (result (ref $kvarargs))
-           (call $die (string.const "$get-callee-code") (local.get $callee))
-           (unreachable))
+     (func $get-callee-code (param $callee (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref $kvarargs))
+           (block $proc (ref $proc)
+                  (br_on_cast $proc (ref eq) (ref $proc) (local.get $callee))
+                  (call $raise-type-error
+                        (string.const "apply")
+                        (string.const "procedure")
+                        (local.get $callee)
+                        ,@propagate-source)
+                  (unreachable))
+           (struct.get $proc $func))
 
      (func $apply (param $nargs i32) (param $arg0 (ref eq))
            (param $arg1 (ref eq)) (param $arg2 (ref eq))
@@ -2865,7 +2874,8 @@
                                 (ref.test $proc (local.get $arg0))
                                 (then (struct.get $proc $func
                                                   (ref.cast $proc (local.get $arg0))))
-                                (else (call $get-callee-code (local.get $arg0))))))
+                                (else (call $get-callee-code (local.get $arg0)
+                                            ,@no-source)))))
      (global $apply-primitive (ref eq)
              (struct.new $proc (i32.const 0) (ref.func $apply)))
 

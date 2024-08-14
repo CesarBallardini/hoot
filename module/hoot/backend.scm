@@ -471,7 +471,7 @@
                  (table.get $argv)
                  ref.as_non_null))))
 
-      (define (compile-tail exp)
+      (define (compile-tail src exp)
         (define (pass-abi-arguments args)
           (cons
            `(i32.const ,(length args))
@@ -505,8 +505,8 @@
            (update-max-args args)
            `(,@(pass-abi-arguments (cons proc args))
              ,(local.get proc)
-             (ref.cast ,(make-ref-type #f '$proc))
-             (struct.get $proc 1)
+             ,@(push-exception-source src)
+             (call $get-callee-code)
              (return_call_ref $kvarargs)))
           (($ $calli args callee)
            (update-max-args args)
@@ -2296,7 +2296,7 @@
           (($ $continue k src exp)
            (match (intmap-ref cps k)
              (($ $ktail)
-              (compile-tail exp))
+              (compile-tail src exp))
              (($ $kargs _ vars)
               `(,@(compile-values src exp)
                 ,@(reverse (map local.set vars))
