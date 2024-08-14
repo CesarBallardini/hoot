@@ -89,4 +89,14 @@
 (test-call "0.05-0.1i" (lambda (x y) (/ x y)) 1/4 1+2i)
 (test-call "1.75+0.25i" (lambda (x y) (/ x y)) 3+4i 2+2i)
 
+;; =
+(test-call "#t" (lambda (x y) (= x y)) 1 1+0.0i)
+(test-call "#t" (lambda (x y) (= x y)) 18446744073709551616 18446744073709551616+0.0i)
+(test-call "#t" (lambda (x y) (= x y)) 0.5 0.5+0.0i)
+(test-call "#t" (lambda (x y) (= x y)) 1/2 0.5+0.0i)
+(test-call "#f" (lambda (x y) (= x y)) 1 1+0.1i)
+(test-call "#f" (lambda (x y) (= x y)) 18446744073709551616 18446744073709551616+0.1i)
+(test-call "#f" (lambda (x y) (= x y)) 0.5 0.5+0.1i)
+(test-call "#f" (lambda (x y) (= x y)) 1/2 0.5+0.1i)
+
 (test-end* "test-complex")
