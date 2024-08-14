@@ -1564,14 +1564,15 @@
              `(,(local.get src)
                (ref.cast ,(make-ref-type #f '$complex))
                (struct.get $complex $imag)))
-            (('scm->s64 #f src)
+            (('scm->s64 #f x)
              (compile-fixnum-fast-path
-              src i64-block-type
+              x i64-block-type
               `((local.get $i0)
                 (i32.const 1)
                 (i32.shr_s)
                 (i64.extend_i32_s))
-              `((call $scm->s64))))
+              `(,@(push-exception-source src)
+                (call $scm->s64))))
             (('scm->u64 #f src)
              `(,(local.get src)
                (call $scm->u64)))

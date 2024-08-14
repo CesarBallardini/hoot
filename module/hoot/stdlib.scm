@@ -388,7 +388,9 @@
             (subr #f)
             (expected-type #f)
             (source propagate-source)
-            (real? #f)
+            (exact-integer? #f)
+            (exact? exact-integer?)
+            (real? exact?)
             (case-name
              (lambda (tp)
                (symbol-append op '- tp)))
@@ -428,6 +430,14 @@
       (if real?
           body
           `((block $complex (ref $complex) ,@body) ,@complex-case)))
+    (define (maybe-fraction-block body)
+      (if exact-integer?
+          body
+          `((block $fraction (ref $fraction) ,@body) ,@fraction-case)))
+    (define (maybe-flonum-block body)
+      (if exact?
+          body
+          `((block $flonum (ref $flonum) ,@body) ,@flonum-case)))
     (define (test-type type label) `(br_on_cast ,label (ref eq) (ref ,type)))
     (define (test-type/tail type label)
       (if check?
@@ -444,19 +454,16 @@
         $i31 (ref i31)
         (block
          $bignum (ref $bignum)
-         (block
-          $flonum (ref $flonum)
-          (block
-           $fraction (ref $fraction)
-           ,@(maybe-complex-block
+         ,@(maybe-flonum-block
+            (maybe-fraction-block
+             (maybe-complex-block
               `((local.get ,x)
-                ,@(type-checks `((i31 $i31)
-                                 ($bignum $bignum)
-                                 ($flonum $flonum)
-                                 ($fraction $fraction)
-                                 ,@(if real? '() '(($complex $complex))))))))
-          ,@fraction-case)
-         ,@flonum-case)
+                ,@(type-checks
+                   `((i31 $i31)
+                     ($bignum $bignum)
+                     ,@(if exact? '() '(($flonum $flonum)))
+                     ,@(if exact-integer? '() '(($fraction $fraction)))
+                     ,@(if real? '() '(($complex $complex))))))))))
         ,@bignum-case)
        ,@fixnum-case)))
 
@@ -4778,34 +4785,25 @@
                 (call $die (string.const "$bignum->u64 out of range")
                       (local.get $x))
                 (unreachable))))
-     (func $bignum->s64 (param $x (ref $bignum)) (result i64)
-           (local $n (ref extern))
-           (local.set $n (struct.get $bignum $val (local.get $x)))
-           (if i64
-               (call $bignum-is-i64 (local.get $n))
-               (then (call $bignum-get-i64 (local.get $n)))
-               (else
-                (call $die (string.const "$bignum->s64 out of range")
-                      (local.get $x))
-                (unreachable))))
 
-     (func $scm->s64 (param $a (ref eq)) (result i64)
-           (if i64
-               (call $fixnum? (local.get $a))
-               (then
-                (i64.extend_i32_s
-                 (i32.shr_s (i31.get_s (ref.cast i31 (local.get $a)))
-                            (i32.const 1))))
-               (else
-                (if i64
-                    (ref.test $bignum (local.get $a))
-                    (then
-                     (return_call $bignum->s64
-                                  (ref.cast $bignum (local.get $a))))
-                    (else
-                     (call $die (string.const "$scm->s64 bad arg")
-                           (local.get $a))
-                     (unreachable))))))
+     (func $fixnum->s64 (param $i i32) (result i64)
+           (i64.extend_i32_s (local.get $i)))
+     (func $scm->s64 (param $a (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result i64)
+           (local $tmp-i32 i32)
+           (local $tmp-bignum (ref extern))
+           ,@(dispatch-unary-numeric-operation
+              '$scm->s64 '$a
+              #:exact-integer? #t
+              #:subr "scm->s64"
+              #:expected-type "exact integer"
+              #:bignum-case
+              `((local.tee $tmp-bignum (struct.get $bignum $val))
+                (if (i32.eqz (call $bignum-is-i64))
+                    (then (br $bad-operand (local.get $a))))
+                (return_call $bignum-get-i64 (local.get $tmp-bignum)))
+              #:case-name (lambda (tp) (symbol-append '$ tp '->s64))))
      (func $scm->u64 (param $a (ref eq)) (result i64)
            (local $i i32)
            (if i64
