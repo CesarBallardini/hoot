@@ -23,27 +23,10 @@
 (define-module (hoot stdlib)
   #:use-module (wasm wat)
   #:use-module (ice-9 match)
-  #:use-module (ice-9 receive)
   #:export ((compute-stdlib/memoized . compute-stdlib)))
 
 (define (u32->s32 x)
   (centered-remainder x (ash 1 32)))
-
-(define (arith-cond . clauses)
-  (receive (type clauses)
-      (if (and (pair? clauses) (pair? (car clauses)) (pair? (caar clauses)))
-          (values '(ref eq) clauses)
-          (values (car clauses) (cdr clauses)))
-   (if (null? clauses)
-       '(unreachable)
-       (let* ((clause1 (car clauses))
-              (cond1 (car clause1))
-              (res1 (cdr clause1)))
-         (if (eq? cond1 'else)
-             `(block ,type ,@res1)
-             `(if ,type ,cond1
-                  (then ,@res1)
-                  (else ,(apply arith-cond type (cdr clauses)))))))))
 
 (define (fixnum-immediate i) `(ref.i31 (i32.const ,(ash i 1))))
 (define min-fixnum (- (ash 1 29)))
@@ -4649,18 +4632,6 @@
               #:flonum-case '((return))
               #:complex-case '((return))))
 
-     ;; compute (logand x #xffffFFFF).  precondition: x is exact integer.
-     (func $scm->u32/truncate (param $x (ref eq)) (result i32)
-           (if i32
-               (ref.test i31 (local.get $x))
-               (then (i32.shr_s (i31.get_s (ref.cast i31 (local.get $x)))
-                                (i32.const 1)))
-               (else
-                (i32.wrap_i64
-                 (call $bignum-get-i64
-                       (struct.get $bignum $val
-                                   (ref.cast $bignum (local.get $x))))))))
-
      (func $abs-fixnum (param $x i32) (result (ref eq))
            (if (i32.lt_s (local.get $x) (i32.const 0))
                (then (return_call $negate-fixnum (local.get $x))))
@@ -4786,8 +4757,6 @@
                       (local.get $x))
                 (unreachable))))
 
-     (func $fixnum->s64 (param $i i32) (result i64)
-           (i64.extend_i32_s (local.get $i)))
      (func $scm->s64 (param $a (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result i64)
@@ -4797,53 +4766,57 @@
               '$scm->s64 '$a
               #:exact-integer? #t
               #:subr "scm->s64"
-              #:expected-type "exact integer"
+              #:expected-type "exact integer in s64 range"
+              #:fixnum-case
+              `((if (i32.and (local.tee $tmp-i32 (i31.get_s))
+                             (i32.const 1))
+                    (then (br $bad-operand (local.get $a))))
+                (return (i64.extend_i32_s
+                         (i32.shr_s (local.get $tmp-i32) (i32.const 1)))))
               #:bignum-case
               `((local.tee $tmp-bignum (struct.get $bignum $val))
                 (if (i32.eqz (call $bignum-is-i64))
                     (then (br $bad-operand (local.get $a))))
-                (return_call $bignum-get-i64 (local.get $tmp-bignum)))
-              #:case-name (lambda (tp) (symbol-append '$ tp '->s64))))
-     (func $scm->u64 (param $a (ref eq)) (result i64)
-           (local $i i32)
-           (if i64
-               (ref.test i31 (local.get $a))
-               (then
-                (local.set $i (i31.get_s (ref.cast i31 (local.get $a))))
-                (if i64
-                    (i32.and (local.get $i) (i32.const ,(logior 1 (ash -1 31))))
-                    (then
-                     (call $die
-                           (string.const "$scm->u64 bad arg")
-                           (local.get $a))
-                     (unreachable))
-                    (else
-                     (i64.extend_i32_u
-                      (i32.shr_u (local.get $i) (i32.const 1))))))
-               (else
-                (if i64
-                    (ref.test $bignum (local.get $a))
-                    (then
-                     (return_call $bignum->u64
-                                  (ref.cast $bignum (local.get $a))))
-                    (else
-                     (call $die
-                           (string.const "$scm->u64 bad arg")
-                           (local.get $a))
-                     (unreachable))))))
-     (func $scm->u64/truncate (param $a (ref eq)) (result i64)
-           ,(arith-cond 'i64
-                        '((call $fixnum? (local.get $a))
-                          (i64.extend_i32_u
-                           (call $fixnum->i32 (ref.cast i31 (local.get $a)))))
-                        '((ref.test $bignum (local.get $a))
-                          (call $bignum-get-i64
-                                (struct.get $bignum $val (ref.cast $bignum (local.get $a)))))
-                        '((i32.const 0)
-                          (call $die
-                                (string.const "$scm->u64 bad arg")
-                                (local.get $a))
-                          (unreachable))))
+                (return_call $bignum-get-i64 (local.get $tmp-bignum)))))
+     (func $scm->u64 (param $a (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result i64)
+           (local $tmp-i32 i32)
+           (local $tmp-bignum (ref extern))
+           ,@(dispatch-unary-numeric-operation
+              '$scm->u64 '$a
+              #:exact-integer? #t
+              #:subr "scm->u64"
+              #:expected-type "exact integer in u64 range"
+              #:fixnum-case
+              `((if (i32.or (i32.and (local.tee $tmp-i32 (i31.get_s))
+                                     (i32.const 1))
+                            (i32.lt_s (local.get $tmp-i32) (i32.const 0)))
+                    (then (br $bad-operand (local.get $a))))
+                (return (i64.extend_i32_s
+                         (i32.shr_s (local.get $tmp-i32) (i32.const 1)))))
+              #:bignum-case
+              `((local.tee $tmp-bignum (struct.get $bignum $val))
+                (if (i32.eqz (call $bignum-is-u64))
+                    (then (br $bad-operand (local.get $a))))
+                (return_call $bignum-get-i64 (local.get $tmp-bignum)))))
+     (func $scm->u64/truncate (param $a (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result i64)
+           (local $tmp-i32 i32)
+           ,@(dispatch-unary-numeric-operation
+              '$scm->u64 '$a
+              #:exact-integer? #t
+              #:subr "scm->u64/truncate"
+              #:expected-type "exact integer"
+              #:fixnum-case
+              `((if (i32.and (local.tee $tmp-i32 (i31.get_s))
+                             (i32.const 1))
+                    (then (br $bad-operand (local.get $a))))
+                (return (i64.extend_i32_s
+                         (i32.shr_s (local.get $tmp-i32) (i32.const 1)))))
+              #:bignum-case
+              `((return_call $bignum-get-i64 (struct.get $bignum $val)))))
      (func $s64->scm (param $a i64) (result (ref eq))
            (if (result (ref eq))
                (i32.and (i64.ge_s (local.get $a) (i64.const ,(ash -1 29)))
