@@ -104,42 +104,52 @@
 
   (define* (dispatch-unary-numeric-operation
             op x #:key
-            (tmp-i32 '$tmp-i32)
-            (tmp-fraction '$tmp-fraction)
-            (tmp-complex '$tmp-complex)
+            (source propagate-source)
+            (s64? #f)
+            (u64? #f)
+            (exact-integer? (or s64? u64?))
+            (real? exact-integer?)
             (check? #t)
             (subr #f)
-            (expected-type #f)
-            (source propagate-source)
-            (exact-integer? #f)
-            (exact? exact-integer?)
-            (real? exact?)
-            (case-name
-             (lambda (tp)
-               (symbol-append op '- tp)))
-            (fixnum-case
-             `(,@(if check?
-                     `((if (i32.and (local.tee ,tmp-i32 (i31.get_s))
-                                    (i32.const 1))
-                           (then (br $bad-operand (local.get ,x))))
-                       (i32.shr_s (local.get ,tmp-i32) (i32.const 1)))
-                     `((i32.shr_s (i31.get_s) (i32.const 1))))
-               (return_call ,(case-name 'fixnum))))
-            (bignum-case
-             `((struct.get $bignum $val)
-               (return_call ,(case-name 'bignum))))
-            (flonum-case
-             `((struct.get $flonum $val)
-               (return_call ,(case-name 'flonum))))
-            (fraction-case
-             `((struct.get $fraction $num (local.tee ,tmp-fraction))
-               (struct.get $fraction $denom (local.get ,tmp-fraction))
-               (return_call ,(case-name 'fraction))))
-            (complex-case
-             `((struct.get $complex $real (local.tee ,tmp-complex))
-               (struct.get $complex $imag (local.get ,tmp-complex))
-               (return_call ,(case-name 'complex)))))
-    (define (maybe-bad-operand-block body)
+            (prelude '())
+            (expected-type (cond
+                            (s64? "exact integer in s64 range")
+                            (u64? "exact integer in u64 range")
+                            (exact-integer? "exact integer")
+                            (real? "real number")
+                            (else "number")))
+            (unpack-fixnum
+             (if check?
+                 `((if ,(let ((check '(i32.and (local.tee $tmp-i32 (i31.get_s))
+                                               (i32.const 1))))
+                          (if s64?
+                              `(i32.or ,check
+                                       (i32.lt_s (local.get $tmp-i32)
+                                                 (i32.const 0)))
+                              check))
+                       (then (br $bad-operand (ref.i31 (local.get $tmp-i32)))))
+                   (i32.shr_s (local.get $tmp-i32) (i32.const 1)))
+                 `((i32.shr_s (i31.get_s) (i32.const 1)))))
+            (unpack-bignum
+             (if (and check? (or s64? u64?))
+                 `((local.tee $tmp-bignum (struct.get $bignum $val))
+                   (if (i32.eqz (call ,(if s64?
+                                           '$bignum-is-i64
+                                           '$bignum-is-u64)))
+                       (then (br $bad-operand (local.get ,x))))
+                   (local.get $tmp-bignum))
+                 `((struct.get $bignum $val))))
+            (unpack-flonum `((struct.get $flonum $val)))
+            (unpack-fraction
+             `((struct.get $fraction $num (local.tee $tmp-fraction))
+               (struct.get $fraction $denom (local.get $tmp-fraction))))
+            (unpack-complex
+             `((struct.get $complex $real (local.tee $tmp-complex))
+               (struct.get $complex $imag (local.get $tmp-complex))))
+            (dispatch
+             (lambda (type)
+               `((return_call ,(symbol-append op '- type))))))
+    (define (bad-operand-block body)
       (if check?
           `((block $bad-operand (ref eq) ,@body)
             (call $raise-type-error
@@ -149,18 +159,27 @@
                   ,@source)
             (unreachable))
           body))
-    (define (maybe-complex-block body)
+    (define (complex-block body)
       (if real?
           body
-          `((block $complex (ref $complex) ,@body) ,@complex-case)))
-    (define (maybe-fraction-block body)
+          `((block $complex (ref $complex) ,@body)
+            ,@unpack-complex ,@(dispatch 'complex))))
+    (define (fraction-block body)
       (if exact-integer?
           body
-          `((block $fraction (ref $fraction) ,@body) ,@fraction-case)))
-    (define (maybe-flonum-block body)
-      (if exact?
+          `((block $fraction (ref $fraction) ,@body)
+            ,@unpack-fraction ,@(dispatch 'fraction))))
+    (define (flonum-block body)
+      (if exact-integer?
           body
-          `((block $flonum (ref $flonum) ,@body) ,@flonum-case)))
+          `((block $flonum (ref $flonum) ,@body)
+            ,@unpack-flonum ,@(dispatch 'flonum))))
+    (define (bignum-block body)
+      `((block $bignum (ref $bignum) ,@body)
+        ,@unpack-bignum ,@(dispatch 'bignum)))
+    (define (fixnum-block body)
+      `((block $i31 (ref i31) ,@body)
+        ,@unpack-fixnum ,@(dispatch 'fixnum)))
     (define (test-type type label) `(br_on_cast ,label (ref eq) (ref ,type)))
     (define (test-type/tail type label)
       (if check?
@@ -173,22 +192,35 @@
          (cons `(local.get ,x)
                (append (map test-type head-type head-label)
                        (test-type/tail tail-type tail-label ))))))
-    (maybe-bad-operand-block
-     `((block
-        $i31 (ref i31)
-        (block
-         $bignum (ref $bignum)
-         ,@(maybe-flonum-block
-            (maybe-fraction-block
-             (maybe-complex-block
-              (type-checks
-               `((i31 $i31)
-                 ($bignum $bignum)
-                 ,@(if exact? '() '(($flonum $flonum)))
-                 ,@(if exact-integer? '() '(($fraction $fraction)))
-                 ,@(if real? '() '(($complex $complex)))))))))
-        ,@bignum-case)
-       ,@fixnum-case)))
+    (define (locals body)
+      (define-syntax add-locals
+        (syntax-rules ()
+          ((_ body) body)
+          ((_ body ((name type) test) . rest)
+           (let ((locals (add-locals body . rest)))
+             (if test
+                 (cons '(local name type) locals)
+                 locals)))))
+      (add-locals
+       body
+       (($tmp-i32 i32)                  check?)
+       (($tmp-bignum (ref extern))      (and check? (or s64? u64?)))
+       (($tmp-fraction (ref $fraction)) (not exact-integer?))
+       (($tmp-complex (ref $complex))   (not real?))))
+
+    (locals
+     (bad-operand-block
+      (fixnum-block
+       (bignum-block
+        (flonum-block
+         (fraction-block
+          (complex-block
+           (type-checks
+            `((i31 $i31)
+              ($bignum $bignum)
+              ,@(if exact-integer? '() '(($flonum $flonum)))
+              ,@(if exact-integer? '() '(($fraction $fraction)))
+              ,@(if real? '() '(($complex $complex)))))))))))))
 
   (define* (dispatch-binary-numeric-operation
             op a b #:key
@@ -2976,15 +3008,14 @@
      (func $scm->f64 (param $a (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result f64)
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
            ,@(dispatch-unary-numeric-operation
               '$scm->f64 '$a
               #:real? #t
               #:subr "scm->f64"
-              #:expected-type "real number"
-              #:flonum-case '((struct.get $flonum $val) (return))
-              #:case-name (lambda (tp) (symbol-append '$ tp '->f64))))
+              #:dispatch (match-lambda
+                           ('flonum '((return)))
+                           (tp
+                            `((return_call ,(symbol-append '$ tp '->f64)))))))
 
      ;; Greatest common divisor: v. TAOCP II 4.5.2 Algorithm A (modern
      ;; Euclidean algorithm). TODO: use a modernized version of
@@ -3042,8 +3073,6 @@
            (struct.new $complex (i32.const 0)
                        (f64.neg (local.get $real)) (f64.neg (local.get $imag))))
      (func $negate (param $n (ref eq)) (result (ref eq))
-           (local $tmp-fraction (ref $fraction))
-           (local $tmp-complex (ref $complex))
            ,@(dispatch-unary-numeric-operation '$negate '$n #:check? #f))
 
      ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -4413,14 +4442,15 @@
      (func $inexact (param $x (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
            ,@(dispatch-unary-numeric-operation
               '$inexact '$x
               #:subr "inexact"
-              #:expected-type "number"
-              #:flonum-case '((return))
-              #:complex-case '((return))))
+              #:unpack-flonum '()
+              #:unpack-complex '()
+              #:dispatch (match-lambda
+                           ((or 'flonum 'complex) '((return)))
+                           (tp
+                            `((return_call ,(symbol-append '$inexact- tp)))))))
 
      (func $abs-fixnum (param $x i32) (result (ref eq))
            (if (i32.lt_s (local.get $x) (i32.const 0))
@@ -4448,12 +4478,8 @@
      (func $abs (param $x (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
            ,@(dispatch-unary-numeric-operation '$abs '$x
-                                               #:subr "abs"
-                                               #:expected-type "real number"
-                                               #:real? #t))
+                                               #:subr "abs" #:real? #t))
 
      (func $floor-flonum (param $x f64) (result (ref eq))
            (struct.new $flonum (i32.const 0) (f64.floor (local.get $x))))
@@ -4474,16 +4500,18 @@
      (func $floor (param $x (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-fraction (ref $fraction))
            ,@(dispatch-unary-numeric-operation
               '$floor '$x
               #:real? #t
               #:subr "floor"
-              #:expected-type "real number"
-              #:fixnum-case `((if (i32.and (i31.get_s) (i32.const 1))
-                                  (then (br $bad-operand (local.get $x))))
-                              (return (local.get $x)))
-              #:bignum-case '((return))))
+              #:unpack-fixnum `((if (i32.and (i31.get_s) (i32.const 1))
+                                    (then (br $bad-operand (local.get $x))))
+                                (local.get $x))
+              #:unpack-bignum '()
+              #:dispatch (match-lambda
+                           ((or 'fixnum 'bignum) '((return)))
+                           (tp
+                            `((return_call ,(symbol-append '$floor- tp)))))))
 
      (func $ceiling-flonum (param $x f64) (result (ref eq))
            (struct.new $flonum (i32.const 0) (f64.ceil (local.get $x))))
@@ -4500,11 +4528,14 @@
               '$ceiling '$x
               #:real? #t
               #:subr "ceiling"
-              #:expected-type "real number"
-              #:fixnum-case `((if (i32.and (i31.get_s) (i32.const 1))
-                                  (then (br $bad-operand (local.get $x))))
-                              (return (local.get $x)))
-              #:bignum-case '((return))))
+              #:unpack-fixnum `((if (i32.and (i31.get_s) (i32.const 1))
+                                    (then (br $bad-operand (local.get $x))))
+                                (local.get $x))
+              #:unpack-bignum '()
+              #:dispatch (match-lambda
+                           ((or 'fixnum 'bignum) '((return)))
+                           (tp
+                            `((return_call ,(symbol-append '$ceiling- tp)))))))
 
      (func $sqrt (param $x (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
@@ -4557,24 +4588,13 @@
      (func $scm->s64 (param $a (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result i64)
-           (local $tmp-i32 i32)
-           (local $tmp-bignum (ref extern))
            ,@(dispatch-unary-numeric-operation
               '$scm->s64 '$a
-              #:exact-integer? #t
+              #:s64? #t
               #:subr "scm->s64"
-              #:expected-type "exact integer in s64 range"
-              #:fixnum-case
-              `((if (i32.and (local.tee $tmp-i32 (i31.get_s))
-                             (i32.const 1))
-                    (then (br $bad-operand (local.get $a))))
-                (return (i64.extend_i32_s
-                         (i32.shr_s (local.get $tmp-i32) (i32.const 1)))))
-              #:bignum-case
-              `((local.tee $tmp-bignum (struct.get $bignum $val))
-                (if (i32.eqz (call $bignum-is-i64))
-                    (then (br $bad-operand (local.get $a))))
-                (return_call $bignum-get-i64 (local.get $tmp-bignum)))))
+              #:dispatch (match-lambda
+                           ('fixnum '((return (i64.extend_i32_s))))
+                           ('bignum '((return_call $bignum-get-i64))))))
      (func $scm->u64 (param $a (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result i64)
@@ -4582,21 +4602,12 @@
            (local $tmp-bignum (ref extern))
            ,@(dispatch-unary-numeric-operation
               '$scm->u64 '$a
-              #:exact-integer? #t
+              #:u64? #t
               #:subr "scm->u64"
               #:expected-type "exact integer in u64 range"
-              #:fixnum-case
-              `((if (i32.or (i32.and (local.tee $tmp-i32 (i31.get_s))
-                                     (i32.const 1))
-                            (i32.lt_s (local.get $tmp-i32) (i32.const 0)))
-                    (then (br $bad-operand (local.get $a))))
-                (return (i64.extend_i32_s
-                         (i32.shr_s (local.get $tmp-i32) (i32.const 1)))))
-              #:bignum-case
-              `((local.tee $tmp-bignum (struct.get $bignum $val))
-                (if (i32.eqz (call $bignum-is-u64))
-                    (then (br $bad-operand (local.get $a))))
-                (return_call $bignum-get-i64 (local.get $tmp-bignum)))))
+              #:dispatch (match-lambda
+                           ('fixnum '((return (i64.extend_i32_s))))
+                           ('bignum '((return_call $bignum-get-i64))))))
      (func $scm->u64/truncate (param $a (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result i64)
@@ -4606,14 +4617,9 @@
               #:exact-integer? #t
               #:subr "scm->u64/truncate"
               #:expected-type "exact integer"
-              #:fixnum-case
-              `((if (i32.and (local.tee $tmp-i32 (i31.get_s))
-                             (i32.const 1))
-                    (then (br $bad-operand (local.get $a))))
-                (return (i64.extend_i32_s
-                         (i32.shr_s (local.get $tmp-i32) (i32.const 1)))))
-              #:bignum-case
-              `((return_call $bignum-get-i64 (struct.get $bignum $val)))))
+              #:dispatch (match-lambda
+                           ('fixnum '((return (i64.extend_i32_s))))
+                           ('bignum '((return_call $bignum-get-i64))))))
      (func $s64->scm (param $a i64) (result (ref eq))
            (if (result (ref eq))
                (i32.and (i64.ge_s (local.get $a) (i64.const ,(ash -1 29)))
