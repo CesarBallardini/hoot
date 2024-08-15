@@ -102,267 +102,6 @@
                                        ,@propagate-source))
                               args))))
 
-  ;; For when you know both operands are integers.
-  (define (dispatch-binary-integer-operation op a b)
-    `((block
-       $a-i31 (result (ref i31))
-       (local.get ,a)
-       (br_on_cast $a-i31 (ref eq) (ref i31))
-       (ref.cast $bignum)
-       (struct.get $bignum $val)
-       (block
-        $b-i31 (param (ref extern)) (result (ref extern) (ref i31))
-        (local.get ,b)
-        (br_on_cast $b-i31 (ref eq) (ref i31))
-        (ref.cast $bignum)
-        (struct.get $bignum $val)
-        (return_call ,(symbol-append op '-bignum-bignum)))
-       (i32.shr_s (i31.get_s) (i32.const 1))
-       (return_call ,(symbol-append op '-bignum-fixnum)))
-      (i32.shr_s (i31.get_s) (i32.const 1))
-      (block
-       $b-i31 (param i32) (result i32 (ref i31))
-       (local.get ,b)
-       (br_on_cast $b-i31 (ref eq) (ref i31))
-       (ref.cast $bignum)
-       (struct.get $bignum $val)
-       (return_call ,(symbol-append op '-fixnum-bignum)))
-      (i32.shr_s (i31.get_s) (i32.const 1))
-      (return_call ,(symbol-append op '-fixnum-fixnum))))
-
-  (define* (dispatch-binary-maybe-inexact-integer-operation
-            op a b #:key (tmp-i32 '$tmp-i32) (tmp-f64 '$tmp-f64))
-    (define (dispatch-b a-params a-type)
-      `((block
-         $b-i31 (param ,@a-params) (result ,@a-params (ref i31))
-         (block
-          $b-bignum (param ,@a-params) (result ,@a-params (ref $bignum))
-          (block
-           $b-flonum (param ,@a-params) (result ,@a-params (ref $flonum))
-           (local.get ,b)
-           (br_on_cast $b-i31 (ref eq) (ref i31))
-           (br_on_cast $b-bignum (ref eq) (ref $bignum))
-           (br_on_cast $b-flonum (ref eq) (ref $flonum))
-           (br $bad-operand))
-          (if (i32.eqz
-               (call $f64-integer?
-                     (local.tee ,tmp-f64 (struct.get $flonum $val))))
-              (then (br $bad-operand (local.get ,b))))
-          (return_call ,(symbol-append op '- a-type '-flonum)
-                       (local.get ,tmp-f64)))
-         (struct.get $bignum $val)
-         (return_call ,(symbol-append op '- a-type '-bignum)))
-        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
-                     (i32.const 1))
-            (then (br $bad-operand (local.get ,a))))
-        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
-        (return_call ,(symbol-append op '- a-type '-fixnum))))
-    (define (dispatch-a)
-      `((block
-         $a-i31 (ref i31)
-         (block
-          $a-bignum (ref $bignum)
-          (block
-           $a-flonum (ref $flonum)
-           (local.get ,a)
-           (br_on_cast $a-i31 (ref eq) (ref i31))
-           (br_on_cast $a-bignum (ref eq) (ref $bignum))
-           (br_on_cast $a-flonum (ref eq) (ref $flonum))
-           (br $bad-operand))
-          (if (i32.eqz
-               (call $f64-integer?
-                     (local.tee ,tmp-f64 (struct.get $flonum $val))))
-              (then (br $bad-operand (local.get ,b))))
-          (local.get ,tmp-f64)
-          ,@(dispatch-b '(f64) 'flonum))
-         (struct.get $bignum $val)
-         ,@(dispatch-b '((ref extern)) 'bignum))
-        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
-                     (i32.const 1))
-            (then (br $bad-operand (local.get ,b))))
-        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
-        ,@(dispatch-b '(i32) 'fixnum)))
-    `(block
-      $bad-operand
-      (ref eq)
-      ,@(dispatch-a)))
-
-  (define* (dispatch-binary-exact-integer-operation
-            op a b #:key (tmp-i32 '$tmp-i32))
-    (define (dispatch-b a-params a-type)
-      `((block
-         $b-i31 (param ,@a-params) (result ,@a-params (ref i31))
-         (block
-          $b-bignum (param ,@a-params) (result ,@a-params (ref $bignum))
-          (local.get ,b)
-          (br_on_cast $b-i31 (ref eq) (ref i31))
-          (br_on_cast $b-bignum (ref eq) (ref $bignum))
-          (br $bad-operand))
-         (struct.get $bignum $val)
-         (return_call ,(symbol-append op '- a-type '-bignum)))
-        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
-                     (i32.const 1))
-            (then (br $bad-operand (local.get ,a))))
-        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
-        (return_call ,(symbol-append op '- a-type '-fixnum))))
-    (define (dispatch-a)
-      `((block
-         $a-i31 (ref i31)
-         (block
-          $a-bignum (ref $bignum)
-          (local.get ,a)
-          (br_on_cast $a-i31 (ref eq) (ref i31))
-          (br_on_cast $a-bignum (ref eq) (ref $bignum))
-          (br $bad-operand))
-         (struct.get $bignum $val)
-         ,@(dispatch-b '((ref extern)) 'bignum))
-        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
-                     (i32.const 1))
-            (then (br $bad-operand (local.get ,b))))
-        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
-        ,@(dispatch-b '(i32) 'fixnum)))
-    `(block
-      $bad-operand
-      (ref eq)
-      ,@(dispatch-a)))
-
-  (define* (dispatch-binary-numeric-operation op a b #:key
-                                              (tmp-i32 '$tmp-i32)
-                                              (tmp-fraction '$tmp-fraction)
-                                              (tmp-complex '$tmp-complex))
-    (define (dispatch-b a-params a-type)
-      `((block
-         $b-i31 (param ,@a-params) (result ,@a-params (ref i31))
-         (block
-          $b-bignum (param ,@a-params) (result ,@a-params (ref $bignum))
-          (block
-           $b-flonum (param ,@a-params) (result ,@a-params (ref $flonum))
-           (block
-            $b-fraction (param ,@a-params) (result ,@a-params (ref $fraction))
-            (block
-             $b-complex (param ,@a-params) (result ,@a-params (ref $complex))
-             (local.get ,b)
-             (br_on_cast $b-i31 (ref eq) (ref i31))
-             (br_on_cast $b-bignum (ref eq) (ref $bignum))
-             (br_on_cast $b-flonum (ref eq) (ref $flonum))
-             (br_on_cast $b-fraction (ref eq) (ref $fraction))
-             (br_on_cast $b-complex (ref eq) (ref $complex))
-             (br $bad-operand))
-            (struct.get $complex $real (local.tee ,tmp-complex))
-            (struct.get $complex $imag (local.get ,tmp-complex))
-            (return_call ,(symbol-append op '- a-type '-complex)))
-           (struct.get $fraction $num (local.tee ,tmp-fraction))
-           (struct.get $fraction $denom (local.get ,tmp-fraction))
-           (return_call ,(symbol-append op '- a-type '-fraction)))
-          (struct.get $flonum $val)
-          (return_call ,(symbol-append op '- a-type '-flonum)))
-         (struct.get $bignum $val)
-         (return_call ,(symbol-append op '- a-type '-bignum)))
-        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
-                     (i32.const 1))
-            (then (br $bad-operand (local.get ,a))))
-        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
-        (return_call ,(symbol-append op '- a-type '-fixnum))))
-    (define (dispatch-a)
-      `((block
-         $a-i31 (ref i31)
-         (block
-          $a-bignum (ref $bignum)
-          (block
-           $a-flonum (ref $flonum)
-           (block
-            $a-fraction (ref $fraction)
-            (block
-             $a-complex (ref $complex)
-             (local.get ,a)
-             (br_on_cast $a-i31 (ref eq) (ref i31))
-             (br_on_cast $a-bignum (ref eq) (ref $bignum))
-             (br_on_cast $a-flonum (ref eq) (ref $flonum))
-             (br_on_cast $a-fraction (ref eq) (ref $fraction))
-             (br_on_cast $a-complex (ref eq) (ref $complex))
-             (br $bad-operand))
-            (struct.get $complex $real (local.tee ,tmp-complex))
-            (struct.get $complex $imag (local.get ,tmp-complex))
-            ,@(dispatch-b '(f64 f64) 'complex))
-           (struct.get $fraction $num (local.tee ,tmp-fraction))
-           (struct.get $fraction $denom (local.get ,tmp-fraction))
-           ,@(dispatch-b '((ref eq) (ref eq)) 'fraction))
-          (struct.get $flonum $val)
-          ,@(dispatch-b '(f64) 'flonum))
-         (struct.get $bignum $val)
-         ,@(dispatch-b '((ref extern)) 'bignum))
-        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
-                     (i32.const 1))
-            (then (br $bad-operand (local.get ,b))))
-        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
-        ,@(dispatch-b '(i32) 'fixnum)))
-    `(block
-      $bad-operand
-      (ref eq)
-      ,@(dispatch-a)))
-
-  (define* (dispatch-binary-real-operation op a b #:key
-                                              (tmp-i32 '$tmp-i32)
-                                              (tmp-fraction '$tmp-fraction))
-    (define (dispatch-b a-params a-type)
-      `((block
-         $b-i31 (param ,@a-params) (result ,@a-params (ref i31))
-         (block
-          $b-bignum (param ,@a-params) (result ,@a-params (ref $bignum))
-          (block
-           $b-flonum (param ,@a-params) (result ,@a-params (ref $flonum))
-           (block
-            $b-fraction (param ,@a-params) (result ,@a-params (ref $fraction))
-            (local.get ,b)
-            (br_on_cast $b-i31 (ref eq) (ref i31))
-            (br_on_cast $b-bignum (ref eq) (ref $bignum))
-            (br_on_cast $b-flonum (ref eq) (ref $flonum))
-            (br_on_cast $b-fraction (ref eq) (ref $fraction))
-            (br $bad-operand))
-           (struct.get $fraction $num (local.tee ,tmp-fraction))
-           (struct.get $fraction $denom (local.get ,tmp-fraction))
-           (return_call ,(symbol-append op '- a-type '-fraction)))
-          (struct.get $flonum $val)
-          (return_call ,(symbol-append op '- a-type '-flonum)))
-         (struct.get $bignum $val)
-         (return_call ,(symbol-append op '- a-type '-bignum)))
-        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
-                     (i32.const 1))
-            (then (br $bad-operand (local.get ,a))))
-        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
-        (return_call ,(symbol-append op '- a-type '-fixnum))))
-    (define (dispatch-a)
-      `((block
-         $a-i31 (ref i31)
-         (block
-          $a-bignum (ref $bignum)
-          (block
-           $a-flonum (ref $flonum)
-           (block
-            $a-fraction (ref $fraction)
-            (local.get ,a)
-            (br_on_cast $a-i31 (ref eq) (ref i31))
-            (br_on_cast $a-bignum (ref eq) (ref $bignum))
-            (br_on_cast $a-flonum (ref eq) (ref $flonum))
-            (br_on_cast $a-fraction (ref eq) (ref $fraction))
-            (br $bad-operand))
-           (struct.get $fraction $num (local.tee ,tmp-fraction))
-           (struct.get $fraction $denom (local.get ,tmp-fraction))
-           ,@(dispatch-b '((ref eq) (ref eq)) 'fraction))
-          (struct.get $flonum $val)
-          ,@(dispatch-b '(f64) 'flonum))
-         (struct.get $bignum $val)
-         ,@(dispatch-b '((ref extern)) 'bignum))
-        (if (i32.and (local.tee ,tmp-i32 (i31.get_s))
-                     (i32.const 1))
-            (then (br $bad-operand (local.get ,b))))
-        (i32.shr_s (local.get ,tmp-i32) (i32.const 1))
-        ,@(dispatch-b '(i32) 'fixnum)))
-    `(block
-      $bad-operand
-      (ref eq)
-      ,@(dispatch-a)))
-
   (define* (dispatch-unary-numeric-operation
             op x #:key
             (tmp-i32 '$tmp-i32)
@@ -431,8 +170,9 @@
     (define (type-checks types)
       (match types
         (((head-type head-label) ... (tail-type tail-label))
-         (append (map test-type head-type head-label)
-                 (test-type/tail tail-type tail-label )))))
+         (cons `(local.get ,x)
+               (append (map test-type head-type head-label)
+                       (test-type/tail tail-type tail-label ))))))
     (maybe-bad-operand-block
      `((block
         $i31 (ref i31)
@@ -441,15 +181,192 @@
          ,@(maybe-flonum-block
             (maybe-fraction-block
              (maybe-complex-block
-              `((local.get ,x)
-                ,@(type-checks
-                   `((i31 $i31)
-                     ($bignum $bignum)
-                     ,@(if exact? '() '(($flonum $flonum)))
-                     ,@(if exact-integer? '() '(($fraction $fraction)))
-                     ,@(if real? '() '(($complex $complex))))))))))
+              (type-checks
+               `((i31 $i31)
+                 ($bignum $bignum)
+                 ,@(if exact? '() '(($flonum $flonum)))
+                 ,@(if exact-integer? '() '(($fraction $fraction)))
+                 ,@(if real? '() '(($complex $complex)))))))))
         ,@bignum-case)
        ,@fixnum-case)))
+
+  (define* (dispatch-binary-numeric-operation
+            op a b #:key
+            (source propagate-source)
+            (integer? #f)
+            (exact? #f)
+            (real? (or integer? exact?))
+            (check? #t)
+            (subr #f)
+            (prelude '())
+            (expected-type (cond
+                            (integer? (if exact? "exact integer" "integer"))
+                            (exact? "exact number")
+                            (real? "real number")
+                            (else "number")))
+            (unpack-fixnum
+             (if check?
+                 `((if (i32.and (local.tee $tmp-i32 (i31.get_s))
+                                (i32.const 1))
+                       (then (br $bad-operand (ref.i31 (local.get $tmp-i32)))))
+                   (i32.shr_s (local.get $tmp-i32) (i32.const 1)))
+                 `((i32.shr_s (i31.get_s) (i32.const 1)))))
+            (unpack-bignum `((struct.get $bignum $val)))
+            (unpack-flonum
+             (if (and integer? check?)
+                 `((local.tee $tmp-flonum)
+                   (if (i32.eqz
+                        (call $f64-integer?
+                              (local.tee $tmp-f64 (struct.get $flonum $val))))
+                       (then (br $bad-operand (local.get $tmp-flonum))))
+                   (local.get $tmp-f64))
+                 `((struct.get $flonum $val))))
+            (unpack-fraction
+             `((struct.get $fraction $num (local.tee $tmp-fraction))
+               (struct.get $fraction $denom (local.get $tmp-fraction))))
+            (unpack-complex
+             `((struct.get $complex $real (local.tee $tmp-complex))
+               (struct.get $complex $imag (local.get $tmp-complex))))
+            (unpacked-fixnum '(i32))
+            (unpacked-bignum '((ref extern)))
+            (unpacked-flonum '(f64))
+            (unpacked-fraction '((ref eq) (ref eq)))
+            (unpacked-complex '(f64 f64))
+            (dispatch
+             (lambda (a-type b-type)
+               `((return_call ,(symbol-append op '- a-type '- b-type))))))
+    (define (locals body)
+      (define-syntax add-locals
+        (syntax-rules ()
+          ((_ body) body)
+          ((_ body ((name type) test) . rest)
+           (let ((locals (add-locals body . rest)))
+             (if test
+                 (cons '(local name type) locals)
+                 locals)))))
+      (add-locals
+       body
+       (($tmp-i32 i32)                  check?)
+       (($tmp-f64 f64)                  (and integer? check? (not exact?)))
+       (($tmp-flonum (ref $flonum))     (and integer? check? (not exact?)))
+       (($tmp-scm (ref eq))             check?)
+       (($tmp-fraction (ref $fraction)) (not integer?))
+       (($tmp-complex (ref $complex))   (not real?))))
+    (define (bad-operand-block body)
+      (if check?
+          `((block $bad-operand (ref eq) ,@body)
+            (local.set $tmp-scm)
+            (call $raise-type-error
+                  (string.const ,subr)
+                  (string.const ,expected-type)
+                  (local.get $tmp-scm)
+                  ,@source)
+            (unreachable))
+          body))
+    (define (test-type type label) `(br_on_cast ,label (ref eq) (ref ,type)))
+    (define (test-type/tail type label)
+      (if check?
+          `(,(test-type type label)
+            (br $bad-operand))
+          `((ref.cast ,type))))
+    (define (type-checks x types)
+      (match types
+        (((head-type head-label) ... (tail-type tail-label))
+         (cons `(local.get ,x)
+               (append (map test-type head-type head-label)
+                       (test-type/tail tail-type tail-label))))))
+
+    (define (dispatch-b a-params a-type)
+      (define (fixnum-block body)
+        `((block $b-i31
+                 (param ,@a-params) (result ,@a-params (ref i31))
+                 ,@body)
+          ,@unpack-fixnum
+          ,@(dispatch a-type 'fixnum)))
+      (define (bignum-block body)
+        `((block $b-bignum
+                 (param ,@a-params) (result ,@a-params (ref $bignum))
+                 ,@body)
+          ,@unpack-bignum
+          ,@(dispatch a-type 'bignum)))
+      (define (flonum-block body)
+        (if exact?
+            body
+            `((block $b-flonum
+                     (param ,@a-params) (result ,@a-params (ref $flonum))
+                     ,@body)
+              ,@unpack-flonum
+              ,@(dispatch a-type 'flonum))))
+      (define (fraction-block body)
+        (if integer?
+            body
+            `((block $b-fraction
+                     (param ,@a-params) (result ,@a-params (ref $fraction))
+                      ,@body)
+              ,@unpack-fraction
+              ,@(dispatch a-type 'fraction))))
+      (define (complex-block body)
+        (if real?
+            body
+            `((block $b-complex
+                     (param ,@a-params) (result ,@a-params (ref $complex))
+                     ,@body)
+              ,@unpack-complex
+              ,@(dispatch a-type 'complex))))
+
+      (fixnum-block
+       (bignum-block
+        (flonum-block
+         (fraction-block
+          (complex-block
+           (type-checks b
+                        `((i31 $b-i31)
+                          ($bignum $b-bignum)
+                          ,@(if exact? '() '(($flonum $b-flonum)))
+                          ,@(if integer? '() '(($fraction $b-fraction)))
+                          ,@(if real? '() '(($complex $b-complex)))))))))))
+
+    (define (dispatch-a)
+      (define (fixnum-block body)
+        `((block $a-i31 (ref i31) ,@body)
+          ,@unpack-fixnum
+          ,@(dispatch-b unpacked-fixnum 'fixnum)))
+      (define (bignum-block body)
+        `((block $a-bignum (ref $bignum) ,@body)
+          ,@unpack-bignum
+          ,@(dispatch-b unpacked-bignum 'bignum)))
+      (define (flonum-block body)
+        (if exact?
+            body
+            `((block $a-flonum (ref $flonum) ,@body)
+              ,@unpack-flonum
+              ,@(dispatch-b unpacked-flonum 'flonum))))
+      (define (fraction-block body)
+        (if integer?
+            body
+            `((block $a-fraction (ref $fraction) ,@body)
+              ,@unpack-fraction
+              ,@(dispatch-b unpacked-fraction 'fraction))))
+      (define (complex-block body)
+        (if real?
+            body
+            `((block $a-complex (ref $complex) ,@body)
+              ,@unpack-complex
+              ,@(dispatch-b unpacked-complex 'complex))))
+
+      (fixnum-block
+       (bignum-block
+        (flonum-block
+         (fraction-block
+          (complex-block
+           (type-checks a
+                        `((i31 $a-i31)
+                          ($bignum $a-bignum)
+                          ,@(if exact? '() '(($flonum $a-flonum)))
+                          ,@(if integer? '() '(($fraction $a-fraction)))
+                          ,@(if real? '() '(($complex $a-complex)))))))))))
+
+    (locals (append prelude (bad-operand-block (dispatch-a)))))
 
   (define (commutative-arithmetic-operation-implementations op)
     `((func ,(symbol-append op '-bignum-fixnum)
@@ -3420,59 +3337,29 @@
 
      (func $<-integers (param $a (ref eq)) (param $b (ref eq))
            (result i32)
-           ,@(dispatch-binary-integer-operation '$< '$a '$b))
+           ,@(dispatch-binary-numeric-operation
+              '$< '$a '$b #:exact? #t #:integer? #t #:check? #f))
      (func $=-integers (param $a (ref eq)) (param $b (ref eq))
            (result i32)
-           ,@(dispatch-binary-integer-operation '$= '$a '$b))
+           ,@(dispatch-binary-numeric-operation
+              '$= '$a '$b #:exact? #t #:integer? #t #:check? #f))
 
      (func $< (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result i32)
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-real-operation '$< '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "<")
-                 (string.const "real number")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation '$< '$a '$b
+                                                #:real? #t #:subr "<"))
 
      (func $<= (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result i32)
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-real-operation '$<= '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "<=")
-                 (string.const "real number")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation '$<= '$a '$b
+                                                #:real? #t #:subr "<="))
 
      (func $= (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result i32)
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
-           (local $tmp-complex (ref $complex))
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-numeric-operation '$= '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "=")
-                 (string.const "real number")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation '$= '$a '$b #:subr "="))
 
      ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
      ;; eqv? between heap numbers
@@ -4353,219 +4240,111 @@
 
      (func $add-integers (param $a (ref eq)) (param $b (ref eq))
            (result (ref eq))
-           ,@(dispatch-binary-integer-operation '$add '$a '$b))
+           ,@(dispatch-binary-numeric-operation
+              '$add '$a '$b #:check? #f #:exact? #t #:integer? #t))
      (func $sub-integers (param $a (ref eq)) (param $b (ref eq))
            (result (ref eq))
-           ,@(dispatch-binary-integer-operation '$sub '$a '$b))
+           ,@(dispatch-binary-numeric-operation
+              '$sub '$a '$b #:check? #f #:exact? #t #:integer? #t))
      (func $multiply-integers (param $a (ref eq)) (param $b (ref eq))
            (result (ref eq))
-           ,@(dispatch-binary-integer-operation '$mul '$a '$b))
+           ,@(dispatch-binary-numeric-operation
+              '$mul '$a '$b #:check? #f #:exact? #t #:integer? #t))
      (func $divide-integers (param $a (ref eq)) (param $b (ref eq))
            (result (ref eq))
-           ,@(dispatch-binary-integer-operation '$div '$a '$b))
+           ,@(dispatch-binary-numeric-operation
+              '$div '$a '$b #:check? #f #:exact? #t #:integer? #t))
      (func $rem-integers (param $a (ref eq)) (param $b (ref eq))
            (result (ref eq))
-           ,@(dispatch-binary-integer-operation '$rem '$a '$b))
+           ,@(dispatch-binary-numeric-operation
+              '$rem '$a '$b #:check? #f #:exact? #t #:integer? #t))
 
      (func $add (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
-           (local $tmp-complex (ref $complex))
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-numeric-operation '$add '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "+")
-                 (string.const "number")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation '$add '$a '$b #:subr "+"))
 
      (func $sub (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
-           (local $tmp-complex (ref $complex))
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-numeric-operation '$sub '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "-")
-                 (string.const "number")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation '$sub '$a '$b #:subr "-"))
 
      (func $mul (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
-           (local $tmp-complex (ref $complex))
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-numeric-operation '$mul '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "*")
-                 (string.const "number")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation '$mul '$a '$b #:subr "*"))
 
      (func $div (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $tmp-fraction (ref $fraction))
-           (local $tmp-complex (ref $complex))
-           (local $bad-op (ref eq))
-           (if (ref.eq (local.get $b) ,(fixnum-immediate 0))
-               (then
-                (call $raise-runtime-error-with-message
-                      (string.const "division by zero")
-                      ,@propagate-source)
-                (unreachable)))
-           ,(dispatch-binary-numeric-operation '$div '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "/")
-                 (string.const "number")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation
+              '$div '$a '$b #:subr "/"
+              #:prelude `((if (ref.eq (local.get $b) ,(fixnum-immediate 0))
+                              (then
+                               (call $raise-runtime-error-with-message
+                                     (string.const "division by zero")
+                                     ,@propagate-source)
+                               (unreachable))))))
 
      (func $quo (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $tmp-f64 f64)
-           (local $bad-op (ref eq))
-           (if (ref.eq (local.get $b) ,(fixnum-immediate 0))
-               (then
-                (call $raise-runtime-error-with-message
-                      (string.const "division by zero")
-                      ,@propagate-source)
-                (unreachable)))
-           ,(dispatch-binary-maybe-inexact-integer-operation '$quo '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "quotient")
-                 (string.const "integer")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation
+              '$quo '$a '$b #:subr "quotient" #:integer? #t
+              #:prelude `((if (ref.eq (local.get $b) ,(fixnum-immediate 0))
+                              (then
+                               (call $raise-runtime-error-with-message
+                                     (string.const "division by zero")
+                                     ,@propagate-source)
+                               (unreachable))))))
 
      (func $rem (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $tmp-f64 f64)
-           (local $bad-op (ref eq))
-           (if (ref.eq (local.get $b) ,(fixnum-immediate 0))
-               (then
-                (call $raise-runtime-error-with-message
-                      (string.const "division by zero")
-                      ,@propagate-source)
-                (unreachable)))
-           ,(dispatch-binary-maybe-inexact-integer-operation '$rem '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "remainder")
-                 (string.const "integer")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation
+              '$rem '$a '$b #:subr "remainder" #:integer? #t
+              #:prelude `((if (ref.eq (local.get $b) ,(fixnum-immediate 0))
+                              (then
+                               (call $raise-runtime-error-with-message
+                                     (string.const "division by zero")
+                                     ,@propagate-source)
+                               (unreachable))))))
 
      (func $mod (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $tmp-f64 f64)
-           (local $bad-op (ref eq))
-           (if (ref.eq (local.get $b) ,(fixnum-immediate 0))
-               (then
-                (call $raise-runtime-error-with-message
-                      (string.const "division by zero")
-                      ,@propagate-source)
-                (unreachable)))
-           ,(dispatch-binary-maybe-inexact-integer-operation '$mod '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "modulo")
-                 (string.const "integer")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation
+              '$mod '$a '$b #:subr "modulo" #:integer? #t
+              #:prelude `((if (ref.eq (local.get $b) ,(fixnum-immediate 0))
+                              (then
+                               (call $raise-runtime-error-with-message
+                                     (string.const "division by zero")
+                                     ,@propagate-source)
+                               (unreachable))))))
 
      (func $logand (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-exact-integer-operation '$logand '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "logand")
-                 (string.const "exact integer")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation
+              '$logand '$a '$b #:subr "logand" #:exact? #t #:integer? #t))
 
      (func $logior (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-exact-integer-operation '$logior '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "logior")
-                 (string.const "exact integer")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation
+              '$logior '$a '$b #:subr "logior" #:exact? #t #:integer? #t))
 
      (func $logxor (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-exact-integer-operation '$logxor '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "logxor")
-                 (string.const "exact integer")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation
+              '$logxor '$a '$b #:subr "logxor" #:exact? #t #:integer? #t))
 
      (func $logsub (param $a (ref eq)) (param $b (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (local $bad-op (ref eq))
-           ,(dispatch-binary-exact-integer-operation '$logsub '$a '$b)
-           ;; Bad operand is on stack.
-           (local.set $bad-op)
-           (call $raise-type-error
-                 (string.const "logsub")
-                 (string.const "exact integer")
-                 (local.get $bad-op)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-binary-numeric-operation
+              '$logsub '$a '$b #:subr "logsub" #:exact? #t #:integer? #t))
 
      (func $rsh (param $a (ref eq)) (param $b i64)
            (param $file (ref null string)) (param $line i32) (param $col i32)
