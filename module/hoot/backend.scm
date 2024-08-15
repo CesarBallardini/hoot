@@ -213,12 +213,15 @@
         (_ joins)))
     cps empty-intset)))
 
-(define* (lower-to-wasm cps #:key import-abi?)
+(define* (lower-to-wasm cps #:key import-abi? (debug-level 1))
   (define max-args 0)
   ;; interning constants into constant table
   ;; finalizing constant table
   ;; setting init function.
   (define imports '())
+  (define funcs-needing-metadata empty-intset)
+  (define (record-func-as-needing-metadata! kfun)
+    (set! funcs-needing-metadata (intset-add! funcs-needing-metadata kfun)))
   (define datas '())
   (define data-count 0)
   (define (intern-data! bv)
@@ -416,6 +419,18 @@
        (match (intmap-ref cps kentry)
          (($ $kclause) #f)
          (($ $kargs names vars) (if self (cons self vars) vars))))))
+  (define (push-source src)
+    (match src
+      ((or #f #(#f #f #f))
+       `((ref.null string)
+         (i32.const 0)
+         (i32.const 0)))
+      (#(file line col)
+       `(,(if (string? file)
+              `(string.const ,file)
+              '(ref.null string))
+         (i32.const ,(logand #xffffFFFF (1+ line)))
+         (i32.const ,(logand #xffffFFFF col))))))
   (define (lower-func kfun body)
     (let ((cps (intmap-select cps body)))
       (define has-closure?
@@ -505,7 +520,7 @@
            (update-max-args args)
            `(,@(pass-abi-arguments (cons proc args))
              ,(local.get proc)
-             ,@(push-exception-source src)
+             ,@(push-source src)
              (call $get-callee-code)
              (return_call_ref $kvarargs)))
           (($ $calli args callee)
@@ -715,12 +730,15 @@
       (define (compile-values src exp)
         (match exp
           (($ $const val) (compile-constant val))
-          (($ $const-fun k) (compile-constant
-                             (make-static-procedure (func-label k))))
+          (($ $const-fun k)
+           (record-func-as-needing-metadata! k)
+           (compile-constant
+            (make-static-procedure (func-label k))))
           (($ $values vals)
            (map local.get vals))
 
           (($ $code k)
+           (record-func-as-needing-metadata! k)
            `((ref.func ,(func-label k))))
 
           (($ $prim name)
@@ -1117,12 +1135,12 @@
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (call $fixnum-add))
-              `(,@(push-exception-source src) (call $add))))
+              `(,@(push-source src) (call $add))))
             (('sub #f x y)
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (call $fixnum-sub))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $sub))))
             ;; FIXME: Reimplement fast paths
             (('add/immediate y x)
@@ -1131,7 +1149,7 @@
               `((local.get $i0) (i32.const ,(ash y 1)) (call $fixnum-add))
               `((i32.const ,(ash y 1))
                 (ref.i31)
-                ,@(push-exception-source src)
+                ,@(push-source src)
                 (call $add))))
             (('sub/immediate y x)
              (compile-fixnum-fast-path
@@ -1139,13 +1157,13 @@
               `((local.get $i0) (i32.const ,(ash y 1)) (call $fixnum-sub))
               `((i32.const ,(ash y 1))
                 (ref.i31)
-                ,@(push-exception-source src)
+                ,@(push-source src)
                 (call $sub))))
             (('mul #f x y)
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (call $fixnum-mul))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $mul))))
             (('mul/immediate y x)
              (compile-fixnum-fast-path
@@ -1153,12 +1171,12 @@
               `((local.get $i0) (i32.const ,(ash y 1)) (call $fixnum-mul))
               `((i32.const ,(ash y 1))
                 (ref.i31)
-                ,@(push-exception-source src)
+                ,@(push-source src)
                 (call $mul))))
             (('div #f x y)
              `(,(local.get x)
                ,(local.get y)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $div)))
             (('quo #f x y)
              (compile-fixnum-fixnum-fast-path
@@ -1168,7 +1186,7 @@
                 (i32.div_s)
                 (i32.const 1) (i32.shl)
                 (ref.i31))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $quo))
               #:fast-checks '(((local.get $i1) (i32.eqz))
                               ((local.get $i1) (i32.const -2) (i32.eq)))))
@@ -1180,7 +1198,7 @@
                 (i32.rem_s)
                 (i32.const 1) (i32.shl)
                 (ref.i31))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $rem))
               #:fast-checks '(((local.get $i1) (i32.eqz)))))
             (('mod #f x y)
@@ -1204,7 +1222,7 @@
                     ((local.get $i0) (local.get $i1) (i32.add))
                     ((local.get $i0)))
                 (ref.i31))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $mod))
               #:fast-checks '(((local.get $i1) (i32.eqz)))))
 
@@ -1214,7 +1232,7 @@
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (i32.and) (ref.i31))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $logand))))
             (('logand/immediate y x)
              (compile-fixnum-fast-path
@@ -1222,19 +1240,19 @@
               `((local.get $i0) (i32.const ,(ash y 1)) (i32.and) (ref.i31))
               `((i32.const ,(ash y 1))
                 (ref.i31)
-                ,@(push-exception-source src)
+                ,@(push-source src)
                 (call $logand))))
             (('logior #f x y)
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (i32.or) (ref.i31))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $logior))))
             (('logxor #f x y)
              (compile-fixnum-fixnum-fast-path
               x y scm-block-type
               '((local.get $i0) (local.get $i1) (i32.xor) (ref.i31))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $logxor))))
             (('logsub #f x y)
              (compile-fixnum-fixnum-fast-path
@@ -1245,7 +1263,7 @@
                 (i32.xor)
                 (i32.and)
                 (ref.i31))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $logsub))))
             (('rsh #f x y)
              (compile-fixnum-u64-fast-path
@@ -1266,7 +1284,7 @@
                 (i32.const -2)
                 (i32.and)
                 (ref.i31))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $rsh))))
             (('lsh #f x y)
              (compile-fixnum-u64-fast-path
@@ -1278,7 +1296,7 @@
                 ,(local.get y)
                 (i64.shl)
                 (call $s64->scm))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $lsh))
               #:fast-checks `((,(local.get y) (i64.const 32) (i64.gt_u)))))
             (('rsh/immediate y x)
@@ -1294,7 +1312,7 @@
                    `((i32.const 0)
                      (ref.i31)))
               `((i64.const ,y)
-                ,@(push-exception-source src)
+                ,@(push-source src)
                 (call $rsh))))
             (('lsh/immediate y x)
              (if (<= y 32)
@@ -1308,64 +1326,64 @@
                     (i64.shl)
                     (call $s64->scm))
                   `((i64.const ,y)
-                    ,@(push-exception-source src)
+                    ,@(push-source src)
                     (call $lsh)))
                  `(,(local.get x)
                    (i64.const ,y)
-                   ,@(push-exception-source src)
+                   ,@(push-source src)
                    (call $lsh))))
 
             ;; Arithmetic on real numbers.
             (('inexact #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $inexact)))
             (('abs #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $abs)))
             (('sqrt #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $sqrt)))
             (('floor #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $floor)))
             (('ceiling #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $ceiling)))
 
             ;; Trig functions.  Probably just call out for now.
             (('sin #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $sin)))
             (('cos #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $cos)))
             (('tan #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $tan)))
             (('asin #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $asin)))
             (('acos #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $acos)))
             (('atan #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $atan)))
             (('atan2 #f x y)
              `(,(local.get x)
                ,(local.get y)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $atan2)))
 
             ;; Unboxed integer arithmetic and logical operations.
@@ -1558,7 +1576,7 @@
             ;; Unboxing and boxing numbers.
             (('scm->f64 #f x)
              `(,(local.get x)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $scm->f64)))
             (('flonum->f64 #f src)
              `(,(local.get src)
@@ -1579,11 +1597,11 @@
                 (i32.const 1)
                 (i32.shr_s)
                 (i64.extend_i32_s))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $scm->s64))))
             (('scm->u64 #f s)
              `(,(local.get s)
-               ,@(push-exception-source src)
+               ,@(push-source src)
                (call $scm->u64)))
             (('scm->u64/truncate #f x)
              (compile-fixnum-fast-path
@@ -1592,7 +1610,7 @@
                 (i32.const 1)
                 (i32.shr_s)
                 (i64.extend_i32_s))
-              `(,@(push-exception-source src)
+              `(,@(push-source src)
                 (call $scm->u64/truncate))))
             (('u64->scm #f src)
              `(,(local.get src)
@@ -2106,21 +2124,21 @@
                                             '((local.get $i0)
                                               (local.get $i1)
                                               (i32.lt_s))
-                                            `(,@(push-exception-source src)
+                                            `(,@(push-source src)
                                               (call $<))))
           (#('<= #f (a b))
            (compile-fixnum-fixnum-fast-path a b i32-block-type
                                             '((local.get $i0)
                                               (local.get $i1)
                                               (i32.le_s))
-                                            `(,@(push-exception-source src)
+                                            `(,@(push-source src)
                                               (call $<=))))
           (#('= #f (a b))
            (compile-fixnum-fixnum-fast-path a b i32-block-type
                                             '((local.get $i0)
                                               (local.get $i1)
                                               (i32.eq))
-                                            `(,@(push-exception-source src)
+                                            `(,@(push-source src)
                                               (call $=))))
           (#('u64-< #f (a b))
            `(,(local.get a)
@@ -2181,47 +2199,34 @@
              (f64.const 0)
              (f64.eq)))))
 
-      (define (push-exception-source src)
-        (match src
-          ((or #f #(#f #f #f))
-           `((ref.null string)
-             (i32.const 0)
-             (i32.const 0)))
-          (#(file line col)
-           `(,(if (string? file)
-                  `(string.const ,file)
-                  '(ref.null string))
-             (i32.const ,(logand #xffffFFFF (1+ line)))
-             (i32.const ,(logand #xffffFFFF col))))))
-
       (define (compile-throw src op param args)
         (match (vector op param args)
           (#('raise-type-error #(subr pos what) (val))
            `((string.const ,subr)
              (string.const ,what)
              ,(local.get val)
-             ,@(push-exception-source src)
+             ,@(push-source src)
              (return_call $raise-type-error)))
           (#('raise-range-error #(subr pos) (val))
            `((string.const ,subr)
              ,(local.get val)
-             ,@(push-exception-source src)
+             ,@(push-source src)
              (return_call $raise-range-error)))
           (#('raise-arity-error #(subr) (val))
            `(,(if subr
                   `(string.const ,subr)
                   '(ref.null string))
              ,(local.get val)
-             ,@(push-exception-source src)
+             ,@(push-source src)
              (return_call $raise-arity-error)))
           (#('raise-unbound-error #(subr) (val))
            `((string.const ,subr)
              ,(local.get val)
-             ,@(push-exception-source src)
+             ,@(push-source src)
              (return_call $raise-unbound-error)))
           (#('raise-exception #f (exn))
            `(,(local.get exn)
-             ,@(push-exception-source src)
+             ,@(push-source src)
              (return_call $raise-exception-with-annotation)))))
 
       ;; See "Beyond Relooper: Recursive Translation of Unstructured
@@ -2379,7 +2384,7 @@
                                    `(string.const
                                      ,(symbol->string func-name))))
                                (local.get $arg0)
-                               ,@(push-exception-source func-source)
+                               ,@(push-source func-source)
                                (return_call $raise-arity-error)))
                         ,body)))
                 (cond
@@ -2523,7 +2528,7 @@
                                  ,(if rest
                                       '((br $next))
                                       `((local.get $s0)
-                                        ,@(push-exception-source func-source)
+                                        ,@(push-source func-source)
                                         (call $raise-invalid-keyword-error)))
                                  ())
                              ;; Determine which keyword it corresponds
@@ -2549,7 +2554,7 @@
                                    (i32.eq)
                                    (if #f ,void-block-type
                                        ((local.get $s0)
-                                        ,@(push-exception-source func-source)
+                                        ,@(push-source func-source)
                                         (call $raise-unrecognized-keyword-error))
                                        ()))))
                              ;; At this point the kw is recognized.
@@ -2564,7 +2569,7 @@
                              (i32.eq)
                              (if #f ,void-block-type
                                  ((local.get $s0)
-                                  ,@(push-exception-source func-source)
+                                  ,@(push-source func-source)
                                   (call $raise-missing-keyword-argument-error))
                                  ())
                              ;; Get the argument.
@@ -2729,7 +2734,15 @@
                               `((i32.const 0) (ref.i31))))))
 
   (define (compute-exports)
-    (list (make-export "$load" 'global '$load)))
+    (define (add-introspection exports)
+      (cond
+       ((< debug-level 1) exports)
+       (else
+        (cons* (make-export "%get-func" 'func '$get-func)
+               (make-export "%get-source" 'func '$get-source)
+               exports))))
+    (add-introspection
+     (list (make-export "$load" 'global '$load))))
 
   (define (compute-start-function funcs)
     (define load-function-id
@@ -2779,9 +2792,55 @@
                  (global.set $load)
                  . ,relocs)))
 
+  (define (compute-introspection-funcs)
+    ;; FIXME: Remove this when we require Guile 3.0.11.
+    (set! funcs-needing-metadata (persistent-intset funcs-needing-metadata))
+    (define (func-source kfun)
+      (match (intmap-ref cps kfun)
+        (($ $kfun src meta self kentry ktail)
+         (push-source src))))
+    (define (dispatch-funcs-by-index handler)
+      (define (intset-map f set)
+        (intset-fold-right (lambda (i out) (cons (f i) out)) set '()))
+      `(block $not-found ,void-block-type
+              ,(intset-fold
+                (lambda (kfun out)
+                  `((block ,(func-label kfun) ,void-block-type ,out)
+                    ,@(handler kfun)))
+                funcs-needing-metadata
+                `((local.get $i)
+                  (br_table ,(intset-map func-label funcs-needing-metadata)
+                            $not-found)))))
+    (cond
+     ((< debug-level 1) '())
+     (else
+      (list
+       (make-func '$get-func
+                  (make-type-use #f (make-func-sig
+                                     (list (make-param '$i 'i32))
+                                     (list (make-ref-type #t 'func))))
+                  '()
+                  `(,(dispatch-funcs-by-index
+                      (lambda (kfun)
+                        `((ref.func ,(func-label kfun))
+                          (return))))
+                    (ref.null func)))
+       (make-func '$get-source
+                  (make-type-use #f
+                                 (make-func-sig
+                                  (list (make-param '$i 'i32))
+                                  (list (make-ref-type #t 'string) 'i32 'i32)))
+                  '()
+                  `(,(dispatch-funcs-by-index
+                      (lambda (kfun)
+                        `(,@(func-source kfun)
+                          (return))))
+                    (unreachable)))))))
+
   (let* ((funcs
           (intmap-map->list lower-func (compute-reachable-functions cps 0)))
          (start-func (compute-start-function funcs))
+         (introspection-funcs (compute-introspection-funcs))
          (types (append (intmap-map->list make-closure-type closure-types)
                         (make-struct-types)))
          (tables '())
@@ -2795,7 +2854,7 @@
          (strings '())
          (custom '()))
     (values (make-wasm '$scheme types imports
-                       (cons start-func funcs)
+                       (cons start-func (append introspection-funcs funcs))
                        tables memories globals exports
                        start elems datas tags strings custom)
             max-struct-nfields)))
