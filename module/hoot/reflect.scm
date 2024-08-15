@@ -506,7 +506,8 @@
     ("syntax" (make-hoot-syntax reflector x))
     ("port" (make-hoot-port reflector x))
     ("struct" (make-hoot-struct reflector x))
-    ("extern-ref" (~ reflector "extern_value" x))))
+    ("extern-ref" (~ reflector "extern_value" x))
+    ("func-ref" (~ reflector "func_value" x))))
 
 (define (guile->wasm reflector x)
   (match x

@@ -488,6 +488,11 @@
               (struct
                (field $hash (mut i32))
                (field $val (ref null extern)))))
+      (type $code-ref
+            (sub $heap-object
+              (struct
+               (field $hash (mut i32))
+               (field $val (ref func)))))
 
       (type $heap-number
             (sub $heap-object
