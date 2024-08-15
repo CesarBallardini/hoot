@@ -122,8 +122,7 @@
                                (make-exception-with-message
                                 "unhandled non-continuable exception"))))
 
-      ;; FIXME: Use #:key instead
-      (define* (raise-exception exn #:optional keyword continuable?)
+      (define* (raise-exception exn #:key continuable?)
         (let lp ((depth 0))
           ;; FIXME: fluid-ref* takes time proportional to depth, which
           ;; makes this loop quadratic.

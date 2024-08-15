@@ -95,8 +95,7 @@
   (define raise-exception
     (case-lambda*
      ((exn) (%raise-exception exn))
-     ;; FIXME: keyword
-     ((exn #:optional continuable-keyword continuable?)
+     ((exn #:key continuable?)
       (if continuable?
           (raise-continuable exn)
           (%raise-exception exn)))))
