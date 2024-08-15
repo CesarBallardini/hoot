@@ -4375,24 +4375,24 @@
            ,@(dispatch-binary-numeric-operation
               '$logsub '$a '$b #:subr "logsub" #:exact? #t #:integer? #t))
 
+     (func $rsh-fixnum (param $a i32) (param $b i64) (result (ref eq))
+           (return_call $i32->fixnum
+                        (i32.shr_s (local.get $a)
+                                   (if i32
+                                       (i64.lt_u (local.get $b) (i64.const 30))
+                                       (then (i32.wrap_i64 (local.get $b)))
+                                       (else (i32.const 30))))))
+     (func $rsh-bignum (param $a (ref extern)) (param $b i64) (result (ref eq))
+           (return_call $bignum->scm
+                        (call $bignum-rsh (local.get $a) (local.get $b))))
      (func $rsh (param $a (ref eq)) (param $b i64)
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (block
-            $bad-operand
-            (ref eq)
-            (br_on_cast_fail $bad-operand (ref eq) (ref $bignum)
-                             (local.get $a))
-            (return_call $bignum->scm
-                         (call $bignum-rsh
-                               (struct.get $bignum $val)
-                               (local.get $b))))
-           (call $raise-type-error
-                 (string.const "rsh")
-                 (string.const "exact integer")
-                 (local.get $a)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-unary-numeric-operation
+              '$rsh '$a #:subr "rsh" #:exact-integer? #t
+              #:dispatch (lambda (tp)
+                           `((local.get $b)
+                             (return_call ,(symbol-append '$rsh- tp))))))
 
      (func $lsh-fixnum
            (param $a i32) (param $b i64) (result (ref eq))
@@ -4406,27 +4406,11 @@
      (func $lsh (param $a (ref eq)) (param $b i64)
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref eq))
-           (local $tmp-i32 i32)
-           (block
-            $bad-operand
-            (block $i31 (ref i31)
-                   (block $bignum (ref $bignum)
-                          (local.get $a)
-                          (br_on_cast $i31 (ref eq) (ref i31))
-                          (br_on_cast $bignum (ref eq) (ref $bignum))
-                          (br $bad-operand))
-                   (struct.get $bignum $val)
-                   (return_call $lsh-bignum (local.get $b)))
-            (if (i32.and (local.tee $tmp-i32 (i31.get_s)) (i32.const 1))
-                (then (br $bad-operand)))
-            (i32.shr_s (local.get $tmp-i32) (i32.const 1))
-            (return_call $lsh-fixnum (local.get $b)))
-           (call $raise-type-error
-                 (string.const "lsh")
-                 (string.const "exact integer")
-                 (local.get $a)
-                 ,@propagate-source)
-           (unreachable))
+           ,@(dispatch-unary-numeric-operation
+              '$lsh '$a #:subr "lsh" #:exact-integer? #t
+              #:dispatch (lambda (tp)
+                           `((local.get $b)
+                             (return_call ,(symbol-append '$lsh- tp))))))
 
      (func $inexact-fixnum (param $i i32) (result (ref eq))
            (struct.new $flonum (i32.const 0)
@@ -4604,7 +4588,6 @@
               '$scm->u64 '$a
               #:u64? #t
               #:subr "scm->u64"
-              #:expected-type "exact integer in u64 range"
               #:dispatch (match-lambda
                            ('fixnum '((return (i64.extend_i32_s))))
                            ('bignum '((return_call $bignum-get-i64))))))
@@ -4616,7 +4599,6 @@
               '$scm->u64 '$a
               #:exact-integer? #t
               #:subr "scm->u64/truncate"
-              #:expected-type "exact integer"
               #:dispatch (match-lambda
                            ('fixnum '((return (i64.extend_i32_s))))
                            ('bignum '((return_call $bignum-get-i64))))))
