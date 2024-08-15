@@ -726,11 +726,14 @@
     (format #t "debug: ~a: ~s\n" str x))
   (define (debug-str-scm str x)
     (format #t "debug: ~a: ~s\n" str (wasm->guile reflector x)))
+  (define (code-source code)
+    (values #f 0 0))
   (define debug-imports
     `(("debug" .
        (("debug_str" . ,debug-str)
         ("debug_str_i32" . ,debug-str-i32)
-        ("debug_str_scm" . ,debug-str-scm)))))
+        ("debug_str_scm" . ,debug-str-scm)
+        ("code_source" . ,code-source)))))
   (define (procedure->extern obj)
     (wasm->guile reflector obj))
   (define ffi-imports

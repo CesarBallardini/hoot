@@ -32,6 +32,8 @@
     (hoot match)
     (hoot numbers)
     (hoot ports)
+    (hoot values)
+    (hoot vectors)
     (hoot write))
 
   ;; Snarfed from Guile's (ice-9 exceptions).  Deviates a bit from R7RS.
@@ -122,23 +124,91 @@
                                (make-exception-with-message
                                 "unhandled non-continuable exception"))))
 
+      ;; A macro so as to avoid adding any stack frames.
+      (define-syntax-rule (stack-height)
+        (%inline-wasm
+         '(func (result (ref eq))
+                (call $i32->scm (global.get $ret-sp)))))
+
+      (define (capture-stack height)
+        (define (stack-ref n)
+          (%inline-wasm
+           '(func (param $n i32)
+                  (result (ref eq))
+                  (struct.new $code-ref (i32.const 0)
+                              (ref.as_non_null
+                               (table.get $ret-stack (local.get $n)))))
+           n))
+        (define stack (make-vector (min height (stack-height)) #f))
+        (let lp ((i 0))
+          (when (< i (vector-length stack))
+            (vector-set! stack i (stack-ref i))
+            (lp (1+ i))))
+        stack)
+
+      (define (code-source code)
+        (%inline-wasm
+         '(func (param $code (ref func))
+                (result (ref eq) (ref eq) (ref eq))
+            (local $maybe-string (ref null string))
+            (local $i1 i32)
+            (local $i2 i32)
+            (call $code-source (local.get $code))
+            (local.set $i2)
+            (local.set $i1)
+            (local.set $maybe-string)
+            (if (ref eq)
+                (ref.is_null (local.get $maybe-string))
+                (then (ref.i31 (i32.const 1)))
+                (else (struct.new $string (i32.const 0)
+                                  (ref.as_non_null (local.get $maybe-string)))))
+            (call $i32->scm (local.get $i1))
+            (call $i32->scm (local.get $i2)))
+           code))
+
+      (define* (print-backtrace stack port #:optional
+                                (end (vector-length stack)))
+        (write-string "\nBacktrace:\n" port)
+        (let lp ((i 0))
+          (when (< i (vector-length stack))
+            (call-with-values (lambda () (code-source (vector-ref stack i)))
+              (lambda (file line col)
+                (write-string "  " port)
+                (display i port)
+                (write-string ". " port)
+                (write-string (or file "<unknown file>") port)
+                (write-string ":" port)
+                (display (+ line 1) port)
+                (write-string ":" port)
+                (display col port)
+                (newline port)
+                (flush-output-port port)))
+            (lp (1+ i))))
+        (flush-output-port port))
+
+      (define (fallback-exception-handler exn captured-height)
+        (define stack (capture-stack captured-height))
+
+        (define port (current-error-port))
+        (format-exception exn port)
+        (newline port)
+        (flush-output-port port)
+        (print-backtrace stack port)
+        (%inline-wasm
+         '(func (param $exn (ref eq))
+                (call $die (string.const "uncaught exception")
+                      (local.get $exn))
+                (unreachable))
+         exn))
+
       (define* (raise-exception exn #:key continuable?)
+        (define captured-stack-height (stack-height))
         (let lp ((depth 0))
           ;; FIXME: fluid-ref* takes time proportional to depth, which
           ;; makes this loop quadratic.
           (match (fluid-ref* %exception-handler depth)
             (#f
-             ;; No exception handlers bound; fall back.
-             (let ((port (current-error-port)))
-               (format-exception exn port)
-               (newline port)
-               (flush-output-port port))
-             (%inline-wasm
-              '(func (param $exn (ref eq))
-                     (call $die (string.const "uncaught exception")
-                           (local.get $exn))
-                     (unreachable))
-              exn))
+             (fallback-exception-handler exn captured-stack-height))
             ((#t . prompt-tag)
              (abort-to-prompt prompt-tag exn)
              (raise-non-continuable-exception))

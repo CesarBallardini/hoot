@@ -2643,6 +2643,7 @@
           ((or '$j0 '$j1 '$j2) 'i64)
           ((or '$f0 '$f1 '$f2) 'f64)
           ('$str_iter (make-ref-type #f 'stringview_iter))
+          ('$maybe-string (make-ref-type #t 'string))
           ('$s0 scm-type)
           ('$vu0 (make-ref-type #f '$raw-bytevector))
           ('$v0 (make-ref-type #f '$raw-scmvector))

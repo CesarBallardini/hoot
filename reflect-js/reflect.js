@@ -170,6 +170,7 @@ class Scheme {
             debug_str_scm: (x, y) => {
                 console.log(`reflect debug: ${x}: #<scm>`);
             },
+            code_source(code) { return ['hey', 42, 100]; },
         };
         let reflect_wasm = reflect_wasm_dir + '/reflect.wasm';
         let rt = {
@@ -189,6 +190,7 @@ class Scheme {
             debug_str_scm: (x, y) => {
                 console.log(`debug: ${x}: ${repr(this.#to_js(y))}`);
             },
+            code_source(code) { return ['what', 42, 100]; },
         });
         mod.set_ffi_handler({
             procedure_to_extern: (obj) => {
@@ -651,6 +653,7 @@ class SchemeModule {
             debug_str(x) { console.log(`debug: ${x}`); },
             debug_str_i32(x, y) { console.log(`debug: ${x}: ${y}`); },
             debug_str_scm(x, y) { console.log(`debug: ${x}: #<scm>`); },
+            code_source(x) { return ['ho', 100, 69]; },
         };
     }
     static async fetch_and_instantiate(path, { abi, reflect_wasm_dir = '.',
@@ -677,6 +680,7 @@ class SchemeModule {
             debug_str(x) { mod.#debug_handler.debug_str(x); },
             debug_str_i32(x, y) { mod.#debug_handler.debug_str_i32(x, y); },
             debug_str_scm(x, y) { mod.#debug_handler.debug_str_scm(x, y); },
+            code_source(code) { return mod.#debug_handler.code_source(code); },
         }
         let ffi = {
             procedure_to_extern(proc) {

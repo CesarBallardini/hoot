@@ -1244,6 +1244,9 @@
            (param (ref string) i32))
      (func $debug-str-scm (import "debug" "debug_str_scm")
            (param (ref string) (ref eq)))
+     (func $code-source (import "debug" "code_source")
+           (param (ref func))
+           (result (ref null string) i32 i32))
 
      (func $procedure->extern (import "ffi" "procedure_to_extern")
            (param (ref eq)) (result (ref extern)))
