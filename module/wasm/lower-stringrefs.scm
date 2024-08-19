@@ -1,5 +1,5 @@
 ;;; Pass to lower stringref to JS string builtins
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -206,8 +206,17 @@
            (param $wtf8 (ref null $wtf8))
            (result (ref extern)))
      (func $extern-string->wtf8 (import "rt" "string_to_wtf8")
-           (param $str (ref null extern))
+           (param $str (ref extern))
            (result (ref $wtf8)))
+
+     (func $nullable-extern-string->wtf8
+           (param $str (ref null extern))
+           (result (ref null $wtf8))
+           (if (ref null $wtf8)
+               (ref.is_null (local.get $str))
+               (then (ref.null $wtf8))
+               (else (return_call $extern-string->wtf8
+                                  (ref.as_non_null (local.get $str))))))
 
      (type $immutable-bytes (array i8))
      (data $wtf8-transitions ,%wtf8-transitions)
@@ -646,8 +655,10 @@
          (_ '())))
      (define (lift-extern-val type)
        (match type
-         (($ <ref-type> nullable? 'string)
-          '((call $extern-string->wtf8)))
+         (($ <ref-type> #f 'string)
+          `((call $extern-string->wtf8)))
+         (($ <ref-type> #t 'string)
+          `((call $nullable-extern-string->wtf8)))
          (($ <ref-type> nullable? (or 'stringview_wtf8
                                       'stringview_wtf16
                                       'stringview_iter))
