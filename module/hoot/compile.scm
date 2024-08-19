@@ -124,10 +124,28 @@
             trusted?)))))
 
 (define* (%library-load-path-extension load-path #:key (trusted? #f))
+  (define (relativize-filename filename)
+    (or (or-map (lambda (dir)
+                  (let ((dir (false-if-exception (canonicalize-path dir))))
+                    (and dir
+                         (not (string-null? dir))
+                         (string-prefix? dir filename)
+                         (cond
+                          ((file-name-separator?
+                            (string-ref dir (1- (string-length dir))))
+                           (substring filename (string-length dir)))
+                          ((file-name-separator?
+                            (string-ref filename (string-length dir)))
+                           (substring filename (1+ (string-length dir))))
+                          (else #f)))))
+                load-path)
+        filename))
+
   (define (read-forms-from-file filename)
     (call-with-include-port
      (datum->syntax #f (canonicalize-path filename))
      (lambda (p)
+       (set-port-filename! p (relativize-filename (port-filename p)))
        (let lp ()
          (match (read-syntax p)
            ((? eof-object?) #'())
