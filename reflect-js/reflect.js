@@ -161,7 +161,7 @@ class IterableWeakSet {
     constructor() { this.#array = []; this.#set = new WeakSet; }
     #kill(i) {
         let tail = this.#array.pop();
-        if (this.#array.length)
+        if (i < this.#array.length)
             this.#array[i] = tail;
     }
     #get(i) {
