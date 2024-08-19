@@ -243,7 +243,7 @@
           (and (exception-with-source? exn) (exception-source-column exn)))
 
         (print-backtrace stack origin file line column port port)
-        (newline port)
+        (write-string "\nUncaught exception:\n" port)
         (format-exception exn port)
         (newline port)
         (flush-output-port port)
