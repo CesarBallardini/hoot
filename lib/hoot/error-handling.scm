@@ -30,8 +30,10 @@
     (only (hoot control)
           make-prompt-tag call-with-prompt abort-to-prompt)
     (hoot match)
+    (hoot not)
     (hoot numbers)
     (hoot ports)
+    (hoot strings)
     (hoot values)
     (hoot vectors)
     (hoot write))
@@ -166,34 +168,85 @@
             (call $i32->scm (local.get $i2)))
            code))
 
-      (define* (print-backtrace stack port #:optional
+      (define* (print-backtrace stack origin file line column port #:optional
                                 (end (vector-length stack)))
-        (write-string "\nBacktrace:\n" port)
-        (let lp ((i 0))
-          (when (< i (vector-length stack))
+        (define (print-file file)
+          (match file
+            (#f
+             (write-string "In unknown file:\n" port))
+            (file
+             (write-string "In " port)
+             (write-string file port)
+             (write-string ":\n" port)))
+          (flush-output-port port))
+        (define (print-frame line col idx proc-name)
+          (define (left-pad str size)
+            (if (< (string-length str) size)
+                (string-append (make-string (- size (string-length str))
+                                            #\space)
+                               str)
+                str))
+          (define (right-pad str size)
+            (if (< (string-length str) size)
+                (string-append str
+                               (make-string (- size (string-length str))
+                                            #\space))
+                str))
+          (cond
+           ((and line col)
+            (write-string (string-append
+                           (left-pad (number->string line) 6)
+                           ":"
+                           (right-pad (number->string col) 3)
+                           " ")
+                          port))
+           (else
+            (write-string "           " port)))
+          (write-string (left-pad (number->string idx) 3) port)
+          (write-string " (" port)
+          (write-string (or proc-name "_") port)
+          (write-string " …)" port)
+          (newline port)
+          (flush-output-port port))
+        (write-string "Hoot backtrace:\n" port)
+        (define (same-files? a b)
+          (if a
+              (and b (string=? a b))
+              (not b)))
+        (let lp ((i 0) (previous-file #f))
+          (cond
+           ((< i (vector-length stack))
             (call-with-values (lambda () (code-source (vector-ref stack i)))
               (lambda (file line col)
-                (write-string "  " port)
-                (display i port)
-                (write-string ". " port)
-                (write-string (or file "<unknown file>") port)
-                (write-string ":" port)
-                (display (+ line 1) port)
-                (write-string ":" port)
-                (display col port)
-                (newline port)
-                (flush-output-port port)))
-            (lp (1+ i))))
-        (flush-output-port port))
+                (unless (and (not (zero? i))
+                             (same-files? file previous-file))
+                  (print-file file))
+                (if (zero? line)
+                    (print-frame #f #f (- (vector-length stack) i) #f)
+                    (print-frame line col (- (vector-length stack) i) #f))
+                (lp (1+ i) file))))
+           (else
+            (unless (same-files? file previous-file)
+              (print-file file))
+            (print-frame line column 0 origin)))))
 
       (define (fallback-exception-handler exn captured-height)
         (define stack (capture-stack captured-height))
-
         (define port (current-error-port))
+        (define origin
+          (and (exception-with-origin? exn) (exception-origin exn)))
+        (define file
+          (and (exception-with-source? exn) (exception-source-file exn)))
+        (define line
+          (and (exception-with-source? exn) (exception-source-line exn)))
+        (define column
+          (and (exception-with-source? exn) (exception-source-column exn)))
+
+        (print-backtrace stack origin file line column port port)
+        (newline port)
         (format-exception exn port)
         (newline port)
         (flush-output-port port)
-        (print-backtrace stack port)
         (%inline-wasm
          '(func (param $exn (ref eq))
                 (call $die (string.const "uncaught exception")
