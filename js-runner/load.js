@@ -67,8 +67,12 @@ async function runTest(wasmFile, opts) {
         for (let obj of await Scheme.load_main(wasmFile, opts))
             log(repr(obj));
     } catch (e) {
-        log(`error: ${e}`);
-        _exit(1);
+        if (e instanceof hoot.SchemeQuitError) {
+            _exit(e.status);
+        } else {
+            log(`error: ${e} (${e.stack})`);
+            _exit(1);
+        }
     }
 }
 

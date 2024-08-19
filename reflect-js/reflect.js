@@ -219,6 +219,7 @@ class Scheme {
         };
         let reflect_wasm = reflect_wasm_dir + '/reflect.wasm';
         let rt = {
+            quit(status) { throw new SchemeQuitError(status); },
             die(tag, data) { throw new SchemeTrapError(tag, data); },
             wtf8_to_string(wtf8) { return wtf8_to_string(wtf8); },
             string_to_wtf8(str) { return string_to_wtf8(str); },
@@ -394,6 +395,11 @@ class SchemeTrapError extends Error {
     toString() { return `SchemeTrap(${this.tag}, <data>)`; }
 }
 
+class SchemeQuitError extends Error {
+    constructor(status) { super(); this.status = status; }
+    toString() { return `SchemeQuit(status=${this.status})`; }
+}
+
 function string_repr(str) {
     // FIXME: Improve to match Scheme.
     return '"' + str.replace(/(["\\])/g, '\\$1').replace(/\n/g, '\\n') + '"';
@@ -560,7 +566,8 @@ class SchemeModule {
         wtf8_to_string(wtf8) { return wtf8_to_string(wtf8); },
         string_to_wtf8(str) { return string_to_wtf8(str); },
 
-        die(tag, data) { throw new SchemeTrapError(tag, data); }
+        die(tag, data) { throw new SchemeTrapError(tag, data); },
+        quit(status) { throw new SchemeQuitError(status); },
     };
 
     static #code_origins = new WeakMap;
@@ -820,5 +827,6 @@ function repr(obj) {
 // Modulize when possible.
 if (typeof exports !== 'undefined') {
     exports.Scheme = Scheme;
+    exports.SchemeQuitError = SchemeQuitError;
     exports.repr = repr;
 }

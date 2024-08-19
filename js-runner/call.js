@@ -74,8 +74,12 @@ async function runTest(call, opts) {
         for (let result of proc.call(...args))
             log(repr(result));
     } catch (e) {
-        log(`error: ${e} (${e.stack})`);
-        _exit(1);
+        if (e instanceof hoot.SchemeQuitError) {
+            _exit(e.status);
+        } else {
+            log(`error: ${e} (${e.stack})`);
+            _exit(1);
+        }
     }
 }
 

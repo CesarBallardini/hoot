@@ -248,11 +248,10 @@
         (newline port)
         (flush-output-port port)
         (%inline-wasm
-         '(func (param $exn (ref eq))
-                (call $die (string.const "uncaught exception")
-                      (local.get $exn))
+         '(func (param $status i32)
+                (call $quit (local.get $status))
                 (unreachable))
-         exn))
+         1))
 
       (define* (raise-exception exn #:key continuable?)
         (define captured-stack-height (stack-height))

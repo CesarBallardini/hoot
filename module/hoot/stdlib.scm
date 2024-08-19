@@ -1237,6 +1237,7 @@
 
      (func $die (import "rt" "die")
            (param (ref string) (ref eq)))
+     (func $quit (import "rt" "quit") (param i32))
 
      (func $debug-str (import "debug" "debug_str")
            (param (ref string)))

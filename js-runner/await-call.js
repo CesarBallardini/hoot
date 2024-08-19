@@ -73,8 +73,12 @@ async function runTest(call, opts) {
         }
         log(repr(await proc.call_async(...args)));
     } catch (e) {
-        log(`error: ${e} (${e.stack})`);
-        _exit(1);
+        if (e instanceof hoot.SchemeQuitError) {
+            _exit(e.status);
+        } else {
+            log(`error: ${e} (${e.stack})`);
+            _exit(1);
+        }
     }
 }
 

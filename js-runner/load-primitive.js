@@ -82,8 +82,8 @@ async function runTest(wasmFile, funcName, ...args) {
     const result = await compileAndRun(wasmFile, funcName, parsedArgs);
     log(result.toString());
   } catch (e) {
-    log(`error: ${e}`);
-    _exit(1);
+      log(`error: ${e} (${e.stack})`);
+      _exit(1);
   }
 }
 

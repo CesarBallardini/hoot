@@ -669,7 +669,8 @@
       ("wtf8_to_string" . ,wtf8->string)
       ("string_to_wtf8" . ,string->wtf8)
       ("die" . ,(lambda (key . args)
-                  (apply throw (string->symbol key) args)))))
+                  (apply throw (string->symbol key) args)))
+      ("quit" . ,(lambda (status) (exit status)))))
     ("io" .
      (("write_stdout" . ,(lambda (str)
                            (put-string (current-output-port) str)
