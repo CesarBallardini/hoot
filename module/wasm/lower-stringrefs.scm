@@ -209,6 +209,15 @@
            (param $str (ref extern))
            (result (ref $wtf8)))
 
+     (func $nullable-wtf8->extern-string
+           (param $wtf8 (ref null $wtf8))
+           (result (ref null extern))
+           (if (ref null extern)
+               (ref.is_null (local.get $wtf8))
+               (then (ref.null extern))
+               (else (return_call $wtf8->extern-string
+                                  (ref.as_non_null (local.get $wtf8))))))
+
      (func $nullable-extern-string->wtf8
            (param $str (ref null extern))
            (result (ref null $wtf8))
@@ -646,8 +655,10 @@
          (_ (visit-val-type type))))
      (define (lower-extern-val type)
        (match type
-         (($ <ref-type> nullable? 'string)
+         (($ <ref-type> #f 'string)
           '((call $wtf8->extern-string)))
+         (($ <ref-type> nullable? 'string)
+          '((call $nullable-wtf8->extern-string)))
          (($ <ref-type> nullable? (or 'stringview_wtf8
                                       'stringview_wtf16
                                       'stringview_iter))

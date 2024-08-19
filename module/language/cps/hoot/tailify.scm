@@ -340,6 +340,21 @@ values.
 
 REPRS holds the representation of each var."
 
+  (define original-meta
+    (match (intmap-ref cps (intmap-next tails))
+      (($ $kfun src meta self ktail kentry)
+       (intmap-next tails) meta)))
+  (define stack-meta
+    (filter (match-lambda
+              (('name . _) #t)
+              (_ #f))
+            original-meta))
+  (define join-meta
+    (filter (match-lambda
+              (('name . _) #t)
+              (_ #f))
+            original-meta))
+
   (define (cont-source label)
     (match (intmap-ref cps label)
       (($ $kargs _ _ term)
@@ -425,7 +440,7 @@ REPRS holds the representation of each var."
              (define join-reprs
                (append (map (lambda (var) (intmap-ref reprs var)) vars)
                        reprs'))
-             (define meta `((arg-representations . ,join-reprs)))
+             (define meta `((arg-representations . ,join-reprs) . ,join-meta))
              (let*-values (((cps body term)
                             (restore-constants cps body term)))
                (with-cps cps
@@ -464,7 +479,7 @@ REPRS holds the representation of each var."
                   (letk ktail ($ktail))
                   (letk krestore ($kargs names vars' ,term))
                   (letk kclause ($kclause (req '() rest '() #f) krestore #f))
-                  (letk kfun ($kfun src '() #f ktail kclause))
+                  (letk kfun ($kfun src stack-meta #f ktail kclause))
                   ($ (values
                       (intmap-add entries head kfun)
                       (let ((added (intset kfun kclause krestore ktail))
@@ -489,7 +504,7 @@ REPRS holds the representation of each var."
              (with-cps cps
                (letk ktail ($ktail))
                (letk kentry ($kargs names vars' ,restore-term))
-               (letk kfun ($kfun src '() #f ktail kentry))
+               (letk kfun ($kfun src stack-meta #f ktail kentry))
                ($ (values
                    (intmap-add entries head kfun)
                    (let ((added (intset kfun kentry ktail)))

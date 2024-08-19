@@ -168,6 +168,19 @@
             (call $i32->scm (local.get $i2)))
            code))
 
+      (define (code-name code)
+        (%inline-wasm
+         '(func (param $code (ref func)) (result (ref eq))
+            (local $maybe-string (ref null string))
+            (call $code-name (local.get $code))
+            (local.set $maybe-string)
+            (if (ref eq)
+                (ref.is_null (local.get $maybe-string))
+                (then (ref.i31 (i32.const 1)))
+                (else (struct.new $string (i32.const 0)
+                                  (ref.as_non_null (local.get $maybe-string))))))
+           code))
+
       (define* (print-backtrace stack origin file line column port #:optional
                                 (end (vector-length stack)))
         (define (print-file file)
@@ -218,12 +231,13 @@
            ((< i (vector-length stack))
             (call-with-values (lambda () (code-source (vector-ref stack i)))
               (lambda (file line col)
+                (define name (code-name (vector-ref stack i)))
                 (unless (and (not (zero? i))
                              (same-files? file previous-file))
                   (print-file file))
                 (if (zero? line)
-                    (print-frame #f #f (- (vector-length stack) i) #f)
-                    (print-frame line col (- (vector-length stack) i) #f))
+                    (print-frame #f #f (- (vector-length stack) i) name)
+                    (print-frame line col (- (vector-length stack) i) name))
                 (lp (1+ i) file))))
            (else
             (unless (same-files? file previous-file)
@@ -235,23 +249,23 @@
         (define port (current-error-port))
         (define origin
           (and (exception-with-origin? exn) (exception-origin exn)))
-        (define file
-          (and (exception-with-source? exn) (exception-source-file exn)))
-        (define line
-          (and (exception-with-source? exn) (exception-source-line exn)))
-        (define column
-          (and (exception-with-source? exn) (exception-source-column exn)))
-
-        (print-backtrace stack origin file line column port port)
-        (write-string "\nUncaught exception:\n" port)
-        (format-exception exn port)
-        (newline port)
-        (flush-output-port port)
-        (%inline-wasm
-         '(func (param $status i32)
-                (call $quit (local.get $status))
-                (unreachable))
-         1))
+        (call-with-values (lambda ()
+                            (if (exception-with-source? exn)
+                                (values (exception-source-file exn)
+                                        (exception-source-line exn)
+                                        (exception-source-column exn))
+                                (values #f #f #f)))
+          (lambda (file line column)
+            (print-backtrace stack origin file line column port port)
+            (write-string "\nUncaught exception:\n" port)
+            (format-exception exn port)
+            (newline port)
+            (flush-output-port port)
+            (%inline-wasm
+             '(func (param $status i32)
+                    (call $quit (local.get $status))
+                    (unreachable))
+             1))))
 
       (define* (raise-exception exn #:key continuable?)
         (define captured-stack-height (stack-height))

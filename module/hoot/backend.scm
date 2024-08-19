@@ -2739,8 +2739,9 @@
       (cond
        ((< debug-level 1) exports)
        (else
-        (cons* (make-export "%get-func" 'func '$get-func)
-               (make-export "%get-source" 'func '$get-source)
+        (cons* (make-export "%instance-code" 'func '$%instance-code)
+               (make-export "%instance-code-name" 'func '$%instance-code-name)
+               (make-export "%instance-code-source" 'func '$%instance-code-source)
                exports))))
     (add-introspection
      (list (make-export "$load" 'global '$load))))
@@ -2800,6 +2801,12 @@
       (match (intmap-ref cps kfun)
         (($ $kfun src meta self kentry ktail)
          (push-source src))))
+    (define (func-name kfun)
+      (match (intmap-ref cps kfun)
+        (($ $kfun src meta self kentry ktail)
+         (match (assq-ref meta 'name)
+           (#f `((ref.null string)))
+           (name `((string.const ,(symbol->string name))))))))
     (define (dispatch-funcs-by-index handler)
       (define (intset-map f set)
         (intset-fold-right (lambda (i out) (cons (f i) out)) set '()))
@@ -2816,7 +2823,7 @@
      ((< debug-level 1) '())
      (else
       (list
-       (make-func '$get-func
+       (make-func '$%instance-code
                   (make-type-use #f (make-func-sig
                                      (list (make-param '$i 'i32))
                                      (list (make-ref-type #t 'func))))
@@ -2826,7 +2833,17 @@
                         `((ref.func ,(func-label kfun))
                           (return))))
                     (ref.null func)))
-       (make-func '$get-source
+       (make-func '$%instance-code-name
+                  (make-type-use #f (make-func-sig
+                                     (list (make-param '$i 'i32))
+                                     (list (make-ref-type #t 'string))))
+                  '()
+                  `(,(dispatch-funcs-by-index
+                      (lambda (kfun)
+                        `(,@(func-name kfun)
+                          (return))))
+                    (ref.null string)))
+       (make-func '$%instance-code-source
                   (make-type-use #f
                                  (make-func-sig
                                   (list (make-param '$i 'i32))

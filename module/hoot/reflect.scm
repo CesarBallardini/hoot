@@ -723,23 +723,38 @@
 (define (all-instances)
   (hash-map->list (lambda (k v) k) *all-instances*))
 
-(define (code-source code)
+(define (code-origin code)
   ;; O(n) and not cached, as there is a cycle between instances and
   ;; their funcs, and Guile doesn't currently have ephemeron tables.
   (let check-instances ((instances (all-instances)))
     (match instances
-      (() (values #f 0 0))
+      (() (values #f #f))
       ((instance . instances)
-       (let ((get-func (wasm-instance-export-ref instance "%get-func"))
-             (get-source (wasm-instance-export-ref instance "%get-source")))
-         (if (and get-func get-source)
+       (let ((get-code (wasm-instance-export-ref instance "%instance-code")))
+         (if get-code
              (let check-funcs ((i 0))
-               (match (get-func i)
+               (match (get-code i)
                  ((? wasm-null?) (check-instances instances))
                  (func (if (equal? func code)
-                           (get-source i)
+                           (values instance i)
                            (check-funcs (1+ i))))))
-             (values #f 0 0)))))))
+             (values #f #f)))))))
+
+(define (code-meta code getter not-found)
+  ;; O(n) and not cached, as there is a cycle between instances and
+  ;; their funcs, and Guile doesn't currently have ephemeron tables.
+  (call-with-values (lambda () (code-origin code))
+    (lambda (instance idx)
+      (if instance
+          (match (wasm-instance-export-ref instance getter)
+            (#f (not-found))
+            (getter (getter idx)))
+          (not-found)))))
+
+(define (code-name code)
+  (code-meta code "%instance-code-name" (lambda () #f)))
+(define (code-source code)
+  (code-meta code "%instance-code-source" (lambda () (values #f 0 0))))
 
 (define* (hoot-instantiate scheme-wasm #:optional (imports '())
                            (reflector (force reflect-wasm)))
@@ -754,6 +769,7 @@
        (("debug_str" . ,debug-str)
         ("debug_str_i32" . ,debug-str-i32)
         ("debug_str_scm" . ,debug-str-scm)
+        ("code_name" . ,code-name)
         ("code_source" . ,code-source)))))
   (define (procedure->extern obj)
     (wasm->guile reflector obj))

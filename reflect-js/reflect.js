@@ -576,7 +576,7 @@ class SchemeModule {
         if (SchemeModule.#code_origins.has(code))
             return SchemeModule.#code_origins.get(code);
         for (let mod of SchemeModule.#all_modules) {
-            for (let i = 0, x = null; x = mod.get_code(i); i++) {
+            for (let i = 0, x = null; x = mod.instance_code(i); i++) {
                 let origin = [mod, i];
                 if (!SchemeModule.#code_origins.has(x))
                     SchemeModule.#code_origins.set(x, origin);
@@ -587,10 +587,17 @@ class SchemeModule {
         return [null, 0];
     }
 
+    static #code_name(code) {
+        let [mod, idx] = SchemeModule.#code_origin(code);
+        if (mod)
+            return mod.instance_code_name(idx);
+        return null;
+    }
+
     static #code_source(code) {
         let [mod, idx] = SchemeModule.#code_origin(code);
         if (mod)
-            return mod.get_source(idx);
+            return mod.instance_code_source(idx);
         return [null, 0, 0];
     }
 
@@ -755,6 +762,7 @@ class SchemeModule {
             debug_str(x) { mod.#debug_handler.debug_str(x); },
             debug_str_i32(x, y) { mod.#debug_handler.debug_str_i32(x, y); },
             debug_str_scm(x, y) { mod.#debug_handler.debug_str_scm(x, y); },
+            code_name(code) { return SchemeModule.#code_name(code); },
             code_source(code) { return SchemeModule.#code_source(code); },
         }
         let ffi = {
@@ -795,15 +803,21 @@ class SchemeModule {
             return this.all_exports()[name];
         throw new Error(`unknown export: ${name}`)
     }
-    get_code(idx) {
-        if ('%get-func' in this.all_exports()) {
-            return this.all_exports()['%get-func'](idx);
+    instance_code(idx) {
+        if ('%instance-code' in this.all_exports()) {
+            return this.all_exports()['%instance-code'](idx);
         }
         return null;
     }
-    get_source(idx) {
-        if ('%get-source' in this.all_exports()) {
-            return this.all_exports()['%get-source'](idx);
+    instance_code_name(idx) {
+        if ('%instance-code-name' in this.all_exports()) {
+            return this.all_exports()['%instance-code-name'](idx);
+        }
+        return null;
+    }
+    instance_code_source(idx) {
+        if ('%instance-code-source' in this.all_exports()) {
+            return this.all_exports()['%instance-code-source'](idx);
         }
         return [null, 0, 0];
     }
