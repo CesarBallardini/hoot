@@ -718,6 +718,28 @@
                      (cons name (wasm-instance-export-ref instance name)))
                    (wasm-instance-export-names instance)))))
 
+(define *all-instances* (make-weak-key-hash-table))
+(define (all-instances)
+  (hash-map->list (lambda (k v) k) *all-instances*))
+
+(define (code-source code)
+  ;; O(n) and not cached, as there is a cycle between instances and
+  ;; their funcs, and Guile doesn't currently have ephemeron tables.
+  (let check-instances ((instances (all-instances)))
+    (match instances
+      (() (values #f 0 0))
+      ((instance . instances)
+       (let ((get-func (wasm-instance-export-ref instance "%get-func"))
+             (get-source (wasm-instance-export-ref instance "%get-source")))
+         (if (and get-func get-source)
+             (let check-funcs ((i 0))
+               (match (get-func i)
+                 ((? wasm-null?) (check-instances instances))
+                 (func (if (equal? func code)
+                           (get-source i)
+                           (check-funcs (1+ i))))))
+             (values #f 0 0)))))))
+
 (define* (hoot-instantiate scheme-wasm #:optional (imports '())
                            (reflector (force reflect-wasm)))
   (define (debug-str str)
@@ -726,8 +748,6 @@
     (format #t "debug: ~a: ~s\n" str x))
   (define (debug-str-scm str x)
     (format #t "debug: ~a: ~s\n" str (wasm->guile reflector x)))
-  (define (code-source code)
-    (values #f 0 0))
   (define debug-imports
     `(("debug" .
        (("debug_str" . ,debug-str)
@@ -754,6 +774,7 @@
       (let* ((instance (instantiate scheme-wasm %runtime-imports))
              (abi (make-abi-imports instance))
              (imports (append %runtime-imports abi)))
+        (hashq-set! *all-instances* instance #t)
         (set! reflector (make-reflector (instantiate reflector imports) abi))
         (make-hoot-module reflector instance))))
 

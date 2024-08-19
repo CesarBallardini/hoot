@@ -155,6 +155,51 @@ function instantiate_streaming(path, imports) {
     return WebAssembly.instantiate(bytes, imports);
 }
 
+class IterableWeakSet {
+    #array;
+    #set;
+    constructor() { this.#array = []; this.#set = new WeakSet; }
+    #kill(i) {
+        let tail = this.#array.pop();
+        if (this.#array.length)
+            this.#array[i] = tail;
+    }
+    #get(i) {
+        if (i >= this.#array.length)
+            return null;
+        let obj = this.#array[i].deref();
+        if (obj)
+            return obj;
+        this.#kill(i);
+        return null;
+    }
+    #cleanup() {
+        let i = 0;
+        while (this.#get(i)) i++;
+    }
+    has(x) { return this.#set.has(x); }
+    add(x) {
+        if (this.has(x))
+            return;
+        if (this.#array.length % 32 == 0)
+            this.#cleanup();
+        this.#set.add(x);
+        this.#array.push(new WeakRef(x));
+    }
+    delete(x) {
+        if (!this.has(x))
+            return;
+        this.#set.delete(x);
+        let i = 0;
+        while (this.#get(i) != x) i++;
+        this.#kill(i);
+    }
+    *[Symbol.iterator]() {
+        for (let i = 0, x; x = this.#get(i); i++)
+            yield x;
+    }
+}
+
 class Scheme {
     #instance;
     #abi;
@@ -170,7 +215,7 @@ class Scheme {
             debug_str_scm: (x, y) => {
                 console.log(`reflect debug: ${x}: #<scm>`);
             },
-            code_source(code) { return ['hey', 42, 100]; },
+            code_source(x) { return ['???', 0, 0]; }
         };
         let reflect_wasm = reflect_wasm_dir + '/reflect.wasm';
         let rt = {
@@ -190,7 +235,6 @@ class Scheme {
             debug_str_scm: (x, y) => {
                 console.log(`debug: ${x}: ${repr(this.#to_js(y))}`);
             },
-            code_source(code) { return ['what', 42, 100]; },
         });
         mod.set_ffi_handler({
             procedure_to_extern: (obj) => {
@@ -519,7 +563,32 @@ class SchemeModule {
         die(tag, data) { throw new SchemeTrapError(tag, data); }
     };
 
+    static #code_origins = new WeakMap;
+    static #all_modules = new IterableWeakSet;
+    static #code_origin(code) {
+        if (SchemeModule.#code_origins.has(code))
+            return SchemeModule.#code_origins.get(code);
+        for (let mod of SchemeModule.#all_modules) {
+            for (let i = 0, x = null; x = mod.get_code(i); i++) {
+                let origin = [mod, i];
+                if (!SchemeModule.#code_origins.has(x))
+                    SchemeModule.#code_origins.set(x, origin);
+                if (x === code)
+                    return origin;
+            }
+        }
+        return [null, 0];
+    }
+
+    static #code_source(code) {
+        let [mod, idx] = SchemeModule.#code_origin(code);
+        if (mod)
+            return mod.get_source(idx);
+        return [null, 0, 0];
+    }
+
     constructor(instance) {
+        SchemeModule.#all_modules.add(this);
         this.#instance = instance;
         let open_file_error = (filename) => {
             throw new Error('No file system access');
@@ -653,7 +722,6 @@ class SchemeModule {
             debug_str(x) { console.log(`debug: ${x}`); },
             debug_str_i32(x, y) { console.log(`debug: ${x}: ${y}`); },
             debug_str_scm(x, y) { console.log(`debug: ${x}: #<scm>`); },
-            code_source(x) { return ['ho', 100, 69]; },
         };
     }
     static async fetch_and_instantiate(path, { abi, reflect_wasm_dir = '.',
@@ -680,7 +748,7 @@ class SchemeModule {
             debug_str(x) { mod.#debug_handler.debug_str(x); },
             debug_str_i32(x, y) { mod.#debug_handler.debug_str_i32(x, y); },
             debug_str_scm(x, y) { mod.#debug_handler.debug_str_scm(x, y); },
-            code_source(code) { return mod.#debug_handler.code_source(code); },
+            code_source(code) { return SchemeModule.#code_source(code); },
         }
         let ffi = {
             procedure_to_extern(proc) {
@@ -719,6 +787,18 @@ class SchemeModule {
         if (name in this.all_exports())
             return this.all_exports()[name];
         throw new Error(`unknown export: ${name}`)
+    }
+    get_code(idx) {
+        if ('%get-func' in this.all_exports()) {
+            return this.all_exports()['%get-func'](idx);
+        }
+        return null;
+    }
+    get_source(idx) {
+        if ('%get-source' in this.all_exports()) {
+            return this.all_exports()['%get-source'](idx);
+        }
+        return [null, 0, 0];
     }
     async reflect(opts = {}) {
         return await Scheme.reflect(this.exported_abi(), opts);
