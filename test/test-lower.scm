@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -65,7 +65,7 @@
                 (func $wtf8->extern-string (import "rt" "wtf8_to_string")
                       (param $wtf8 (ref null 0)) (result (ref extern)))
                 (func $extern-string->wtf8 (import "rt" "string_to_wtf8")
-                      (param $str (ref null extern)) (result (ref 0)))
+                      (param $str (ref extern)) (result (ref 0)))
                 (global $stringref-2 (mut (ref null 0)) (ref.null 0))
                 (global $s0 (mut (ref null 0)) (ref.null 0))
                 (data $stringref-2 #vu8(104 101 121))

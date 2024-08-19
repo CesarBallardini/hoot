@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -44,7 +44,7 @@
                 (func $wtf8->extern-string (import "rt" "wtf8_to_string")
                       (param $wtf8 (ref null $wtf8)) (result (ref extern)))
                 (func $extern-string->wtf8 (import "rt" "string_to_wtf8")
-                      (param $str (ref null extern)) (result (ref $wtf8)))
+                      (param $str (ref extern)) (result (ref $wtf8)))
                 ;; This is an odd lowering: sure, it's correct, but why
                 ;; two globals?  But having a global which is itself a
                 ;; string.const is pretty unusual, we think:
