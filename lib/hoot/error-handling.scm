@@ -103,9 +103,7 @@
          fluid depth))
 
       (define* (with-exception-handler handler thunk #:key (unwind? #f))
-        #;
-        (unless (procedure? handler)      ; ; ; ;
-        (error "not a procedure" handler))
+        (check-type handler procedure? 'with-exception-handler)
         (cond
          (unwind?
           (let ((tag (make-prompt-tag "exception handler")))
