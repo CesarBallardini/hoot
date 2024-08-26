@@ -24,6 +24,7 @@
   (import (hoot primitives)
     (hoot cond-expand)
     (hoot pairs)
+    (hoot eq)
     (hoot errors)
     (hoot exceptions)
     (hoot fluids)
@@ -33,6 +34,8 @@
     (hoot not)
     (hoot numbers)
     (hoot ports)
+    (hoot procedures)
+    (hoot records)
     (hoot strings)
     (hoot values)
     (hoot vectors)
@@ -102,18 +105,18 @@
                 (call $fluid-ref* (local.get $fluid) (local.get $depth)))
          fluid depth))
 
-      (define* (with-exception-handler handler thunk #:key (unwind? #f))
+      (define* (with-exception-handler handler thunk #:key (unwind? #f) (unwind-for-type #t))
         (check-type handler procedure? 'with-exception-handler)
         (cond
          (unwind?
           (let ((tag (make-prompt-tag "exception handler")))
             (call-with-prompt
-             tag
-             (lambda ()
-               (with-fluids ((%exception-handler (cons #t tag)))
-                 (thunk)))
-             (lambda (k exn)
-               (handler exn)))))
+                tag
+              (lambda ()
+                (with-fluids ((%exception-handler (cons unwind-for-type tag)))
+                  (thunk)))
+              (lambda (k exn)
+                (handler exn)))))
          (else
           (let ((running? (make-fluid #f)))
             (with-fluids ((%exception-handler (cons running? handler)))
@@ -267,26 +270,53 @@
 
       (define* (raise-exception exn #:key continuable?)
         (define captured-stack-height (stack-height))
+        (define (is-a? x type)
+          (let ((vtable (%inline-wasm
+                         '(func (param $x (ref $struct)) (result (ref eq))
+                                (ref.as_non_null
+                                 (struct.get $struct $vtable (local.get $x))))
+                         x)))
+            (or (eq? vtable type)
+                (let ((parents (record-type-parents vtable)))
+                  (let lp ((i 0))
+                    (and (< i (vector-length parents))
+                         (or (eq? (vector-ref parents i) type)
+                             (lp (1+ i)))))))))
+        (define (exception-has-type? exn type)
+          (cond
+           ((eq? type #t) #t)
+           ((exception? exn)
+            (or (is-a? exn type)
+                (and (compound-exception? exn)
+                     (let lp ((simple (compound-exception-components exn)))
+                       (match simple
+                         (() #f)
+                         ((x . rest)
+                          (or (is-a? x type) (lp rest))))))))
+           (else #f)))
         (let lp ((depth 0))
           ;; FIXME: fluid-ref* takes time proportional to depth, which
           ;; makes this loop quadratic.
           (match (fluid-ref* %exception-handler depth)
             (#f
              (fallback-exception-handler exn captured-stack-height))
-            ((#t . prompt-tag)
-             (abort-to-prompt prompt-tag exn)
-             (raise-non-continuable-exception))
-            ((running? . handler)
+            (((? fluid? running?) . handler)
              (if (fluid-ref running?)
-                 (begin
-                   (lp (1+ depth)))
+                 (lp (1+ depth))
                  (with-fluids ((running? #t))
                    (cond
                     (continuable?
                      (handler exn))
                     (else
                      (handler exn)
-                     (raise-non-continuable-exception)))))))))
+                     (raise-non-continuable-exception))))))
+            ((type . prompt-tag)
+             (cond
+              ((exception-has-type? exn type)
+               (abort-to-prompt prompt-tag exn)
+               (raise-non-continuable-exception))
+              (else
+               (lp (1+ depth))))))))
 
       (define-syntax-rule (initialize-globals (global type proc) ...)
         (%inline-wasm
