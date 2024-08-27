@@ -23,7 +23,7 @@
   #:use-module (ice-9 match)
   #:use-module (language tree-il)
   #:use-module (language tree-il primitives)
-  #:use-module ((srfi srfi-1) #:select (append-map partition fold))
+  #:use-module ((srfi srfi-1) #:select (append-map partition fold fold-right))
   #:use-module (srfi srfi-9)
   #:use-module ((system syntax internal) #:select (syntax? syntax-sourcev))
   #:export (library-group?
@@ -179,6 +179,109 @@ imports and exports to a @code{library}."
          (parse-imports (syntax->datum #'(import-spec ...))))
        (make-library src modname version trusted? exports imports
                      #'(body ...))))))
+
+(define (parse-r7rs-library form trusted? include-file features)
+  "Given the R7RS library @var{form}, as a syntax object, parse out the
+imports and exports to a @code{library}."
+  (define (parse-exports exports)
+    ;; -> ((local . public) ...)
+    (map (match-lambda
+           ((? id? id) (cons id id))
+           (('rename (? id? from) (? id? to)) (cons from to)))
+         exports))
+
+  (define (include-files filenames tail)
+    (fold-right (lambda (filename tail)
+                  (append (include-file filename) tail))
+                tail
+                filenames))
+
+  (define (resolve-cond-expand form)
+    (define (has-req? req)
+      (match req
+        (('and req ...)
+         (and-map has-req? req))
+        (('or req ...)
+         (or-map has-req? req))
+        (('not req)
+         (not (has-req? req)))
+        (('library lib-name)
+         ;; FIXME: No libraries, for the time being.
+         #f)
+        ((? symbol? req)
+         (memq req features))))
+    (syntax-case form ()
+      ((_ ce-clause ...)
+       (let lp ((clauses #'(ce-clause ...)))
+         (syntax-case clauses ()
+           ((_)
+            (syntax-violation 'cond-expand "Unfulfilled cond-expand" #'form))
+           ((_ (else decl ...))
+            (symbolic-match? else)
+            #'(decl ...))
+           ((_ (req decl ...) . clauses)
+            (if (has-req? (syntax->datum #'req))
+                #'(decl ...)
+                (lp #'clauses))))))))
+
+  (syntax-case form ()
+    ((define-library (name ...) clause ...)
+     (symbolic-match? define-library)
+     (let ((src (and (syntax? #'library) (syntax-sourcev #'library))))
+       (define-values (modname version)
+         (parse-name+version (syntax->datum #'(name ...))))
+       (let lp ((clauses #'(clause ...)) (exports '()) (imports '()) (body '()))
+         (syntax-case clauses ()
+           (()
+            (make-library src modname version trusted? exports imports body))
+           (((export spec ...) . clauses)
+            (symbolic-match? export)
+            (lp #'clauses
+                (append (parse-exports (syntax->datum #'(spec ...))) exports)
+                imports
+                body))
+           (((import spec ...) . clauses)
+            (symbolic-match? import)
+            (lp #'clauses
+                exports
+                (append (parse-imports (syntax->datum #'(spec ...)))
+                        imports)
+                body))
+           (((begin form ...) . clauses)
+            (symbolic-match? begin)
+            (lp #'clauses
+                exports
+                imports
+                #`(form ... . #,body)))
+           (((include filename ...) . clauses)
+            (and (symbolic-match? include)
+                 (and-map string? #'(filename ...)))
+            (lp #'clauses
+                exports
+                imports
+                (include-files (syntax->datum #'(filename ...)) body)))
+           (((include-ci filename ...) . clauses)
+            (and (symbolic-match? include-ci)
+                 (and-map string? #'(filename ...)))
+            (lp #'clauses
+                exports
+                imports
+                ;; FIXME: Actually be case-insensitive!
+                (include-files (syntax->datum #'(filename ...)) body)))
+           (((include-library-definitions filename ...) . clauses)
+            (and (symbolic-match? include-library-definitions)
+                 (and-map string? #'(filename ...)))
+            (lp (include-files (syntax->datum #'(filename ...)) #'clauses)
+                exports
+                imports
+                body))
+           (((cond-expand . ce-clauses) . clauses)
+            (symbolic-match? cond-expand)
+            (lp (append (resolve-cond-expand #'(cond-expand . ce-clauses))
+                        #'clauses)
+                exports
+                imports
+                body))))))))
 
 (define (convert-sloppy-keyword x)
   (if (symbol? x)
@@ -428,12 +531,17 @@ imports and exports to a @code{library}."
     (_
      (syntax-violation 'define-module "invalid define-module form" head))))
 
-(define (parse-library forms trusted?)
+(define* (parse-library forms trusted? #:key (include-file includes-forbidden)
+                        (features '()))
   "Parse @var{forms} to a @code{<library>} record."
   (syntax-case forms ()
     (((library . body))
      (symbolic-match? library)
      (parse-r6rs-library #'(library . body) trusted?))
+    (((define-library . body))
+     (symbolic-match? define-library)
+     (parse-r7rs-library #'(define-library . body) trusted? include-file
+                         features))
     (((define-module modname . modargs) . body)
      (symbolic-match? define-module)
      (parse-guile-library #'(define-module modname . modargs) #'body
@@ -441,7 +549,8 @@ imports and exports to a @code{library}."
     (_
      (error "invalid module forms" forms))))
 
-(define* (parse-library-group form #:key (include-file includes-forbidden))
+(define* (parse-library-group form #:key (include-file includes-forbidden)
+                              (features '()))
   "Parse a @code{library-group} form to a @code{<library-group>} record,
 processing includes.  No other expansion or analysis is performed beyond
 syntactic validity."
@@ -463,7 +572,11 @@ program."
                  #:trusted? trusted?))
          ((define-library . _)
           (symbolic-match? define-library)
-          (error "R7RS libraries not yet supported"))
+          (parse #'forms
+                 (cons (parse-r7rs-library #'form trusted? include-file
+                                           features)
+                       libraries)
+                 #:trusted? trusted?))
          ((include filename)
           (symbolic-match? include)
           (let ((included (include-file (syntax->datum #'filename))))
@@ -507,7 +620,9 @@ program."
      (error "invalid library-group" form))))
 
 (define* (link-library-group group #:key
-                             (load-library (lambda (name) #f))
+                             (load-library (lambda* (name #:key (features '()))
+                                             #f))
+                             (features '())
                              (allow-dangling-import? (lambda (name) #f)))
   (define linked '()) ;; List of libraries.
   (define by-name (make-hash-table))
@@ -528,7 +643,7 @@ program."
         ('linking (error "cycle in module graph" name))
         ('unvisited
          (cond
-          ((load-library name) => link-library!)
+          ((load-library name #:features features) => link-library!)
           ((allow-dangling-import? name) (values))
           (else (error "module not found" name)))))))
 

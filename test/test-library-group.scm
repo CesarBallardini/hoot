@@ -32,7 +32,7 @@
         (error "library-group include clause forbidden" file)))
   (tree-il->scheme
    (expand-library-group
-    (parse-library-group exp #:include-file include-file)
+    (parse-library-group exp #:include-file include-file #:features '(a b c d))
     #:primitives '(hoot primitives))))
 
 (define-syntax-rule (test-library-group exp expanded (file form ...) ...)
@@ -339,5 +339,70 @@
   (define-module (foo)
     #:export (bar))
   (define bar 42)))
+
+;; The (guile) module, added for impure modules, is not yet supported.
+(test-invalid-library-group
+ (library-group
+  (include "foo")
+  (import (foo))
+  bar)
+ ("foo"
+  (define-module (foo)
+    #:export (bar))
+  (define bar 42)))
+
+;; R7RS libraries.
+(test-library-group
+ (library-group
+  (define-library (ct10)
+    (export ten)
+    (import (hoot primitives))
+    (begin (define ten 10)))
+  (define-library (ctplus10)
+    (export ctplus10)
+    (import (hoot primitives))
+    (import (ct10))
+    (begin (define-syntax ctplus10
+             (lambda (stx)
+               (syntax-case stx ()
+                 ((_ a)
+                  (%+ (syntax->datum #'a) ten)))))))
+  (import (ctplus10))
+  (ctplus10 42))
+ (let ()
+   (define ten 10)
+   (define _ (if #f #f)) ;; The ctplus10 binding, not residualized.
+   52))
+
+;; R7RS libraries.
+(test-library-group
+ (library-group
+  (define-library (conditional)
+    (export x)
+    (import (hoot primitives))
+    (cond-expand
+     (q (begin (define x 42)))
+     (a (begin (define x 69)))))
+  (import (conditional))
+  x)
+ (let ()
+   (define x 69)
+   x))
+
+(test-library-group
+ (library-group
+  (define-library (conditional)
+    (export x)
+    (import (hoot primitives))
+    (include-library-definitions "foo"))
+  (import (conditional))
+  x)
+ (let ()
+   (define x 69)
+   x)
+ ("foo"
+  (cond-expand
+   (q (begin (define x 42)))
+   (a (begin (define x 69))))))
 
 (test-end* "test-library-group")

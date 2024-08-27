@@ -112,15 +112,14 @@
     (only (hoot debug) pk)))
 
 (define (features-module-loader import-abi?)
-  (lambda (name)
+  (lambda* (name #:key (features '()))
     (and (equal? name '(hoot features))
          (let ((trusted? #t))
            (parse-library
             `((library (hoot features)
                 (export features)
                 (import (hoot syntax))
-                (define (features)
-                  ',(hoot-features #:import-abi? import-abi?))))
+                (define (features) ',features)))
             trusted?)))))
 
 (define* (%library-load-path-extension load-path #:key (trusted? #f))
@@ -151,9 +150,6 @@
            ((? eof-object?) #'())
            (x (cons x (lp))))))))
 
-  (define (load-library-from-file filename)
-    (parse-library (read-forms-from-file filename) trusted?))
-
   (define (name-component->string x)
     (cond
      ((symbol? x)
@@ -177,9 +173,14 @@
     (search-path load-path (library-name->file-name name) %load-extensions))
 
   (lambda (load-library)
-    (lambda (name)
+    (lambda* (name #:key (features '()))
+      (define (load-library-from-file filename)
+        (parse-library (read-forms-from-file filename) trusted?
+                       #:include-file (include-relative-to-file filename)
+                       #:features features))
+
       (cond
-       ((load-library name))
+       ((load-library name #:features features))
        ((locate-library name) => load-library-from-file)
        (else #f)))))
 
@@ -187,13 +188,15 @@
   ((%library-load-path-extension %stdlib-path #:trusted? #t)
    (features-module-loader import-abi?)))
 
-(define (library-load-path-extension load-path)
+(define* (library-load-path-extension load-path #:key (features '()))
   (%library-load-path-extension load-path))
 
 (define* (scheme->sealed-tree-il expr #:key
                                  (imports %default-program-imports)
                                  (import-abi? #f)
                                  (include-file %include-from-path)
+                                 (features
+                                  (hoot-features #:import-abi? import-abi?))
                                  (extend-load-library (lambda (f) f))
                                  (load-library
                                   (extend-load-library
@@ -206,6 +209,7 @@
   (define linked
     (link-library-group group
                         #:load-library load-library
+                        #:features features
                         #:allow-dangling-import?
                         (lambda (name)
                           (equal? name '(hoot primitives)))))
@@ -219,6 +223,7 @@
                   (import-abi? #f)
                   (export-abi? #t)
                   (include-file %include-from-path)
+                  (features (hoot-features #:import-abi? import-abi?))
                   (extend-load-library
                    (library-load-path-extension (hoot-load-path)))
                   (load-library
@@ -233,6 +238,7 @@
   (define tree-il
     (scheme->sealed-tree-il expr #:imports imports
                             #:import-abi? import-abi?
+                            #:features features
                             #:include-file include-file
                             #:load-library load-library))
   (with-hoot-target
@@ -259,6 +265,8 @@
                            (optimization-level (default-optimization-level))
                            (warning-level (default-warning-level))
                            (include-file (include-relative-to-port port))
+                           (features
+                            (hoot-features #:import-abi? import-abi?))
                            (extend-load-library (lambda (f) f))
                            (load-library
                             (extend-load-library (builtin-module-loader import-abi?)))
@@ -283,7 +291,8 @@
     (syntax-case forms ()
       (((library-group . _))
        (symbolic-match? library-group)
-       (parse-library-group (car forms) #:include-file include-file))
+       (parse-library-group (car forms) #:include-file include-file
+                            #:features features))
       (((import . imports) . body)
        (symbolic-match? import)
        (parse-library-group #'(library-group (import . imports) . body)))
@@ -300,6 +309,7 @@
            #:optimization-level optimization-level
            #:warning-level warning-level
            #:load-library load-library
+           #:features features
            #:dump-tree-il? dump-tree-il?
            #:dump-cps? dump-cps?
            #:dump-wasm? dump-wasm?
@@ -313,6 +323,7 @@
                        (optimization-level (default-optimization-level))
                        (warning-level (default-warning-level))
                        (include-file (include-relative-to-file input-file))
+                       (features (hoot-features #:import-abi? import-abi?))
                        (extend-load-library (lambda (f) f))
                        (load-library
                         (extend-load-library (builtin-module-loader import-abi?)))
@@ -330,6 +341,7 @@
                                     #:optimization-level optimization-level
                                     #:warning-level warning-level
                                     #:include-file include-file
+                                    #:features features
                                     #:load-library load-library
                                     #:dump-tree-il? dump-tree-il?
                                     #:dump-cps? dump-cps?
