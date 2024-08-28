@@ -37,6 +37,7 @@
     (hoot ports)
     (only (hoot records)
           record? write-record)
+    (hoot syntax-objects)
     (hoot pairs)
     (hoot eq))
 
@@ -201,6 +202,23 @@
       (write-record x port write))
      ((port? x)
       (write-string "#<port>" port))
+     ((syntax? x)
+      (write-string "#<syntax" port)
+      (let ((expr (syntax-expression x))
+            (src (syntax-sourcev x)))
+        (when src
+          (let ((file (vector-ref src 0))
+                (line (1+ (vector-ref src 1)))
+                (col (vector-ref src 2)))
+            (write-char #\: port)
+            (write-string (or file "unknown file") port)
+            (write-char #\: port)
+            (write-string (number->string line) port)
+            (write-char #\: port)
+            (write-string (number->string col) port)))
+        (write-char #\space port)
+        (write expr port)
+        (write-char #\> port)))
      (else
       (recur "unhandled object :("))))
 

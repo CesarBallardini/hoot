@@ -58,7 +58,11 @@
                  make-fluid
                  make-parameter parameter? parameter-fluid parameter-converter
                  hashq hashv hash))
-  #:use-module ((system syntax internal) #:select (syntax-local-binding))
+  #:use-module ((system syntax internal)
+                #:select (syntax-local-binding
+                          make-syntax syntax?
+                          syntax-expression syntax-wrap
+                          syntax-module syntax-sourcev))
   #:use-module ((system base target) #:select (target-runtime))
   ;; A bug in Guile: the public interface of (guile) uses (ice-9 ports),
   ;; which should re-export all its bindings, but #:select doesn't work
@@ -241,6 +245,12 @@
    (make-bytevector . guile:make-bytevector)
    (bytevector-copy! . guile:bytevector-copy!)
    (string->list . guile:string->list)
+   (syntax? . guile:syntax?)
+   (make-syntax . guile:make-syntax)
+   (syntax-expression . guile:syntax-expression)
+   (syntax-wrap . guile:syntax-wrap)
+   (syntax-module . guile:syntax-module)
+   (syntax-sourcev . guile:syntax-sourcev)
 
    ;; R7RS control
    (dynamic-wind . %dynamic-wind)
