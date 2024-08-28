@@ -43,6 +43,7 @@ SOURCES = 					\
   hoot/symbols.scm				\
   hoot/syntax.scm				\
   hoot/syntax-objects.scm			\
+  hoot/tree-il.scm				\
   hoot/values.scm				\
   hoot/vectors.scm				\
   hoot/write.scm				\
