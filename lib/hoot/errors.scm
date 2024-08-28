@@ -100,11 +100,11 @@
           (raise-continuable exn)
           (%raise-exception exn)))))
 
-  (define* (with-exception-handler handler thunk #:key (unwind? #f))
+  (define* (with-exception-handler handler thunk #:key (unwind? #f) (unwind-for-type #t))
     ((%inline-wasm
       '(func (result (ref eq))
              (global.get $with-exception-handler)))
-     handler thunk #:unwind? unwind?))
+     handler thunk #:unwind? unwind? #:unwind-for-type unwind-for-type))
 
   (define error
     (case-lambda

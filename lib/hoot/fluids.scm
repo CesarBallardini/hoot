@@ -21,6 +21,7 @@
 
 (library (hoot fluids)
   (export make-fluid
+          fluid?
           fluid-ref
           fluid-set!
           with-fluid*
@@ -30,13 +31,24 @@
 
   (cond-expand
    (guile-vm
-    (define make-fluid guile:make-fluid))
+    (define make-fluid guile:make-fluid)
+    (define fluid? guile:fluid?))
    (else
     (define* (make-fluid #:optional default-value)
       (%inline-wasm '(func (param $default (ref eq)) (result (ref eq))
                            (struct.new $fluid (i32.const 0)
                                        (local.get $default)))
-                    default-value))))
+                    default-value))
+    ;; FIXME: We should just add support for the fluid? CPS primitive
+    ;; to the backend and emit this code directly.
+    (define (fluid? x)
+      (%inline-wasm
+       '(func (param $x (ref eq)) (result (ref eq))
+              (if (ref eq)
+                  (ref.test $fluid (local.get $x))
+                  (then (ref.i31 (i32.const 17)))
+                  (else (ref.i31 (i32.const 1)))))
+       x))))
 
   (define (fluid-ref x) (%fluid-ref x))
   (define (fluid-set! x y) (%fluid-set! x y))

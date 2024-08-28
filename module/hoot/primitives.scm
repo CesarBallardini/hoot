@@ -42,7 +42,7 @@
                  keyword?
                  bitvector?
                  cons*
-                 fluid-ref fluid-set! with-fluid* with-dynamic-state
+                 fluid? fluid-ref fluid-set! with-fluid* with-dynamic-state
                  make-variable variable-ref variable-set!
                  keyword->symbol symbol->keyword
                  exact->inexact
@@ -234,6 +234,7 @@
    (vtable-index-printer . guile:vtable-index-printer)
    (struct-vtable? . guile:struct-vtable?)
    (make-fluid . guile:make-fluid)
+   (fluid? . guile:fluid?)
    (make-parameter . guile:make-parameter)
    (parameter? . guile:parameter?)
    (parameter-fluid . guile:parameter-fluid)

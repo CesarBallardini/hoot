@@ -96,6 +96,61 @@
                #:unwind? #t))
            1 "two")
 
+;; Unwind for type tests
+(with-additional-imports ((hoot exceptions))
+  ;; Simple exception
+  (test-call "42"
+             (lambda ()
+               (with-exception-handler (lambda (exn) 42)
+                 (lambda ()
+                   (with-exception-handler (lambda (exn) 69)
+                     (lambda ()
+                       (raise (make-assertion-violation)))
+                     #:unwind? #t
+                     #:unwind-for-type &error))
+                 #:unwind? #t
+                 #:unwind-for-type &assertion)))
+  ;; Parent type of simple exception
+  (test-call "42"
+             (lambda ()
+               (with-exception-handler (lambda (exn) 42)
+                 (lambda ()
+                   (with-exception-handler (lambda (exn) 69)
+                     (lambda ()
+                       (raise (make-assertion-violation)))
+                     #:unwind? #t
+                     #:unwind-for-type &error))
+                 #:unwind? #t
+                 #:unwind-for-type &violation)))
+  ;; Compound exception
+  (test-call "42"
+             (lambda ()
+               (with-exception-handler (lambda (exn) 42)
+                 (lambda ()
+                   (with-exception-handler (lambda (exn) 69)
+                     (lambda ()
+                       (raise
+                        (make-exception (make-assertion-violation)
+                                        (make-exception-with-message "test"))))
+                     #:unwind? #t
+                     #:unwind-for-type &error))
+                 #:unwind? #t
+                 #:unwind-for-type &assertion)))
+  ;; Parent type of a component of a compound exception.
+  (test-call "42"
+             (lambda ()
+               (with-exception-handler (lambda (exn) 42)
+                 (lambda ()
+                   (with-exception-handler (lambda (exn) 69)
+                     (lambda ()
+                       (raise
+                        (make-exception (make-assertion-violation)
+                                        (make-exception-with-message "test"))))
+                     #:unwind? #t
+                     #:unwind-for-type &error))
+                 #:unwind? #t
+                 #:unwind-for-type &violation))))
+
 (test-equal "re-entrant exception handling"
   42
   (compile-value '(let ()
