@@ -81,7 +81,9 @@ TESTS = 					\
   test/test-string-to-number.scm		\
   test/test-strings.scm				\
   test/test-symbols.scm				\
+  test/test-syntax-objects.scm			\
   test/test-time.scm				\
+  test/test-tree-il.scm				\
   test/test-vectors.scm				\
   test/test-vm.scm				\
   test/test-wasm-assembler.scm			\
