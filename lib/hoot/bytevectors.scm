@@ -69,6 +69,7 @@
           bytevector-append
           bytevector-copy
           bytevector-copy!
+          bytevector-slice
           endianness
           native-endianness)
   (import (rename (hoot primitives)
@@ -1023,4 +1024,8 @@
                           (struct.get $bytevector $vals (local.get $from))
                           (local.get $start)
                           (i32.sub (local.get $end) (local.get $start))))
-       to at from start end)))))
+       to at from start end))))
+
+  (define* (bytevector-slice bv offset #:optional
+                             (size (- (bytevector-length bv) offset)))
+    (raise (make-unimplemented-error 'bytevector-slice))))

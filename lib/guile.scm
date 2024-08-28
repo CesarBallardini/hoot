@@ -28,8 +28,6 @@
     %compile-fallback-path
     %cond-expand-features
     %cond-expand-table
-    %default-port-conversion-strategy
-    %default-port-encoding
     %expanded-vtables
     %file-port-name-canonicalization
     %fresh-auto-compile
@@ -76,7 +74,6 @@
     <parameter>
     <standard-vtable>
     @
-    @@
     AF_INET
     AF_INET6
     AF_UNIX
@@ -334,11 +331,8 @@
     R_OK
     SA_NOCLDSTOP
     SA_RESTART
-    SEEK_CUR
     SEEK_DATA
-    SEEK_END
     SEEK_HOLE
-    SEEK_SET
     SIGABRT
     SIGALRM
     SIGBUS
@@ -434,7 +428,6 @@
     alarm
     allocate-struct
     array->list
-    array-cell-ref
     array-cell-set!
     array-contents
     array-copy!
@@ -442,22 +435,15 @@
     array-dimensions
     array-equal?
     array-fill!
-    array-for-each
     array-in-bounds?
     array-index-map!
-    array-length
     array-map!
     array-map-in-order!
-    array-rank
-    array-ref
     array-set!
-    array-shape
     array-slice
     array-slice-for-each
     array-slice-for-each-in-order
-    array-type
     array-type-code
-    array?
     asinh
     assert-load-verbosity
     assoc-remove!
@@ -512,7 +498,6 @@
     call-with-module-autoload-lock
     call-with-unblocked-asyncs
     canonicalize-path
-    catch
     ceiling-quotient
     ceiling-remainder
     ceiling/
@@ -585,7 +570,6 @@
     chown
     chown-at
     chroot
-    close
     close-fdes
     closedir
     compose
@@ -861,7 +845,6 @@
     make-procedure-with-setter
     make-record-type
     make-regexp
-    make-shared-array
     make-socket-address
     make-soft-port
     make-stack
@@ -938,7 +921,6 @@
     module-replacements
     module-reverse-lookup
     module-search
-    module-set!
     module-submodule-binder
     module-submodules
     module-symbol-binding
@@ -971,7 +953,6 @@
     nice
     nil?
     noop
-    object-address
     object-properties
     object-property
     open
@@ -996,8 +977,6 @@
     pause
     pipe
     port->fdes
-    port-conversion-strategy
-    port-encoding
     port-for-each
     port-mode
     port-revealed
@@ -1107,7 +1086,6 @@
     round/
     run-hook
     save-module-excursion
-    scm-error
     search-path
     seed->random-state
     select
@@ -1145,9 +1123,6 @@
     set-object-properties!
     set-object-property!
     set-port-column!
-    set-port-conversion-strategy!
-    set-port-encoding!
-    set-port-encoding!
     set-port-filename!
     set-port-line!
     set-port-revealed!
@@ -1198,7 +1173,6 @@
     setsockopt
     setter
     setuid
-    setvbuf
     shared-array-increments
     shared-array-offset
     shared-array-root
@@ -1405,8 +1379,6 @@
     umask
     uname
     unmemoize-expression
-    unread-char
-    unread-string
     unsetenv
     use-modules
     use-srfis
@@ -1434,17 +1406,19 @@
     with-continuation-barrier
     with-ellipsis
     with-fluids*
-    with-throw-handler
     xsubstring))
 
 (library (guile)
-  (export %make-void-port
+  (export %default-port-conversion-strategy
+          %default-port-encoding
+          %make-void-port
           &compound-exception
           &error
           &exception
           &non-continuable
           *
           *unspecified*
+          @@
           +
           -
           ->bool
@@ -1458,6 +1432,9 @@
           >
           >=
           _
+          SEEK_CUR
+          SEEK_END
+          SEEK_SET
           abort-to-prompt
           abs
           acons
@@ -1469,6 +1446,14 @@
           append
           append!
           apply
+          array?
+          array-cell-ref
+          array-for-each
+          array-length
+          array-rank
+          array-ref
+          array-shape
+          array-type
           ash
           asin
           assoc
@@ -1513,6 +1498,7 @@
           case
           case-lambda
           case-lambda*
+          catch
           cdaaar
           cdaadr
           cdaar
@@ -1549,6 +1535,7 @@
           char>=?
           char>?
           char?
+          close
           close-input-port
           close-output-port
           close-port
@@ -1704,6 +1691,7 @@
           make-promise
           make-prompt-tag
           make-rectangular
+          make-shared-array
           make-string
           make-symbol
           (rename make-box make-variable)
@@ -1716,6 +1704,7 @@
           memq
           memv
           min
+          module-set!
           modulo
           most-negative-fixnum
           most-positive-fixnum
@@ -1730,6 +1719,7 @@
           number?
           numerator
           object->string
+          object-address
           odd?
           open-input-file
           open-input-string
@@ -1746,6 +1736,8 @@
           pk
           port-closed?
           port-column
+          port-conversion-strategy
+          port-encoding
           port-filename
           port-line
           port?
@@ -1773,9 +1765,13 @@
           reverse
           round
           seek
+          scm-error
           set!
           set-car!
           set-cdr!
+          set-port-conversion-strategy!
+          set-port-encoding!
+          setvbuf
           simple-exceptions
           simple-format
           sin
@@ -1791,6 +1787,7 @@
           string->number
           string->symbol
           string-append
+          string-capitalize
           string-ci<=?
           string-ci<?
           string-ci=?
@@ -1838,6 +1835,8 @@
           unless
           unquote
           unquote-splicing
+          unread-char
+          unread-string
           unspecified?
           unsyntax
           unsyntax-splicing
@@ -1871,6 +1870,7 @@
           with-output-to-port
           with-output-to-string
           with-syntax
+          with-throw-handler
           write
           write-char
           zero?
@@ -1932,10 +1932,40 @@
   (define-syntax-rule (cond-expand-provide module feature)
     (values))
 
+  ;; FIXME: @@ is unsupported, but there are modules in Guile that we
+  ;; want to be able to import and expand even if they are partially
+  ;; unusable at runtime.  So, we don't throw an error at expansion
+  ;; time but rather runtime if the procedure is ever called.  We need
+  ;; to fix modules in Guile so that they don't use @@.
+  (define-syntax-rule (@@ module name)
+    (lambda args (raise (make-unimplemented-error '@@))))
+  ;; FIXME: No-op for now to get modules like (ice-9 format) working.
+  (define-syntax-rule (module-set! module name value)
+    (values))
+
   (define-syntax-rule (define-inlinable (name formals ...) body0 body ...)
     (define (name formals ...) body0 body ...))
 
   (define (identity x) x)
+
+  ;; TODO: Implement arrays.
+  (define (array? obj) #f)
+  (define (make-shared-array array proc . dims)
+    (raise (make-unimplemented-error 'make-shared-array)))
+  (define (array-type array)
+    (raise (make-unimplemented-error 'array-type)))
+  (define (array-length array)
+    (raise (make-unimplemented-error 'array-length)))
+  (define (array-rank array)
+    (raise (make-unimplemented-error 'array-rank)))
+  (define (array-shape array)
+    (raise (make-unimplemented-error 'array-shape)))
+  (define (array-ref array . idx)
+    (raise (make-unimplemented-error 'array-ref)))
+  (define (array-cell-ref array . idx)
+    (raise (make-unimplemented-error 'array-cell-ref)))
+  (define (array-for-each proc . arrays)
+    (raise (make-unimplemented-error 'array-for-each)))
 
   (define (%make-void-port mode)
     (define (mode-prefix-match? test)
@@ -2146,6 +2176,8 @@
 
   (define* (object->string obj #:optional (print write))
     (call-with-output-string (lambda (port) (print obj port))))
+  ;; Object addresses are not visible in Wasm.
+  (define (object-address obj) 0)
 
   (define (string-null? str) (string=? str ""))
 
@@ -2263,6 +2295,9 @@
                               (start2 0) (end2 (string-length s2)))
     (%string-suffix? s1 s2 start1 end1 start2 end2 string-ci=?))
 
+  (define (string-capitalize str)
+    (raise (make-unimplemented-error 'string-capitalize)))
+
   (define (last-pair l)
     (match l
       ((_ . (and l (_ . _))) (last-pair l))
@@ -2277,7 +2312,23 @@
     (car (last-pair stuff)))
   (define pk peek)
 
+  (define %default-port-conversion-strategy (make-fluid 'substitute))
+  (define %default-port-encoding (make-fluid "UTF-8"))
+
+  (define close close-port)
   (define (port-closed? port) (not (port-open? port)))
+
+  (define SEEK_CUR 'cur)
+  (define SEEK_SET 'start)
+  (define SEEK_END 'end)
+
+  (define* (unread-char char #:optional (port (current-input-port)))
+    (raise (make-unimplemented-error 'unread-char)))
+  (define* (unread-string str port)
+    (raise (make-unimplemented-error 'unread-string)))
+
+  (define* (setvbuf port mode #:optional size)
+    (raise (make-unimplemented-error 'setvbuf)))
 
   (define (program-arguments) (command-line))
   (define quit exit)
@@ -2288,12 +2339,33 @@
   (define-syntax-rule (λ formals body ...)
     (lambda formals body ...))
 
+  (define* (catch key thunk handler #:optional pre-unwind-handler)
+    (raise (make-unimplemented-error 'catch)))
+
+  ;; TODO: Should we handle Guile's legacy key + args exception
+  ;; system?
+  (define (with-throw-handler key thunk handler)
+    (unless (eq? key #t)
+      (raise (make-unimplemented-error 'with-throw-handler)))
+    (with-exception-handler
+        (lambda (exn)
+          (apply handler #t '())
+          (raise-exception exn))
+      thunk))
+
   ;; TODO: Implement Guile's conversions based on key.
   (define (make-exception-from-throw key args)
     (make-exception-with-irritants args))
 
   (define (throw key . args)
     (raise-exception (make-exception-from-throw key args)))
+
+  (define (scm-error key subr message args data)
+    (raise
+     (make-exception (make-exception-from-throw key args)
+                     (make-exception-with-message
+                      (apply format #f message args))
+                     (make-exception-with-origin subr))))
 
   (define-syntax-rule (false-if-exception expr)
     (with-exception-handler (lambda (exn) #f)
