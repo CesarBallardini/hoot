@@ -1,5 +1,5 @@
 ;;; WebAssembly dumper
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -181,7 +181,7 @@
                 (map (match-lambda
                        (($ <global> id type init)
                         (let ((t (val-type-repr type)))
-                          `(global ,(global-type-repr type) ,init))))
+                          `(global ,id ,(global-type-repr type) ,init))))
                      globals)
                 imported))
 
