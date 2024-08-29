@@ -332,7 +332,7 @@ object @var{exception}."
        ($make-match-error make-match-error)
        ($make-arity-error make-arity-error)
        ($make-invalid-keyword-error make-invalid-keyword-error)
-       ($make-unrecogized-keyword-error make-unrecognized-keyword-error)
+       ($make-unrecognized-keyword-error make-unrecognized-keyword-error)
        ($make-missing-keyword-argument-error
         make-missing-keyword-argument-error)
        ($annotate-with-source annotate-with-source))))

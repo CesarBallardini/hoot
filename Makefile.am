@@ -47,6 +47,7 @@ TESTS = 					\
   test/test-complex.scm				\
   test/test-constants.scm			\
   test/test-disassemble.scm			\
+  test/test-eval.scm				\
   test/test-exceptions.scm			\
   test/test-expander.scm			\
   test/test-ffi.scm				\

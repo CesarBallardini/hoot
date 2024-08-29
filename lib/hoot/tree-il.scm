@@ -20,7 +20,7 @@
 ;;; Code:
 
 (library (hoot tree-il)
-  (export tree-il-src
+  (export tree-il? tree-il-src
           <void> void? make-void void-src
           <const> const? make-const const-src const-exp
           <primitive-ref> primitive-ref? make-primitive-ref primitive-ref-src primitive-ref-name

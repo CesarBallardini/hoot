@@ -1,0 +1,528 @@
+;;; Eval
+;;; Copyright (C) 2024 Igalia, S.L.
+;;;
+;;; Licensed under the Apache License, Version 2.0 (the "License");
+;;; you may not use this file except in compliance with the License.
+;;; You may obtain a copy of the License at
+;;;
+;;;    http://www.apache.org/licenses/LICENSE-2.0
+;;;
+;;; Unless required by applicable law or agreed to in writing, software
+;;; distributed under the License is distributed on an "AS IS" BASIS,
+;;; WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+;;; See the License for the specific language governing permissions and
+;;; limitations under the License.
+
+;;; Commentary:
+;;;
+;;; Eval.  Derived from Andy Wingo's work on Guile's ice-9/eval.scm.
+;;;
+;;; Code:
+
+(library (hoot eval)
+  (export eval make-empty-environment)
+  (import
+      (hoot tree-il)
+    (hoot lists)
+    (ice-9 match)
+    (hoot syntax)
+    (only (hoot numbers) 1+ 1- + zero? < <=)
+        (only (hoot keywords) keyword?)
+        (only (hoot primitives) apply)
+        (hoot not)
+    (hoot values)
+    (hoot vectors)
+    (hoot boxes)
+    (hoot debug)
+    (hoot errors)
+    (hoot exceptions)
+    (hoot pairs)
+    (hoot eq)
+    (hoot records)
+    (hoot hashtables)
+    (hoot symbols))
+
+  (define (assq-ref alist k)
+    (let lp ((alist alist))
+      (match alist
+        (() #f)
+        (((k* . v) . alist) (if (eq? k k*) v (lp alist))))))
+                
+  (define-exception-type &syntax &violation
+    make-syntax-error syntax-error?)
+  (define-exception-type &undefined &violation
+    make-undefined-error undefined-error?)
+  (define-exception-type &undefined-variable &undefined
+    make-undefined-variable-error undefined-variable-error?)
+  (define-exception-type &undefined-module &undefined
+    make-undefined-module-error undefined-module-error?)
+
+  (define-record-type <module-bindings>
+    (make-module-bindings public private)
+    module-bindings?
+    (public module-public-bindings)
+    (private module-private-bindings))
+
+  (define-record-type <eval-environment>
+    (make-eval-environment current-module modules)
+    eval-environment?
+    (current-module eval-environment-current-module)
+    (modules eval-environment-modules))
+
+  (define (make-empty-environment)
+    (make-eval-environment #f (make-hashtable)))
+
+  (define (expand-macros exp toplevel-env)
+    ;; Temporary placeholder expander, while we manage to get psyntax
+    ;; wired in.
+    (define toplevel-module (eval-environment-current-module toplevel-env))
+    (define counter -1)
+    (define (gensym)
+      (set! counter (1+ counter))
+      counter)
+    (define (gensyms names)
+      (match names
+        (() '())
+        ((name . names) (cons (gensym) (gensyms names)))))
+    (define (extend-env names syms env)
+      (match names
+        (() env)
+        ((name . names)
+         (match syms
+           ((sym . syms)
+            (extend-env names syms (acons name sym env)))))))
+    (define (lookup name env)
+      (assq-ref env name))
+    (let expand ((exp exp) (env '()))
+      (define (expand* body env) (expand `(begin . ,body) env))
+      (match exp
+        ((? symbol? name)
+         (match (lookup name env)
+           (#f (make-toplevel-ref #f toplevel-module name))
+           (sym (make-lexical-ref #f name sym))))
+        (('set! (? symbol? name) val)
+         (let ((val (expand val env)))
+           (match (lookup name env)
+             (#f (make-toplevel-set #f toplevel-module name val))
+             (sym (make-lexical-set #f name sym val)))))
+        (('lambda (arg ...) body ...)
+         (let* ((syms (gensyms arg))
+                (env (extend-env arg syms env)))
+           (make-lambda #f #f
+                        (make-lambda-case #f arg '() #f #f '() syms
+                                          (expand* body env) #f))))
+        (('let ((name val) ...) body ...)
+         (let* ((syms (gensyms name))
+                (val (map (lambda (exp) (expand exp env)) val))
+                (env (extend-env name syms env)))
+           (make-let #f name syms val (expand* body env))))
+        (('begin form)
+         (expand form env))
+        (('begin head . forms)
+         (make-seq #f (expand head env) (expand* forms env)))
+        ((f arg ...)
+         (make-call #f (expand f env)
+                    (map (lambda (exp) (expand exp env)) arg)))
+        ((_ . _) (raise (make-exception
+                         (make-syntax-error)
+                         (make-exception-with-irritants exp))))
+        (x (make-const #f x)))))
+
+  (define (primitive-expression? exp) (tree-il? exp))
+
+  (define* (eval exp toplevel-env)
+    (check-type toplevel-env eval-environment? 'eval)
+
+    (define (lookup-lexical var cenv)
+      (let outer ((depth 0) (cenv cenv))
+        (match cenv
+          ((vars . cenv)
+           (let inner ((idx 1) (vars vars))
+             (match vars
+               (() (outer (1+ depth) cenv))
+               ((v . vars)
+                (if (eq? v var)
+                    (values depth idx)
+                    (inner (1+ idx) vars)))))))))
+
+    (define (lookup-module mod)
+      (hashtable-ref (eval-environment-modules toplevel-env) mod))
+
+    (define (lookup-toplevel mod name public? bound?)
+      ;; Unlike Guile, we don't have a state where a identifier can be
+      ;; defined but unbound in a module.
+      (match (lookup-module mod)
+        (($ <module-bindings> public private)
+         (or (hashtable-ref (if public? public private) name)
+             (raise (make-exception (make-undefined-variable-error)
+                                    (make-exception-with-irritants
+                                     (list mod name public?))))))
+        (_ (raise (make-exception
+                   (make-undefined-module-error)
+                   (make-exception-with-irritants (list mod)))))))
+
+    (define (toplevel-define! mod name)
+      (match (lookup-module mod)
+        (($ <module-bindings> public private)
+         (or (hashtable-ref private name)
+             (let ((box (make-box #f)))
+               (hashtable-set! private name box)
+               box)))
+        (_ (raise (make-exception
+                   (make-undefined-module-error)
+                   (make-exception-with-irritants (list mod)))))))
+
+    (define (compile-const exp)
+      (lambda (env) exp))
+
+    (define (compile-lexical-ref name var cenv)
+      (call-with-values (lambda () (lookup-lexical var cenv))
+        (lambda (depth idx)
+          (lambda (env)
+            (let lp ((depth depth) (env env))
+              (if (zero? depth)
+                  (vector-ref env idx)
+                  (lp (1- depth) (vector-ref env 0))))))))
+    
+    (define (compile-lexical-set name var val cenv)
+      (let ((val (compile val cenv)))
+        (call-with-values (lambda () (lookup-lexical var cenv))
+          (lambda (depth idx)
+            (lambda (env)
+              (let ((val (val env)))
+                (let lp ((depth depth) (env env))
+                  (if (zero? depth)
+                      (vector-set! env idx val)
+                      (lp (1- depth) (vector-ref env 0))))))))))
+    
+    (define (compile-module-ref mod name public? cenv)
+      (let ((box #f))
+        (lambda (env)
+          (unless box
+            (set! box (lookup-toplevel mod name public? #t)))
+          (box-ref box))))
+    
+    (define (compile-module-set mod name public? val cenv)
+      (let ((box #f)
+            (val (compile val cenv)))
+        (lambda (env)
+          (unless box
+            (set! box (lookup-toplevel mod name public? #f)))
+          (box-set! box (val env)))))
+    
+    (define (compile-toplevel-ref mod name cenv)
+      (compile-module-ref mod name #f cenv))
+
+    (define (compile-toplevel-set mod name val cenv)
+      (compile-module-set mod name #f val cenv))
+    
+    (define (compile-toplevel-define mod name val cenv)
+      (let ((box #f)
+            (val (compile val cenv)))
+        (lambda (env)
+          (unless box
+            (set! box (toplevel-define! mod name)))
+          (box-set! box (val env)))))
+    
+    (define (compile-if test consequent alternate cenv)
+      (let ((test (compile test cenv))
+            (consequent (compile consequent cenv))
+            (alternate (compile alternate cenv)))
+        (lambda (env)
+          (if (test env)
+              (consequent env)
+              (alternate env)))))
+
+    (define (compile-call f args cenv)
+      (let ((f (compile f cenv)))
+        (match args
+          (()
+           (lambda (env) ((f env))))
+          ((a)
+           (let ((a (compile a cenv)))
+             (lambda (env) ((f env) (a env)))))
+          ((a b)
+           (let ((a (compile a cenv))
+                 (b (compile b cenv)))
+             (lambda (env) ((f env) (a env) (b env)))))
+          ((a b c)
+           (let ((a (compile a cenv))
+                 (b (compile b cenv))
+                 (c (compile c cenv)))
+             (lambda (env) ((f env) (a env) (b env) (c env)))))
+          ((a b c . d*)
+           (let ((a (compile a cenv))
+                 (b (compile b cenv))
+                 (c (compile c cenv))
+                 (d* (map (lambda (exp) (compile exp cenv)) d*)))
+             (lambda (env)
+               (apply (f env) (a env) (b env) (c env)
+                      (map (lambda (exp) (exp env)) d*))))))))
+    
+    ;; If present, primitive-ref and primcall are produced by the
+    ;; expander.  We just need to handle the set of primcalls that the
+    ;; expander produces, which until the full expander lands, is nothing!
+    (define (compile-primitive-ref prim cenv)
+      ;; These essentially end up here via syntax-case output.
+      (error "unexpected primitive-ref" prim))
+    (define (compile-primcall prim args cenv)
+      (error "unexpected primcall" prim))
+    
+    (define (compile-seq head tail cenv)
+      (let ((head (compile head cenv))
+            (tail (compile tail cenv)))
+        (lambda (env)
+          (head env)
+          (tail env))))
+    
+    (define (compile-fixed-lambda req syms body cenv)
+      (let* ((cenv (cons syms cenv))
+             (body (compile body cenv)))
+        (match syms
+          (()      (lambda (env) (lambda ()      (body (vector env)))))
+          ((a)     (lambda (env) (lambda (a)     (body (vector env a)))))
+          ((a b)   (lambda (env) (lambda (a b)   (body (vector env a b)))))
+          ((a b c) (lambda (env) (lambda (a b c) (body (vector env a b c)))))
+          ((a b c . d)
+           (let ((nreq (length syms)))
+             (lambda (env)
+               (lambda (a b c . d)
+                 (let ((env (make-vector (1+ nreq) env)))
+                   (vector-set! env 1 a)
+                   (vector-set! env 2 b)
+                   (vector-set! env 3 c)
+                   (let lp ((i 4) (rest d))
+                     (when (<= i nreq)
+                       (vector-set! env i (car rest))
+                       (lp (1+ i) (cdr rest))))
+                   (body env)))))))))
+
+    (define (compile-rest-lambda req rest syms body cenv)
+      (let* ((cenv (cons syms cenv))
+             (body (compile body cenv)))
+        (match syms
+          ((a)
+           (lambda (env) (lambda a           (body (vector env a)))))
+          ((a b)  
+           (lambda (env) (lambda (a . b)     (body (vector env a b)))))
+          ((a b c)
+           (lambda (env) (lambda (a b . c)   (body (vector env a b c)))))
+          ((a b c . d)
+           (let ((nreq+rest (length syms)))
+             (lambda (env)
+               (lambda (a b c . d)
+                 (let ((env (make-vector nreq+rest env)))
+                   (vector-set! env 1 a)
+                   (vector-set! env 2 b)
+                   (vector-set! env 3 c)
+                   (let lp ((i 4) (rest d))
+                     (cond
+                      ((< i nreq+rest)
+                       (vector-set! env i (car rest))
+                       (lp (1+ i) (cdr rest)))
+                      (else
+                       (vector-set! env i rest)
+                       (body env))))))))))))
+
+    (define (compile-general-lambda req opt rest kw inits syms body alt cenv)
+      (let* ((cenv (cons syms cenv))
+             (body (compile body cenv))
+             (inits (map (lambda (exp) (compile exp cenv)) inits)))
+        (define nreq (length req))
+        (define nopt (length opt))
+        (define nvars (length syms))
+        (define unbound (list 'unbound))
+        (define rest-idx (and rest (+ nreq nopt 1)))
+        (define allow-other-keys? (match kw (#f #f) ((aok? . _) aok?)))
+        (define kw-indices
+          (match kw
+            (#f '())
+            ((aok? (key name sym) ...)
+             (let lp ((kw* key) (idx (+ nreq nopt (if rest 2 1))) )
+               (match kw*
+                 (() '())
+                 ((kw . kw*) (acons kw idx (lp kw* (1+ idx)))))))))
+        (lambda (env)
+          (lambda args
+            (define (next-case)
+              (apply (if alt
+                         (alt env)
+                         (lambda args
+                           (raise (make-arity-error args 'apply))))
+                     args))
+            (let ((env (let ((env* (make-vector (1+ nvars) unbound)))
+                         (vector-set! env* 0 env)
+                         env*)))
+              (define (parse-req idx remaining args)
+                (if (zero? remaining)
+                    (parse-opt idx nopt args)
+                    (match args
+                      (() (next-case))
+                      ((arg . args)
+                       (vector-set! env idx arg)
+                       (parse-req (1+ idx) (1- remaining) args)))))
+              (define (parse-opt idx remaining args)
+                (cond
+                 ((zero? remaining)
+                  (parse-rest args))
+                 (else
+                  (match args
+                    (() (parse-rest '()))
+                    ((arg . args)
+                     (vector-set! env idx arg)
+                     (parse-opt (1+ idx) (1- nreq) args))))))
+              (define (parse-rest args)
+                (cond
+                 (rest-idx
+                  (vector-set! env rest-idx args)
+                  (if kw
+                      (parse-kw args)
+                      (finish)))
+                 ((null? args)
+                  (finish))
+                 ((or (not kw)
+                      (and alt (pair? args) (not (keyword? (car args)))))
+                  ;; Too many positional arguments for this case.
+                  (next-case))
+                 (else
+                  (parse-kw args))))
+              (define (parse-kw args)
+                (match args
+                  (()
+                   (finish))
+                  ((k . args)
+                   (match (assq-ref kw-indices k)
+                     (#f
+                      (cond
+                       ((not (keyword? k))
+                        (if rest-idx
+                            (parse-kw args)
+                            (raise (make-invalid-keyword-error k))))
+                       (allow-other-keys?
+                        (match args
+                          (() (finish))
+                          ((v . args) (parse-kw args))))
+                       (else
+                        (raise (make-unrecognized-keyword-error k)))))
+                     (idx
+                      (match args
+                        (() (raise (make-missing-keyword-argument-error k)))
+                        ((v . args)
+                         (vector-set! env idx v)
+                         (parse-kw args))))))))
+              (define (finish)
+                (let lp ((idx (+ nreq 1)) (inits inits))
+                  (if (eq? idx rest-idx)
+                      (lp (1+ idx) inits)
+                      (match inits
+                        (() (body env))
+                        ((init . inits)
+                         (when (eq? (vector-ref env idx) unbound)
+                           (vector-set! env idx (init env)))
+                         (lp (1+ idx) inits))))))
+
+              (parse-req 1 nreq args))))))
+
+    (define (compile-lambda-case body cenv)
+      (match body
+        (#f (lambda (env)
+              (lambda args
+                (raise (make-arity-error args 'apply)))))
+        (($ <lambda-case> src req (or #f ()) #f #f () syms body #f)
+         (compile-fixed-lambda req syms body cenv))
+        (($ <lambda-case> src req (or #f ()) rest #f () syms body #f)
+         (compile-rest-lambda req rest syms body cenv))
+        (($ <lambda-case> src req opt rest kw inits syms body alt)
+         (compile-general-lambda
+          req (or opt '()) rest kw inits syms body
+          (and alt (compile-lambda-case alt cenv))
+          cenv))))
+
+    (define (compile-lambda meta body cenv)
+      (compile-lambda-case body cenv))
+
+    (define (compile-let names vars inits body cenv)
+      (let* ((inits (map (lambda (exp) (compile exp cenv)) inits))
+             (cenv (cons vars cenv))
+             (len (length inits))
+             (body (compile body cenv)))
+        (lambda (env)
+          (let ((env* (make-vector (1+ len))))
+            (vector-set! env* 0 env)
+            (let lp ((i 0) (inits inits))
+              (when (< i len)
+                (vector-set! env* (1+ i) ((car inits) env))
+                (lp (1+ i) (cdr inits))))
+            (body env*)))))
+
+    (define (compile-letrec in-order? names vars inits body cenv)
+      (let* ((len (length inits))
+             (cenv (cons vars cenv))
+             (inits (map (lambda (exp) (compile exp cenv)) inits))
+             (body (compile body cenv)))
+        (lambda (env)
+          (let ((env* (make-vector (1+ len))))
+            (vector-set! env* 0 env)
+            (let lp ((i 0) (inits inits))
+              (when (< i len)
+                (vector-set! env* (1+ i) ((car inits) env*))
+                (lp (1+ i) (cdr inits))))
+            (body env*)))))
+
+    (define (compile exp cenv)
+      (match exp
+        (($ <void> src)
+         (compile-const (if #f #f)))
+
+        (($ <const> src exp)
+         (compile-const exp))
+
+        (($ <primitive-ref> src name)
+         (compile-primitive-ref name cenv))
+        
+        (($ <lexical-ref> src name var)
+         (compile-lexical-ref name var cenv))
+        
+        (($ <lexical-set> src name var val)
+         (compile-lexical-set name var val cenv))
+        
+        (($ <module-ref> src mod name public?)
+         (compile-module-ref mod name public? cenv))
+        
+        (($ <module-set> src mod name public? val)
+         (compile-module-set mod name public? val cenv))
+        
+        (($ <toplevel-ref> src mod name)
+         (compile-toplevel-ref mod name cenv))
+
+        (($ <toplevel-set> src mod name val)
+         (compile-toplevel-set mod name val cenv))
+        
+        (($ <toplevel-define> src mod name val)
+         (compile-toplevel-define mod name val cenv))
+        
+        (($ <conditional> src test consequent alternate)
+         (compile-if test consequent alternate cenv))
+
+        (($ <call> src f args)
+         (compile-call f args cenv))
+        
+        (($ <primcall> src prim args)
+         (compile-primcall prim args cenv))
+        
+        (($ <seq> src head tail)
+         (compile-seq head tail cenv))
+        
+        (($ <lambda> src meta body)
+         (compile-lambda meta body cenv))
+
+        (($ <let> src names vars inits body)
+         (compile-let names vars inits body cenv))
+
+        (($ <letrec> src in-order? names vars inits body)
+         (compile-letrec in-order? names vars inits body cenv))))
+
+    (let ((exp (if (primitive-expression? exp)
+                   exp
+                   (expand-macros exp toplevel-env))))
+      ((compile exp 'compile-env) 'lexical-env))))

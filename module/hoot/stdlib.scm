@@ -957,11 +957,11 @@
            (return_call_ref
             $kvarargs
             (i32.const 2)
-            (global.get $make-unrecogized-keyword-error)
+            (global.get $make-unrecognized-keyword-error)
             (local.get $kw)
             (ref.i31 (i32.const 1))
             (struct.get $proc $func
-                        (global.get $make-unrecogized-keyword-error)))
+                        (global.get $make-unrecognized-keyword-error)))
            (unreachable))
 
      (func $raise-missing-keyword-argument-error (param $kw (ref eq))
@@ -4778,7 +4778,7 @@
              ,@maybe-init-proc)
      (global ,@(maybe-import '$make-invalid-keyword-error) (mut (ref $proc))
              ,@maybe-init-proc)
-     (global ,@(maybe-import '$make-unrecogized-keyword-error) (mut (ref $proc))
+     (global ,@(maybe-import '$make-unrecognized-keyword-error) (mut (ref $proc))
              ,@maybe-init-proc)
      (global ,@(maybe-import '$make-missing-keyword-argument-error) (mut (ref $proc))
              ,@maybe-init-proc)

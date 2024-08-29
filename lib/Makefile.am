@@ -24,6 +24,7 @@ SOURCES = 					\
   hoot/equal.scm				\
   hoot/error-handling.scm			\
   hoot/errors.scm				\
+  hoot/eval.scm					\
   hoot/exceptions.scm				\
   hoot/ffi.scm					\
   hoot/fluids.scm				\
