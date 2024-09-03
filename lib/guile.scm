@@ -2204,40 +2204,28 @@
               (substr (cons substr (lp)))))))))
 
   (define* (string-join strs #:optional (delimiter " ") (grammar 'infix))
+    (define (prefix-join strs)
+      (match strs
+        (() '())
+        ((str . rest)
+         (cons* delimiter str (prefix-join rest)))))
     (string-concatenate
      (match grammar
        ('infix
         (match strs
           (() '())
-          ((first . rest)
-           (cons first
-                 (let lp ((strs rest))
-                   (match strs
-                     (() '())
-                     ((str . rest)
-                      (cons* delimiter str (lp rest)))))))))
+          ((first . rest) (cons first (prefix-join rest)))))
        ('strict-infix
         (match strs
           (() (error "strict-infix join with empty list"))
           ((first . rest)
-           (cons first
-                 (let lp ((strs rest))
-                   (match strs
-                     (() '())
-                     ((str . rest)
-                      (cons* delimiter str (lp rest)))))))))
-       ('prefix
-        (let lp ((strs strs))
-          (match strs
-            (() '())
-            ((str . rest)
-             (cons* delimiter str (lp rest))))))
+           (cons first (prefix-join rest)))))
+       ('prefix (prefix-join strs))
        ('suffix
         (let lp ((strs strs))
           (match strs
             (() '())
-            ((str . rest)
-             (cons* str delimiter (lp rest)))))))))
+            ((str . rest) (cons* str delimiter (lp rest)))))))))
 
   (define substring/shared substring)
 
