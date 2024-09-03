@@ -20,6 +20,7 @@
 (with-imports
  ((hoot tree-il)
   (hoot eval)
+  (hoot interaction-environment)
   ;; FIXME: error-handling and exceptions needed to
   ;; initialize $make-match-error, $raise-exception et al.
   (hoot error-handling)
@@ -89,6 +90,11 @@
               'what
               (define (y) (z x))
               (define (z q) q)
-              (y))))
+              (y)))
+
+ (test-call "(2 3 4)"
+            (lambda (exp)
+              (eval exp (interaction-environment)))
+            '(map 1+ '(1 2 3))))
 
 (test-end* "test-eval")

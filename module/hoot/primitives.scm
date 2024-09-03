@@ -57,7 +57,11 @@
                  struct-vtable? vtable-index-printer
                  make-fluid
                  make-parameter parameter? parameter-fluid parameter-converter
-                 hashq hashv hash))
+                 hashq hashv hash
+
+                 ;; Helpers for syntax-module-bindings.
+                 resolve-module variable-bound? macro?
+                 module-for-each module-uses))
   #:use-module ((system syntax internal)
                 #:select (syntax-local-binding
                           make-syntax syntax?
@@ -408,7 +412,10 @@
    (struct-vtable . %struct-vtable)
    (struct-ref . %struct-ref)
    (struct-set! . %struct-set!))
-  #:export (%inline-wasm %wasm-import include-from-path)
+  #:export (%inline-wasm
+            %wasm-import
+            include-from-path
+            (syntax-module-bindings . guile:syntax-module-bindings))
   ;; Mark as non-declarative, as we should not have inlinable exports.
   #:declarative? #f)
 
@@ -425,6 +432,45 @@ number of result values is also determined from the function signature."
 expressed in WebAssembly's s-expression syntax.  The backend expects the
 parsed module to contain a single import."
   (error "target-only primitive"))
+
+(define (syntax-module-bindings id)
+  (define local '())
+  (define imported '())
+  (define mod (resolve-module (cdr (syntax-module id))))
+  (define (exclude-imported-binding? sym)
+    ;; This is a hack.
+    (case sym
+      ((bound-identifier=? free-identifier=? datum->syntax
+        syntax->datum generate-temporaries identifier?) #t)
+      (else #f)))
+  (define (exclude-binding? var)
+    (if (variable-bound? var)
+        (macro? (variable-ref var))
+        #t))
+  (define (for-each f l)
+    (unless (null? l)
+      (f (car l))
+      (for-each f (cdr l))))
+  (define (map f l)
+    (if (null? l)
+        '()
+        (cons (f (car l)) (map f (cdr l)))))
+  (module-for-each (lambda (sym var)
+                     (unless (exclude-binding? var)
+                       (set! local (cons sym local))))
+                   mod)
+  (define (visit-imported-bindings m f)
+    (for-each (lambda (i)
+                (visit-imported-bindings i f)
+                (module-for-each f i))
+              (module-uses m)))
+  (visit-imported-bindings mod
+                           (lambda (sym var)
+                             (unless (or (exclude-imported-binding? sym)
+                                         (exclude-binding? var))
+                               (set! imported (cons sym imported)))))
+  (define (bless sym) (datum->syntax id sym))
+  (values (map bless local) (map bless imported))) 
 
 (define-syntax include-from-path
   (lambda (x)

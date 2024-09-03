@@ -20,7 +20,7 @@
 ;;; Code:
 
 (library (hoot eval)
-  (export eval make-empty-environment)
+  (export eval make-empty-environment current-environment)
   (import
       (hoot tree-il)
     (hoot lists)
@@ -28,7 +28,7 @@
     (hoot syntax)
     (only (hoot numbers) 1+ 1- + zero? < <= exact-integer?)
     (only (hoot keywords) keyword?)
-    (only (hoot primitives) apply)
+    (only (hoot primitives) apply guile:syntax-module-bindings)
     (hoot not)
     (hoot values)
     (hoot vectors)
@@ -53,30 +53,49 @@
     make-syntax-error syntax-error?)
   (define-exception-type &undefined &violation
     make-undefined-error undefined-error?)
+  (define-exception-type &immutable-binding &violation
+    make-immutable-binding-error immutable-binding-error?)
   (define-exception-type &undefined-variable &undefined
     make-undefined-variable-error undefined-variable-error?)
-  (define-exception-type &undefined-module &undefined
-    make-undefined-module-error undefined-module-error?)
-
-  (define-record-type <module-bindings>
-    (make-module-bindings public private)
-    module-bindings?
-    (public module-public-bindings)
-    (private module-private-bindings))
 
   (define-record-type <eval-environment>
-    (make-eval-environment current-module modules)
+    (make-eval-environment bindings)
     eval-environment?
-    (current-module eval-environment-current-module)
-    (modules eval-environment-modules))
+    (bindings eval-environment-bindings))
 
   (define (make-empty-environment)
-    (make-eval-environment #f (make-hashtable)))
+    (make-eval-environment (make-hashtable)))
+
+  (define-syntax current-environment
+    (lambda (stx)
+      (syntax-case stx ()
+        ((current-environment)
+         #'(current-environment current-environment))
+        ((_ id)
+         (call-with-values (lambda () (guile:syntax-module-bindings #'id))
+           (lambda (local imported)
+             (with-syntax (((lname ...) local)
+                           ((iname ...) imported))
+               #`(let ((bindings (make-eq-hashtable)))
+                   (define (raise-immutable-binding-error name)
+                     (raise (make-exception
+                             (make-immutable-binding-error)
+                             (make-exception-with-irritants (list name)))))
+                   (hashtable-set! bindings 'lname
+                                   (case-lambda
+                                    (() lname)
+                                    ((v) (set! lname v))))
+                   ...
+                   (hashtable-set! bindings 'iname
+                                   (case-lambda
+                                    (() iname)
+                                    ((v) (raise-immutable-binding-error 'iname))))
+                   ...
+                   (make-eval-environment bindings)))))))))
 
   (define (expand-macros exp toplevel-env)
     ;; Temporary placeholder expander, while we manage to get psyntax
     ;; wired in.
-    (define toplevel-module (eval-environment-current-module toplevel-env))
     (define counter -1)
     (define (gensym)
       (set! counter (1+ counter))
@@ -117,7 +136,7 @@
          (let ((val (expand val env)))
            (match (lookup name env)
              ((? lexical-id? id) (make-lexical-set #f name id val))
-             (_ (make-toplevel-set #f toplevel-module name val)))))
+             (_ (make-toplevel-set #f #f name val)))))
         (_ (raise-syntax-error exp))))
 
     (define (expand-lambda-case exp formals body alt env)
@@ -192,7 +211,7 @@
         ;; We are at the top-level.
         (match exp
           ((_ (name . formals) . body)
-           (make-toplevel-define #f toplevel-module name
+           (make-toplevel-define #f #f name
                                  (expand-lambda `(lambda ,formals . ,body)
                                                 env)))))
        (else
@@ -250,7 +269,7 @@
                              (expand test env)
                              (expand-body body env)
                              (expand-clauses clauses tail)))
-          (_ (raise-syntax-error exp env))))
+          (_ (raise-syntax-error exp))))
       (match exp
         ((_ clause ... ('else . body))
          (expand-clauses clause (expand-body body env)))
@@ -268,7 +287,7 @@
                                             (list k (make-const #f datum)))
                              (expand-body body env)
                              (expand-clauses k clauses)))
-          (_ (raise-syntax-error exp env))))
+          (_ (raise-syntax-error exp))))
       (match exp
         ((_ k clause ...)
          (let* ((k (expand k env))
@@ -326,7 +345,7 @@
         ((? symbol? name)
          (match (lookup name env)
            ((? lexical-id? sym) (make-lexical-ref #f name sym))
-           (_ (make-toplevel-ref #f toplevel-module name))))
+           (_ (make-toplevel-ref #f #f name))))
         (((? symbol? name) arg ...)
          (match (lookup name env)
            ('set! (expand-set! exp env))
@@ -356,7 +375,7 @@
             (make-call #f
                        (if (lexical-id? sym)
                            (make-lexical-ref #f name sym)
-                           (make-toplevel-ref #f toplevel-module name))
+                           (make-toplevel-ref #f #f name))
                        (map (lambda (exp) (expand exp env)) arg)))))
         ((_ . _) (raise-syntax-error exp))
         (x (make-const #f x))))
@@ -380,32 +399,23 @@
                     (values depth idx)
                     (inner (1+ idx) vars)))))))))
 
-    (define (lookup-module mod)
-      (hashtable-ref (eval-environment-modules toplevel-env) mod))
+    (define toplevel-bindings (eval-environment-bindings toplevel-env))
 
-    (define (lookup-toplevel mod name public? bound?)
+    (define (lookup-toplevel name bound?)
       ;; Unlike Guile, we don't have a state where a identifier can be
-      ;; defined but unbound in a module.
-      (match (lookup-module mod)
-        (($ <module-bindings> public private)
-         (or (hashtable-ref (if public? public private) name)
-             (raise (make-exception (make-undefined-variable-error)
-                                    (make-exception-with-irritants
-                                     (list mod name public?))))))
-        (_ (raise (make-exception
-                   (make-undefined-module-error)
-                   (make-exception-with-irritants (list mod)))))))
+      ;; defined but unbound.
+      (or (hashtable-ref toplevel-bindings name)
+          (raise (make-exception (make-undefined-variable-error)
+                                 (make-exception-with-irritants (list name))))))
 
-    (define (toplevel-define! mod name)
-      (match (lookup-module mod)
-        (($ <module-bindings> public private)
-         (or (hashtable-ref private name)
-             (let ((box (make-box #f)))
-               (hashtable-set! private name box)
-               box)))
-        (_ (raise (make-exception
-                   (make-undefined-module-error)
-                   (make-exception-with-irritants (list mod)))))))
+    (define (toplevel-define! name)
+      (or (hashtable-ref toplevel-bindings name)
+          (let* ((box (make-box #f))
+                 (accessor (case-lambda
+                            (() (box-ref box))
+                            ((val) (box-set! box val)))))
+            (hashtable-set! toplevel-bindings name accessor)
+            accessor)))
 
     (define (compile-const exp)
       (lambda (env) exp))
@@ -430,34 +440,28 @@
                       (vector-set! env idx val)
                       (lp (1- depth) (vector-ref env 0))))))))))
     
-    (define (compile-module-ref mod name public? cenv)
-      (let ((box #f))
+    (define (compile-toplevel-ref name cenv)
+      (let ((getter #f))
         (lambda (env)
-          (unless box
-            (set! box (lookup-toplevel mod name public? #t)))
-          (box-ref box))))
-    
-    (define (compile-module-set mod name public? val cenv)
-      (let ((box #f)
-            (val (compile val cenv)))
-        (lambda (env)
-          (unless box
-            (set! box (lookup-toplevel mod name public? #f)))
-          (box-set! box (val env)))))
-    
-    (define (compile-toplevel-ref mod name cenv)
-      (compile-module-ref mod name #f cenv))
+          (unless getter
+            (set! getter (lookup-toplevel name #t)))
+          (getter))))
 
-    (define (compile-toplevel-set mod name val cenv)
-      (compile-module-set mod name #f val cenv))
-    
-    (define (compile-toplevel-define mod name val cenv)
-      (let ((box #f)
+    (define (compile-toplevel-set name val cenv)
+      (let ((setter #f)
             (val (compile val cenv)))
         (lambda (env)
-          (unless box
-            (set! box (toplevel-define! mod name)))
-          (box-set! box (val env)))))
+          (unless setter
+            (set! setter (lookup-toplevel name #f)))
+          (setter (val env)))))
+    
+    (define (compile-toplevel-define name val cenv)
+      (let ((setter #f)
+            (val (compile val cenv)))
+        (lambda (env)
+          (unless setter
+            (set! setter (toplevel-define! name)))
+          (setter (val env)))))
     
     (define (compile-if test consequent alternate cenv)
       (let ((test (compile test cenv))
@@ -728,20 +732,14 @@
         (($ <lexical-set> src name var val)
          (compile-lexical-set name var val cenv))
         
-        (($ <module-ref> src mod name public?)
-         (compile-module-ref mod name public? cenv))
-        
-        (($ <module-set> src mod name public? val)
-         (compile-module-set mod name public? val cenv))
-        
         (($ <toplevel-ref> src mod name)
-         (compile-toplevel-ref mod name cenv))
+         (compile-toplevel-ref name cenv))
 
         (($ <toplevel-set> src mod name val)
-         (compile-toplevel-set mod name val cenv))
+         (compile-toplevel-set name val cenv))
         
         (($ <toplevel-define> src mod name val)
-         (compile-toplevel-define mod name val cenv))
+         (compile-toplevel-define name val cenv))
         
         (($ <conditional> src test consequent alternate)
          (compile-if test consequent alternate cenv))
