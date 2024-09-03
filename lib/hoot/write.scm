@@ -115,31 +115,33 @@
      ((eof-object? x)    (write-string "#<eof>" port))
      ((number? x)        (write-string (number->string x) port))
      ((char? x)
-      (case x
-        ((#\alarm)     (write-string "#\\alarm" port))
-        ((#\backspace) (write-string "#\\backspace" port))
-        ((#\delete)    (write-string "#\\delete" port))
-        ((#\escape)    (write-string "#\\escape" port))
-        ((#\newline)   (write-string "#\\newline" port))
-        ((#\null)      (write-string "#\\null" port))
-        ((#\return)    (write-string "#\\return" port))
-        ((#\space)     (write-string "#\\space" port))
-        ((#\tab)       (write-string "#\\tab" port))
-        ((#\a #\b #\c #\d #\e #\f #\g #\h #\i #\j #\k #\l #\m
-          #\n #\o #\p #\q #\r #\s #\t #\u #\v #\w #\x #\y #\z
-          #\A #\B #\C #\D #\E #\F #\G #\H #\I #\J #\K #\L #\M
-          #\N #\O #\P #\Q #\R #\S #\T #\U #\V #\W #\X #\Y #\Z
-          #\0 #\1 #\2 #\3 #\4 #\5 #\6 #\7 #\8 #\9
-          #\` #\~ #\! #\@ #\# #\$ #\% #\^ #\& #\* #\( #\) #\- #\_ #\= #\+
-          #\[ #\] #\{ #\} #\\ #\| #\; #\: #\' #\" #\< #\> #\, #\. #\/ #\?)
-         (write-char #\# port)
-         (write-char #\\ port)
-         (write-char x port))
-        (else
-         (write-char #\# port)
-         (write-char #\\ port)
-         (write-char #\x port)
-         (write-string (number->string (char->integer x) 16) port))))
+      (if quote-strings?
+          (case x
+            ((#\alarm)     (write-string "#\\alarm" port))
+            ((#\backspace) (write-string "#\\backspace" port))
+            ((#\delete)    (write-string "#\\delete" port))
+            ((#\escape)    (write-string "#\\escape" port))
+            ((#\newline)   (write-string "#\\newline" port))
+            ((#\null)      (write-string "#\\null" port))
+            ((#\return)    (write-string "#\\return" port))
+            ((#\space)     (write-string "#\\space" port))
+            ((#\tab)       (write-string "#\\tab" port))
+            ((#\a #\b #\c #\d #\e #\f #\g #\h #\i #\j #\k #\l #\m
+              #\n #\o #\p #\q #\r #\s #\t #\u #\v #\w #\x #\y #\z
+              #\A #\B #\C #\D #\E #\F #\G #\H #\I #\J #\K #\L #\M
+              #\N #\O #\P #\Q #\R #\S #\T #\U #\V #\W #\X #\Y #\Z
+              #\0 #\1 #\2 #\3 #\4 #\5 #\6 #\7 #\8 #\9
+              #\` #\~ #\! #\@ #\# #\$ #\% #\^ #\& #\* #\( #\) #\- #\_ #\= #\+
+              #\[ #\] #\{ #\} #\\ #\| #\; #\: #\' #\" #\< #\> #\, #\. #\/ #\?)
+             (write-char #\# port)
+             (write-char #\\ port)
+             (write-char x port))
+            (else
+             (write-char #\# port)
+             (write-char #\\ port)
+             (write-char #\x port)
+             (write-string (number->string (char->integer x) 16) port)))
+          (write-char x port)))
      ((pair? x)
       (write-char #\( port)
       (recur (car x))
