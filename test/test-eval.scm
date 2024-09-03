@@ -31,8 +31,64 @@
  (test-call "42"
             (lambda ()
               (eval (make-const #f 42) (make-empty-environment))))
- (test-call "42"
-            (lambda ()
-              (eval '(let ((x 42)) x) (make-empty-environment)))))
+
+ (define-syntax test-eval
+   (lambda (stx)
+     (syntax-case stx ()
+       ((_ form)
+        (let ((repr (object->string (primitive-eval (syntax->datum #'form)))))
+          #`(test-call #,repr
+                       (lambda (exp)
+                         (eval exp (make-empty-environment)))
+                       form))))))
+
+ (test-eval 42)
+ (test-eval '42)
+ (test-eval (let ((x 42) (y 100))
+              (set! x 69)
+              x))
+ (test-eval (let* ((x 42) (y 100))
+              (set! x 69)
+              x))
+ (test-eval ((lambda (x y) x) 42 69))
+ (test-eval ((lambda (x y) y) 42 69))
+ (test-eval ((case-lambda ((x) x) ((x y) y)) 42))
+ (test-eval ((case-lambda ((x) x) ((x y) y)) 42 69))
+ (test-eval (if #t 42 69))
+ (test-eval (if #f 42 69))
+ (test-eval (let ((x 42))
+              (when #t (set! x 69))
+              x))
+ (test-eval (let ((x 42))
+              (unless #t (set! x 69))
+              x))
+ (test-eval (let lp ((x 42))
+              (if x
+                  (lp #f)
+                  69)))
+ (test-eval (letrec ((a (lambda () (b 42)))
+                     (b (lambda (x) (c x 69)))
+                     (c (lambda (x y) x)))
+              (a)))
+ (test-eval (cond
+             (#f 42)
+             (else 69)))
+ (test-eval (cond
+             (#t 42)
+             (else 69)))
+ (test-eval (cond
+             (42)
+             (else 69)))
+ (test-eval (case 42
+              ((42) #t)
+              (else #f)))
+ (test-eval (case 42
+              ((69) #t)
+              (else #f)))
+ (test-eval (let ((x 42))
+              'what
+              (define (y) (z x))
+              (define (z q) q)
+              (y))))
 
 (test-end* "test-eval")
