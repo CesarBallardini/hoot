@@ -100,6 +100,28 @@
     (("echo" . ,(lambda (x) x))))))
 
 (test-ffi
+ "maybe null string result; null case"
+ #f
+ (let ()
+   (define-foreign maybe-cool
+     "host" "maybeCool"
+     i32 -> (ref null string))
+   (maybe-cool 1))
+ `(("host" .
+    (("maybeCool" . ,(lambda (x) (and (even? x) "cool")))))))
+
+(test-ffi
+ "maybe null string result; string case"
+ "cool"
+ (let ()
+   (define-foreign maybe-cool
+     "host" "maybeCool"
+     i32 -> (ref null string))
+   (maybe-cool 2))
+ `(("host" .
+    (("maybeCool" . ,(lambda (x) (and (even? x) "cool")))))))
+
+(test-ffi
  "extern param"
  #t
  (begin
