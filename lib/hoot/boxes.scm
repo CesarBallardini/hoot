@@ -30,7 +30,7 @@
     (%inline-wasm
      '(func (param $x (ref eq)) (result (ref eq))
             (if (ref eq)
-                (ref.test $box (local.get $x))
+                (ref.test $variable (local.get $x))
                 (then (ref.i31 (i32.const 17)))
                 (else (ref.i31 (i32.const 1)))))
      x))

@@ -33,10 +33,18 @@
 
   (define-associative-eta-expansion logand %logand)
   (define-associative-eta-expansion logior %logior)
-  (define-associative-eta-expansion logxor %logxor)
 
-  (define (lognot x) (%lognot x))
+  ;; FIXME: Tree-il doesn't lower single-arity logxor.
+  ;(define-associative-eta-expansion logxor %logxor)
+  (define logxor
+    (case-lambda
+     (() 0)
+     ((x) (%logxor x 0))
+     ((x y) (%logxor x y))
+     ((x y . z) (apply logxor (%logxor x y) z))))
+
+  (define (lognot x) (%logxor x -1))
   (define (logtest j k) (%logtest j k))
-  (define (logbit? idx k) (%logbit? idx k))
+  (define (logbit? idx k) (%logand k (%ash 1 idx)))
 
   (define (ash x y) (%ash x y)))
