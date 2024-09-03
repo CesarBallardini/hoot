@@ -29,6 +29,7 @@ SOURCES = 					\
   hoot/ffi.scm					\
   hoot/fluids.scm				\
   hoot/hashtables.scm				\
+  hoot/interaction-environment.scm		\
   hoot/keywords.scm				\
   hoot/lists.scm				\
   hoot/match.scm				\
