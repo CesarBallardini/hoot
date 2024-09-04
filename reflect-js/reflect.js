@@ -558,7 +558,15 @@ class SchemeModule {
 
         async_invoke,
         async_invoke_later,
-        promise_on_completed(p, kt, kf) { p.then(kt, kf); },
+        promise_on_completed(p, kt, kf) {
+            p.then((val) => {
+                if (val === undefined) {
+                    kt(false);
+                } else {
+                    kt(val);
+                }
+            }, kf);
+        },
         promise_complete(callback, val) { callback(val); },
 
         // Wrap in functions to allow for lazy loading of the wtf8
