@@ -218,7 +218,7 @@
             (write-string "           " port)))
           (write-string (left-pad (number->string idx) 3) port)
           (write-string " (" port)
-          (write-string (or proc-name "_") port)
+          (write (or proc-name "_") port)
           (write-string " …)" port)
           (newline port)
           (flush-output-port port))
