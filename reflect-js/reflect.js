@@ -566,6 +566,20 @@ class SchemeModule {
         wtf8_to_string(wtf8) { return wtf8_to_string(wtf8); },
         string_to_wtf8(str) { return string_to_wtf8(str); },
 
+        make_regexp(pattern, flags) { return new RegExp(pattern, flags); },
+        regexp_exec(re, str) { return re.exec(str); },
+        regexp_match_string(m) { return m.input; },
+        regexp_match_start(m) { return m.index; },
+        regexp_match_end(m) { return m.index + m[0].length; },
+        regexp_match_count(m) { return m.length; },
+        regexp_match_substring(m, i) {
+            const str = m[i];
+            if (str === undefined) {
+                return null;
+            }
+            return str;
+        },
+
         die(tag, data) { throw new SchemeTrapError(tag, data); },
         quit(status) { throw new SchemeQuitError(status); },
     };

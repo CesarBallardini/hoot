@@ -58,6 +58,7 @@
                  make-fluid
                  make-parameter parameter? parameter-fluid parameter-converter
                  hashq hashv hash
+                 make-regexp regexp? regexp-exec
 
                  ;; Helpers for syntax-module-bindings.
                  resolve-module variable-bound? macro?
@@ -78,6 +79,13 @@
                 (make-atomic-box
                  atomic-box-ref atomic-box-set!
                  atomic-box-swap! atomic-box-compare-and-swap!))
+  #:use-module ((ice-9 regex)
+                #:select (regexp-match?
+                          match:string
+                          match:start
+                          match:end
+                          match:count
+                          match:substring))
   #:use-module ((rnrs bytevectors)
                 #:select
                 (make-bytevector
@@ -256,6 +264,15 @@
    (syntax-wrap . guile:syntax-wrap)
    (syntax-module . guile:syntax-module)
    (syntax-sourcev . guile:syntax-sourcev)
+   (make-regexp . guile:make-regexp)
+   (regexp? . guile:regexp?)
+   (regexp-exec . guile:regexp-exec)
+   (regexp-match? . guile:regexp-match?)
+   (match:string . guile:match:string)
+   (match:start . guile:match:start)
+   (match:end . guile:match:end)
+   (match:count . guile:match:count)
+   (match:substring . guile:match:substring)
 
    ;; R7RS control
    (dynamic-wind . %dynamic-wind)
@@ -470,7 +487,7 @@ parsed module to contain a single import."
                                          (exclude-binding? var))
                                (set! imported (cons sym imported)))))
   (define (bless sym) (datum->syntax id sym))
-  (values (map bless local) (map bless imported))) 
+  (values (map bless local) (map bless imported)))
 
 (define-syntax include-from-path
   (lambda (x)
