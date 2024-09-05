@@ -81,7 +81,7 @@ devices.")
 
 (package
   (name "guile-hoot")
-  (version "0.4.1-git")
+  (version "0.5.0-git")
   (source (git-checkout (url (dirname (current-filename)))))
   (build-system gnu-build-system)
   (arguments
