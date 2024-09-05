@@ -241,8 +241,8 @@ This is entirely optional, but if you'd like further verification that
 your build is good (or perhaps you're packaging Hoot for
 distribution), the test suite can be run via @command{make check}.  By
 default, the tests are run against two Wasm runtimes: Hoot's own Wasm
-interpreter and either @url{https://nodejs.org,NodeJS} or
-@url{https://v8.dev/,V8} via the @command{d8} tool.
+interpreter and either @url{https://nodejs.org,NodeJS} (version 22+)
+or @url{https://v8.dev/,V8} via the @command{d8} tool.
 
 Getting V8 can be tricky, and will most likely require you to
 @url{https://v8.dev/docs/build,compile it from source.}  It's a pain!
@@ -615,6 +615,11 @@ Invoke the load thunk of @var{module} and return the reflected
 result values.
 @end deffn
 
+The following procedures, @code{compile-value} and
+@code{compile-call}, are convenience procedures for when you just want
+to quickly compile something and see the result and you don't care
+about the intermediary Wasm binary.
+
 @deffn {Procedure} compile-value exp [imports %default-program-imports] @
                                  [load-path '()] [wasm-imports '()]
 
@@ -784,6 +789,30 @@ Return the underlying string for @var{str}.
 
 @deffn {Procedure} hoot-procedure? obj
 Return @code{#t} if @var{obj} is a Hoot procedure.
+@end deffn
+
+@deffn {Procedure} hoot-apply proc . args
+Apply the Hoot procedure @var{proc} with @var{args}.
+@end deffn
+
+@deffn {Procedure} hoot-apply-async proc . args
+Apply the Hoot procedure @var{proc} in an asynchronous context.
+
+@var{proc} should be a procedure that accepts two additional arguments
+(arguments 0 and 1) in addition to @var{args}:
+
+@itemize
+@item @code{resolved}:
+An opaque external value representing the successful completion of the
+async operation.
+@item @code{rejected}:
+An opaque external value representing the failure of the async
+operation.
+@end itemize
+
+You almost certainly want to be using this procedure with
+@code{call-with-async-result} in the @code{(fibers promises)} module.
+
 @end deffn
 
 @deffn {Procedure} hoot-variable? obj
@@ -1037,6 +1066,15 @@ perform a Javascript to Scheme function call.
 
 @defmethod Procedure call args@dots{}
 Call procedure with @var{args} and return an array of result values.
+@end defmethod
+
+@defmethod Procedure call_async args@dots{}
+Call procedure with @var{args} in an async context and return a
+promise to an array of result values.  Before the procedure is called,
+@var{args} is prepended with two additional arguments: a function that
+resolves the promise, and a function that rejects the promise.  It is
+up to the underlying Scheme procedure to use these values
+appropriately to settle the promise.
 @end defmethod
 
 @deftp {Class} Pair
@@ -1583,6 +1621,10 @@ for more detailed information.
 
 @deffn {Procedure} make-fluid [default #f]
 Return a new fluid whose initial value is @var{default}.
+@end deffn
+
+@deffn {Procedure} fluid? obj
+Return @code{#t} if @var{obj} is a fluid.
 @end deffn
 
 @deffn {Procedure} fluid-ref fluid
