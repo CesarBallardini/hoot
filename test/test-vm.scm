@@ -97,7 +97,7 @@
 
 (define* (test-vm/error name wat #:key
                         (func "main") (args '()) (imports '())
-                        (v8? #t) (v8-read read))
+                        (v8? (or (use-node?) (use-d8?))) (v8-read read))
   (test-assert name
     (eval-wat/error wat func args imports v8? v8-read)))
 
