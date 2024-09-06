@@ -2091,7 +2091,7 @@ built-in fibers API is based on the third-party
 Guile VM.
 
 @menu
-* Fibers example::                     A simple example program.
+* Fibers example::              A simple example program.
 * Operations::                  Asynchronous events.
 * Channels::                    Communication between fibers.
 * Timers::                      Sleepy fibers.
