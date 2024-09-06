@@ -213,7 +213,9 @@
           ((_ (name . formals) . body)
            (make-toplevel-define #f #f name
                                  (expand-lambda `(lambda ,formals . ,body)
-                                                env)))))
+                                                env)))
+          ((_ (? symbol? name) val)
+           (make-toplevel-define #f #f name (expand val env)))))
        (else
         (raise (make-exception
                 (make-exception-with-message "unexpected nested define")
