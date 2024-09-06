@@ -56,6 +56,7 @@ TESTS = 					\
   test/test-fibers-conditions.scm		\
   test/test-fibers-operations.scm		\
   test/test-fibers-scheduler.scm		\
+  test/test-fibers-streams.scm			\
   test/test-fibers-timers.scm			\
   test/test-fibers-waiter-queue.scm		\
   test/test-flonums.scm				\

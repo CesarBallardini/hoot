@@ -48,13 +48,15 @@ will either return the value or throw an exception."
   (define (block-fn state resume)
     (promise:on-completed
      promise
-     (lambda (x)
-       (when (op-state-complete! state)
-         (resume (lambda () x))))
-     (lambda (err)
-       (when (op-state-complete! state)
-         (resume (lambda ()
-                   (raise-exception (promise-failure err)))))))
+     (procedure->external
+      (lambda (x)
+        (when (op-state-complete! state)
+          (resume (lambda () (lambda () x))))))
+     (procedure->external
+      (lambda (err)
+        (when (op-state-complete! state)
+          (resume (lambda ()
+                    (raise-exception (promise-failure err))))))))
     (values))
   (make-base-operation #f try-fn block-fn))
 

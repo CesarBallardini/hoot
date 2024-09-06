@@ -467,6 +467,18 @@ async function load_wtf8_helper_module(reflect_wasm_dir = '') {
     wtf8_helper = instance;
 }
 
+function make_textual_writable_stream(write_chars) {
+    const decoder = new TextDecoder("utf-8");
+    return new WritableStream({
+        write(chunk) {
+            return new Promise((resolve, reject) => {
+                write_chars(decoder.decode(chunk, { stream: true }));
+                resolve();
+            });
+        }
+    });
+}
+
 class SchemeModule {
     #instance;
     #io_handler;
@@ -558,7 +570,15 @@ class SchemeModule {
 
         async_invoke,
         async_invoke_later,
-        promise_on_completed(p, kt, kf) { p.then(kt, kf); },
+        promise_on_completed(p, kt, kf) {
+            p.then((val) => {
+                if (val === undefined) {
+                    kt(false);
+                } else {
+                    kt(val);
+                }
+            }, kf);
+        },
         promise_complete(callback, val) { callback(val); },
 
         // Wrap in functions to allow for lazy loading of the wtf8
@@ -582,6 +602,18 @@ class SchemeModule {
 
         die(tag, data) { throw new SchemeTrapError(tag, data); },
         quit(status) { throw new SchemeQuitError(status); },
+
+        stream_make_chunk(len) { return new Uint8Array(len); },
+        stream_chunk_length(chunk) { return chunk.length; },
+        stream_chunk_ref(chunk, idx) { return chunk[idx]; },
+        stream_chunk_set(chunk, idx, val) { chunk[idx] = val; },
+        stream_get_reader(stream) { return stream.getReader(); },
+        stream_read(reader) { return reader.read(); },
+        stream_result_chunk(result) { return result.value; },
+        stream_result_done(result) { return result.done ? 1 : 0; },
+        stream_get_writer(stream) { return stream.getWriter(); },
+        stream_write(writer, chunk) { return writer.write(chunk); },
+        stream_close_writer(writer) { return writer.close(); },
     };
 
     static #code_origins = new WeakMap;
@@ -654,7 +686,11 @@ class SchemeModule {
                 file_buffer_size: (handle) => 0,
                 file_buffer_ref: (handle, i) => 0,
                 file_buffer_set: (handle, i, x) => undefined,
-                delete_file: (filename) => undefined
+                delete_file: (filename) => undefined,
+                // FIXME: We should polyfill these out.
+                stream_stdin() { throw new Error('stream_stdin not implemented'); },
+                stream_stdout() { throw new Error('stream_stderr not implemented'); },
+                stream_stderr() { throw new Error('stream_stderr not implemented'); },
             };
         } else if (typeof window !== 'undefined') { // web browser
             this.#io_handler = {
@@ -672,11 +708,20 @@ class SchemeModule {
                 file_buffer_size: (handle) => 0,
                 file_buffer_ref: (handle, i) => 0,
                 file_buffer_set: (handle, i, x) => undefined,
-                delete_file: (filename) => undefined
+                delete_file: (filename) => undefined,
+                stream_stdin() { return new ReadableStream; },
+                stream_stdout() {
+                    return make_textual_writable_stream(s => console.log(s));
+                },
+                stream_stderr() {
+                    return make_textual_writable_stream(s => console.error(s));
+	        },
             };
         } else { // nodejs
             const fs = require('fs');
             const process = require('process');
+            const { ReadableStream, WritableStream } = require('node:stream/web');
+
             const bufLength = 1024;
             const stdinBuf = Buffer.alloc(bufLength);
             const SEEK_SET = 0, SEEK_CUR = 1, SEEK_END = 2;
@@ -743,7 +788,23 @@ class SchemeModule {
                 file_buffer_set: (handle, i, x) => {
                     handle.buf[i] = x;
                 },
-                delete_file: fs.rmSync.bind(fs)
+                delete_file: fs.rmSync.bind(fs),
+                stream_stdin() {
+                    return new ReadableStream({
+                        async start(controller) {
+                            for await (const chunk of process.stdin) {
+                                controller.enqueue(chunk);
+                            }
+                            controller.close();
+                        }
+                    });
+                },
+                stream_stdout() {
+                    return make_textual_writable_stream(s => process.stdout.write(s));
+                },
+                stream_stderr() {
+                    return make_textual_writable_stream(s => process.stderr.write(s));
+	        },
             };
         }
         this.#debug_handler = {
@@ -770,7 +831,10 @@ class SchemeModule {
             file_buffer_size(handle) { return mod.#io_handler.file_buffer_size(handle); },
             file_buffer_ref(handle, i) { return mod.#io_handler.file_buffer_ref(handle, i); },
             file_buffer_set(handle, i, x) { return mod.#io_handler.file_buffer_set(handle, i, x); },
-            delete_file(filename) { mod.#io_handler.delete_file(filename); }
+            delete_file(filename) { mod.#io_handler.delete_file(filename); },
+            stream_stdin() { return mod.#io_handler.stream_stdin(); },
+            stream_stdout() { return mod.#io_handler.stream_stdout(); },
+            stream_stderr() { return mod.#io_handler.stream_stderr(); },
         };
         let debug = {
             debug_str(x) { mod.#debug_handler.debug_str(x); },

@@ -621,6 +621,29 @@
                     (string->list flags))))
     (apply make-regexp pattern flags)))
 
+(define (async-read port)
+  (make-promise
+   (lambda (resolve reject)
+     (scheduler-run! (assert-scheduler (current-scheduler))
+                     (lambda () (resolve (get-bytevector-some port)))))))
+
+(define (async-write port bv)
+  (make-promise
+   (lambda (resolve reject)
+     (scheduler-run! (assert-scheduler (current-scheduler))
+                     (lambda ()
+                       (put-bytevector port bv)
+                       (force-output port)
+                       (resolve #t))))))
+
+(define (async-close port)
+  (make-promise
+   (lambda (resolve reject)
+     (scheduler-run! (assert-scheduler (current-scheduler))
+                     (lambda ()
+                       (close port)
+                       (resolve #t))))))
+
 (define %runtime-imports
   `(("rt" .
      (("bignum_from_string" . ,string->number)
@@ -685,7 +708,18 @@
       ("regexp_match_substring" . ,match:substring)
       ("die" . ,(lambda (key . args)
                   (apply throw (string->symbol key) args)))
-      ("quit" . ,(lambda (status) (exit status)))))
+      ("quit" . ,(lambda (status) (exit status)))
+      ("stream_make_chunk" . ,(lambda (len) (make-bytevector len)))
+      ("stream_chunk_length" . ,(lambda (bv) (bytevector-length bv)))
+      ("stream_chunk_ref" . ,(lambda (bv idx) (bytevector-u8-ref bv idx)))
+      ("stream_chunk_set" . ,(lambda (bv idx val) (bytevector-u8-set! bv idx val)))
+      ("stream_get_reader" . ,(lambda (port) port))
+      ("stream_read" . ,async-read)
+      ("stream_result_chunk" . ,(lambda (ret) (if (eof-object? ret) #vu8() ret)))
+      ("stream_result_done" . ,(lambda (ret) (if (eof-object? ret) 1 0)))
+      ("stream_get_writer" . ,(lambda (port) port))
+      ("stream_write" . ,async-write)
+      ("stream_close_writer" . ,async-close)))
     ("io" .
      (("write_stdout" . ,(lambda (str)
                            (put-string (current-output-port) str)
@@ -727,7 +761,10 @@
       ("file_buffer_set" . ,(lambda (handle i x)
                               (match handle
                                 ((_ bv) (bytevector-u8-set! bv i x)))))
-      ("delete_file" . ,delete-file)))))
+      ("delete_file" . ,delete-file)
+      ("stream_stdin" . ,(lambda () (current-input-port)))
+      ("stream_stdout" . ,(lambda () (current-output-port)))
+      ("stream_stderr" . ,(lambda () (current-error-port)))))))
 
 (define (make-abi-imports instance)
   `(("abi" . ,(map (lambda (name)

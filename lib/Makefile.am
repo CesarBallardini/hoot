@@ -5,6 +5,7 @@ SOURCES = 					\
   fibers/operations.scm				\
   fibers/promises.scm				\
   fibers/scheduler.scm				\
+  fibers/streams.scm				\
   fibers/timers.scm				\
   fibers/waiter-queue.scm			\
   guile.scm					\
