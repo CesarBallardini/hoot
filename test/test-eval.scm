@@ -41,7 +41,7 @@
           #`(test-call #,repr
                        (lambda (exp)
                          (eval exp (make-empty-environment)))
-                       form))))))
+                       'form))))))
 
  (test-eval 42)
  (test-eval '42)

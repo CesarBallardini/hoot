@@ -361,7 +361,7 @@
            ('define (expand-define exp env))
            ('if (expand-if exp env))
            ('when (expand-when exp env))
-           ('unless (expand-when exp env))
+           ('unless (expand-unless exp env))
            ('cond (expand-cond exp env))
            ('case (expand-case exp env))
            ('quote (expand-quote exp env))
@@ -379,6 +379,10 @@
                            (make-lexical-ref #f name sym)
                            (make-toplevel-ref #f #f name))
                        (map (lambda (exp) (expand exp env)) arg)))))
+        ((op arg ...)
+         (make-call #f
+                    (expand op env)
+                    (map (lambda (exp) (expand exp env)) arg)))
         ((_ . _) (raise-syntax-error exp))
         (x (make-const #f x))))
 
