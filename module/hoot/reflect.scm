@@ -834,18 +834,20 @@
                                         abi-imports
                                         debug-imports
                                         ffi-imports)))
-  ;; You can either pass an existing reflector and import its ABI, or
-  ;; pass a parsed reflection WASM module and create a new reflector.
-  (if (reflector? reflector)
-      (let* ((imports (append %runtime-imports (reflector-abi reflector)))
-             (instance (instantiate scheme-wasm imports)))
-        (make-hoot-module reflector instance))
-      (let* ((instance (instantiate scheme-wasm %runtime-imports))
-             (abi (make-abi-imports instance))
-             (imports (append %runtime-imports abi)))
-        (hashq-set! *all-instances* instance #t)
-        (set! reflector (make-reflector (instantiate reflector imports) abi))
-        (make-hoot-module reflector instance))))
+  (define (instantiate-module)
+    ;; You can either pass an existing reflector and import its ABI, or
+    ;; pass a parsed reflection WASM module and create a new reflector.
+    (if (reflector? reflector)
+        (let ((imports (append %runtime-imports (reflector-abi reflector))))
+          (make-hoot-module reflector (instantiate scheme-wasm imports)))
+        (let* ((instance (instantiate scheme-wasm %runtime-imports))
+               (abi (make-abi-imports instance))
+               (imports (append %runtime-imports abi)))
+          (set! reflector (make-reflector (instantiate reflector imports) abi))
+          (make-hoot-module reflector instance))))
+  (let ((module (instantiate-module)))
+    (hashq-set! *all-instances* (hoot-module-instance module) #t)
+    module))
 
 (define (hoot-call reflector f args)
   (let ((argv (~ reflector "make_vector"
