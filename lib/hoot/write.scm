@@ -39,7 +39,8 @@
           record? write-record)
     (hoot syntax-objects)
     (hoot pairs)
-    (hoot eq))
+    (hoot eq)
+    (hoot match))
 
 (define* (number->string n #:optional (radix 10))
   (cond
@@ -196,7 +197,13 @@
           (write-char (if (bitvector-ref x i) #\1 #\0) port)
           (lp (1+ i)))))
      ((procedure? x)
-      (write-string "#<procedure>" port))
+      (match (procedure-name x)
+        (#f
+         (write-string "#<procedure>" port))
+        (name
+         (write-string "#<procedure " port)
+         (write-string name port)
+         (write-char #\> port))))
      ((keyword? x)
       (write-string "#:" port)
       (write-string (symbol->string (keyword->symbol x)) port))

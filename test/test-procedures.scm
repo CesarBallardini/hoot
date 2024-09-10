@@ -170,4 +170,7 @@
 ;;                              (lp (1+ n))
 ;;                              n))))
 
+(with-additional-imports ((only (hoot procedures) procedure-name))
+  (test-call "\"list\"" procedure-name list))
+
 (test-end* "test-procedures")
