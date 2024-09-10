@@ -998,7 +998,6 @@
     procedure
     procedure-documentation
     procedure-minimum-arity
-    procedure-name
     procedure-properties
     procedure-property
     procedure-source
@@ -1735,6 +1734,7 @@
           port?
           positive?
           procedure?
+          procedure-name
           program-arguments
           promise?
           quasiquote

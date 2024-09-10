@@ -21,8 +21,30 @@
 ;;; Code:
 
 (library (hoot procedures)
-  (export procedure?)
-  (import (only (hoot primitives) %procedure?)
-    (hoot syntax))
+  (export procedure? procedure-name)
+  (import (only (hoot primitives) %inline-wasm %procedure?)
+          (hoot cond-expand)
+          (hoot errors)
+          (hoot syntax))
 
-  (define (procedure? x) (%procedure? x)))
+  (define (procedure? x) (%procedure? x))
+
+  (cond-expand
+   (guile-vm
+    (define (procedure-name proc)
+      (check-type proc procedure? 'procedure-name)
+      #f))
+   (hoot
+    (define (procedure-name proc)
+      (check-type proc procedure? 'procedure-name)
+      (%inline-wasm
+       '(func (param $proc (ref $proc)) (result (ref eq))
+              (local $maybe-string (ref null string))
+              (call $code-name (struct.get $proc $func (local.get $proc)))
+              (local.set $maybe-string)
+              (if (ref eq)
+                  (ref.is_null (local.get $maybe-string))
+                  (then (ref.i31 (i32.const 1)))
+                  (else (struct.new $string (i32.const 0)
+                                    (ref.as_non_null (local.get $maybe-string))))))
+       proc)))))
