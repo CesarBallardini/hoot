@@ -708,7 +708,7 @@
       ("regexp_match_substring" . ,match:substring)
       ("die" . ,(lambda (key . args)
                   (apply throw (string->symbol key) args)))
-      ("quit" . ,(lambda (status) (exit status)))
+      ("quit" . ,(lambda (status) (error "Hoot exited with status" status)))
       ("stream_make_chunk" . ,(lambda (len) (make-bytevector len)))
       ("stream_chunk_length" . ,(lambda (bv) (bytevector-length bv)))
       ("stream_chunk_ref" . ,(lambda (bv idx) (bytevector-u8-ref bv idx)))
