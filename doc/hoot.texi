@@ -377,7 +377,7 @@ scheme@(guile-user)> (call-with-output-file "/path/to/hoot-tutorial/hello.wasm"
 
 To inspect Scheme values from JavaScript, Hoot provides the
 @file{reflect-js/reflect.js} library.  Copy that file and its
-associated Wasm helper modules, @file{reflect-was/reflect.wasm} and
+associated Wasm helper modules, @file{reflect-wasm/reflect.wasm} and
 @file{reflect-wasm/wtf8.wasm}, to the @file{hoot-tutorial} directory:
 
 @example
@@ -432,7 +432,7 @@ Hoot includes a simple web server for development purposes.  Start the
 web server like so:
 
 @example
-guile -c '((@ (hoot web-server) serve))'
+guile -c '((@@ (hoot web-server) serve))'
 @end example
 
 Visit @url{http://localhost:8088} in your web browser.  If it supports
