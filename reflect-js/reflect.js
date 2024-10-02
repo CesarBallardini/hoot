@@ -545,6 +545,12 @@ class SchemeModule {
         string_upcase: Function.call.bind(String.prototype.toUpperCase),
         string_downcase: Function.call.bind(String.prototype.toLowerCase),
 
+        make_weak_ref(x) { return new WeakRef(x); },
+        weak_ref_deref(ref, fail) {
+            const val = ref.deref();
+            return val === undefined ? fail: val;
+        },
+
         make_weak_map() { return new WeakMap; },
         weak_map_get(map, k, fail) {
             const val = map.get(k);
