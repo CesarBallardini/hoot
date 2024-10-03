@@ -50,6 +50,7 @@ SOURCES = 					\
   hoot/tree-il.scm				\
   hoot/values.scm				\
   hoot/vectors.scm				\
+  hoot/weak-refs.scm				\
   hoot/write.scm				\
   ice-9/atomic.scm				\
   ice-9/binary-ports.scm			\
@@ -62,6 +63,7 @@ SOURCES = 					\
   ice-9/ports/internal.scm			\
   ice-9/rdelim.scm				\
   ice-9/regex.scm				\
+  ice-9/weak-vector.scm				\
   rnrs/bytevectors.scm				\
   rnrs/bytevectors/gnu.scm			\
   scheme/base.scm				\
