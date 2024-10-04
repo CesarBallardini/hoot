@@ -51,6 +51,7 @@ SOURCES = 					\
   hoot/values.scm				\
   hoot/vectors.scm				\
   hoot/weak-refs.scm				\
+  hoot/weak-vectors.scm				\
   hoot/write.scm				\
   ice-9/atomic.scm				\
   ice-9/binary-ports.scm			\
