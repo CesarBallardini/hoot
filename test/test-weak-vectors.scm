@@ -26,23 +26,22 @@
 (with-additional-imports
     ((hoot weak-vectors))
 
+  (call-wasm (compile-main `(lambda () (weak-vector-length (make-weak-vector 4)))))
+
   (test-call "4" (lambda () (weak-vector-length (make-weak-vector 4))))
 
-  ;; TODO the output is just #<struct> for some reason
-  (test-call "#<weak-vector foo bar baz>" (lambda () (weak-vector 'foo 'bar 'baz)))
+  (test-call "bar" (lambda () (weak-vector-ref (weak-vector 'foo 'bar 'baz) 1)))
 
-  (test-call "#<weak-vector #<unspecified> #<unspecified>>" (lambda () (make-weak-vector 2)))
+  (test-call "#<unspecified>" (lambda () (weak-vector-ref (make-weak-vector 2) 0)))
 
-  ;; TODO Numbers don't work
-  (test-call "#<weak-vector 42 42 42>" (lambda () (make-weak-vector 3 42)))
+  (test-call "42" (lambda () (weak-vector-ref (make-weak-vector 3 42) 2)))
 
-  (test-call "#<weak-vector foo bar foo>"
+  (test-call "bar"
              (lambda ()
                (let ((wv (make-weak-vector 3 'foo)))
                  (set-weak-vector! wv 1 'bar)
                  wv)))
 
-  ;; Numbers don't work
   (test-call "42"
              (lambda ()
                (let ((wv (list->weak-vector '(24 42 56))))

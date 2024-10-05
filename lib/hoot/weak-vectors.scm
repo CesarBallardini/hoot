@@ -20,17 +20,28 @@
 ;;; Code:
 
 (library (hoot weak-vectors)
-  (export (make-weak-vector
-           weak-vector
-           list->weak-vector
-           weak-vector?
-           weak-vector-ref
-           weak-vector-set!
-           weak-vector-length))
+  (export make-weak-vector
+          weak-vector
+          list->weak-vector
+          weak-vector?
+          weak-vector-ref
+          weak-vector-set!
+          weak-vector-length)
   (import (hoot match)
           (hoot weak-refs)
           (hoot ports)
-          (hoot records))
+          (hoot records)
+          (only (hoot primitives)
+                %inline-wasm))
+
+  (define (immediate? x)
+    (%inline-wasm
+     '(func (param $x (ref eq)) (result (ref eq))
+            (if (ref eq)
+                (ref.test i31 (local.get $x))
+                (then (ref.i31 (i32.const 17)))
+                (else (ref.i31 (i32.const 1)))))
+     x))
 
   (define-record-type <weak-vector>
     #:printer (lambda (wvec port)
@@ -45,12 +56,15 @@
     weak-vector?
     (vec weak-vector-vec))
 
-  (define* (make-weak-vector size #:optional (fill *unspecified*))
-    (when (not (eq? fill *unspecified*))
-      (set! fill (make-weak-ref fill)))
-    (%make-weak-vector (make-vector size fill)))
+  (define (maybe-make-weak-ref x)
+    ;; immediates are simply stored as-is and not wrapped in a weak ref
+    (if (immediate? x) x (make-weak-ref x)))
 
-  (define (weak-vector . elems) (list->weak-vector elems))
+  (define* (make-weak-vector size #:optional (fill *unspecified*))
+    (%make-weak-vector (make-vector size (maybe-make-weak-ref fill))))
+
+  ;;(define (weak-vector . elems) (list->weak-vector elems))
+  (define weak-vector (lambda elems (list->weak-vector elems)))
 
   (define (list->weak-vector l)
     (define vec (make-weak-vector (length l)))
@@ -63,13 +77,13 @@
 
   (define (weak-vector-ref wvect k)
     (let ((ref (vector-ref (weak-vector-vec wvect) k)))
-      (if (eq? ref *unspecified*)
-          *unspecified*
+      (if (weak-ref? ref)
           (let ((item (weak-ref-deref ref)))
-            (and (not (weak-ref-null? item)) item)))))
+            (and (not (weak-ref-null? item)) item))
+          ref)))
 
   (define (weak-vector-set! wvect k elt)
-    (vector-set! (weak-vector-vec wvect) k (make-weak-ref elt)))
+    (vector-set! (weak-vector-vec wvect) k (maybe-make-weak-ref elt)))
 
   (define (weak-vector-length wvect)
     (vector-length (weak-vector-vec wvect))))
