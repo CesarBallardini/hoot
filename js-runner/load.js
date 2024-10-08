@@ -57,8 +57,8 @@ if (args[0] == '--') {
     args.shift();
 }
 
-if (args.length != 3) {
-    logErr('usage: load.js REFLECT_JS_DIR REFLECT_WASM_DIR FOO.WASM');
+if ((args.length < 3) || (args.length > 4)) {
+    logErr('usage: load.js REFLECT_JS_DIR REFLECT_WASM_DIR FOO.WASM [USER_IMPORTS]');
     _exit(1);
 }
 
@@ -76,10 +76,18 @@ async function runTest(wasmFile, opts) {
     }
 }
 
-var [reflect_js_dir, reflect_wasm_dir, test_wasm] = args;
+var [reflect_js_dir, reflect_wasm_dir, test_wasm, user_imports_file] = args;
 var hoot = _load(`${reflect_js_dir}/reflect.js`);
 if (typeof hoot !== 'undefined') {
     Scheme = hoot.Scheme;
     repr = hoot.repr;
 }
-waitFor(runTest(test_wasm, {reflect_wasm_dir}));
+var user_imports = {};
+if (user_imports_file) {
+    user_imports = _load(user_imports_file).user_imports;
+    if (typeof user_imports === 'undefined') {
+        logErr(`user imports file ${user_imports_file} failed to load`);
+        _exit(1);
+    }
+}
+waitFor(runTest(test_wasm, {reflect_wasm_dir, user_imports}));
