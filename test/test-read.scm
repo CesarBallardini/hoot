@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -72,5 +72,21 @@
 (test-read "\"\\x61;\"")
 (test-read "#true")
 (test-read "#false")
+
+(with-additional-imports ((only (hoot read) read-syntax)
+                          (only (guile)
+                                call-with-input-string
+                                call-with-output-string))
+  (test-call "\"#<syntax:unknown file:1:0 42>\\n#<syntax:unknown file:1:3 69>\""
+             (lambda (str)
+               (call-with-output-string
+                (lambda (out)
+                  (call-with-input-string
+                   str
+                   (lambda (in)
+                     (display (read-syntax in) out)
+                     (newline out)
+                     (display (read-syntax in) out))))))
+             "42 69"))
 
 (test-end* "test-read")

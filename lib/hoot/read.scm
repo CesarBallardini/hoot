@@ -20,27 +20,25 @@
 ;;; Code:
 
 (library (hoot read)
-  (export read string->number)
-  (import (only (hoot primitives)
-                define* define-syntax-rule
-                define let let* and or case cond else lambda set! => _ ... if quote begin when unless
-                values)
+  (export read read-syntax string->number)
+  (import (hoot bitvectors)
           (hoot char)
-          (hoot match)
-          (hoot bitvectors)
-          (hoot keywords)
-          (hoot strings)
-          (hoot symbols)
-          (hoot values)
-          (hoot vectors)
           (hoot eq)
           (hoot errors)
           (hoot exceptions)
-          (hoot pairs)
+          (hoot keywords)
           (hoot lists)
+          (hoot match)
           (hoot not)
           (hoot numbers)
-          (hoot ports))
+          (hoot pairs)
+          (hoot ports)
+          (hoot strings)
+          (hoot symbols)
+          (hoot syntax)
+          (hoot syntax-objects)
+          (hoot values)
+          (hoot vectors))
 
   (define* (string->number str #:optional (radix 10))
     (let ((port (open-input-string str)))
@@ -266,12 +264,7 @@
         ;; Input should be completely consumed at this point.
         (and (eof-object? (peek-char port)) x))))
 
-  (define* (read #:optional (port (current-input-port)))
-    ;; For read-syntax, we'd define these annotate / strip functions
-    ;; differently, to create syntax objects instead.
-    (define (annotate line column datum) datum)
-    (define (strip-annotation datum) datum)
-
+  (define (%read port annotate strip-annotation)
     (define fold-case? (%port-fold-case? port))
     (define (set-fold-case?! val)
       (set! fold-case? val)
@@ -785,4 +778,29 @@
     (let ((ch (next-non-whitespace)))
       (if (eof-object? ch)
           ch
-          (read-expr ch)))))
+          (read-expr ch))))
+
+  (define* (read #:optional (port (current-input-port)))
+    ;; For read-syntax, we'd define these annotate / strip functions
+    ;; differently, to create syntax objects instead.
+    (define (annotate line column datum) datum)
+    (define (strip-annotation datum) datum)
+    (%read port annotate strip-annotation))
+
+  (define* (read-syntax #:optional (port (current-input-port)))
+    (define filename (port-filename port))
+    (define (annotate line column datum)
+      ;; Usually when reading compound expressions consisting of multiple
+      ;; syntax objects, like lists, the "leaves" of the expression are
+      ;; annotated but the "root" isn't.  Like in (A . B), A and B will be
+      ;; annotated but the pair won't.  Therefore the usually correct
+      ;; thing to do is to just annotate the result.  However in the case
+      ;; of reading ( . C), the result is the already annotated C, which
+      ;; we don't want to re-annotate.  Therefore we avoid re-annotating
+      ;; already annotated objects.
+      (if (syntax? datum)
+          datum
+          (datum->syntax #f             ; No lexical context.
+                         datum
+                         #:source (vector filename line (1- column)))))
+    (%read port annotate syntax->datum)))
