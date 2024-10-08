@@ -1908,6 +1908,7 @@
     (hoot regexps)
     (hoot strings)
     (hoot syntax)
+    (hoot syntax-objects)
     (hoot symbols)
     (hoot values)
     (hoot vectors)

@@ -232,7 +232,8 @@
    ;; Guile syntax extensions
    define-syntax-rule
    syntax-case syntax quasisyntax unsyntax unsyntax-splicing
-   syntax->datum datum->syntax
+   (syntax->datum . %syntax->datum)
+   (datum->syntax . %datum->syntax)
    identifier? generate-temporaries free-identifier=? bound-identifier=?
    with-syntax identifier-syntax syntax-local-binding
    syntax-violation procedure-property
