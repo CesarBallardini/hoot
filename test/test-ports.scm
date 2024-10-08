@@ -120,6 +120,36 @@
                              (f (read-line p)))
                         (vector a b c d e f))))
 
+(with-additional-imports ((only (hoot ports) port-line port-column)
+                          (only (hoot syntax) syntax-case with-syntax
+                                syntax generate-temporaries))
+  (test-call "#(#((0 . 0) \"foo\" (1 . 0)) #((1 . 0) #\\b (1 . 1)) #((1 . 1) #\\a (1 . 2)) #((1 . 2) #\\r (1 . 3)) #((1 . 3) #\\return (1 . 0)) #((1 . 0) #\\newline (2 . 0)) #((2 . 0) \"baz\" (3 . 0)) #((3 . 0) \"as\" (3 . 2)) #((3 . 2) \"df\" (3 . 4)) #((3 . 4) \"a\" (3 . 5)))"
+             (lambda ()
+               (define p (open-input-string "foo\nbar\r\nbaz\rasdfa"))
+               (define (pos)
+                 (cons (port-line p) (port-column p)))
+               (define-syntax <<
+                 (lambda (stx)
+                   (syntax-case stx ()
+                     ((_ exp ...)
+                      (with-syntax (((t ...) (generate-temporaries #'(exp ...))))
+                        #'(let* ((t (let* ((before (pos))
+                                           (val exp)
+                                           (after (pos)))
+                                      (vector before val after)))
+                                 ...)
+                            (vector t ...)))))))
+               (<< (read-line p)
+                   (read-char p)
+                   (read-char p)
+                   (read-char p)
+                   (read-char p)
+                   (read-char p)
+                   (read-line p)
+                   (read-string 2 p)
+                   (read-string 2 p)
+                   (read-line p)))))
+
 ;; Apologies for the wall of text, but this tests that input that
 ;; exceeds the default buffer size (1024) comes through correctly.
 (test-call "\"This paper would not have happened if Sussman had not been forced to\\nthink about lambda calculus by having to teach 6.031, not would it\\nhave happened had not Steele been forced to understand PLASMA by\\nmorbid curiosity.\\n\\nThis work developed out of an initial attempt to understand the\\nactorness of actors.  Steele thought he understood it, but couldn't\\nexplain it; Sussamn suggested the experimental approach of actually\\nbuilding an \\\"ACTORS interpreter\\\".  This interpreter attempted to\\nintermix the user of actors and LISP lambda expressions in a clean\\nmanner.  When it was completed, we discovered that the \\\"actors\\\" and\\nthe lambda expressions were identical in implementation.  Once we had\\ndiscovered this, all the rest fell into place, and it was only natural\\nto begin thinking about actors in terms of lambda calculus.  The\\noriginal interpreter was call-by-name for various reasons having to do\\nwith 6.031; we subsequently experimentally discovered how call-by-name\\nscrews iteration, and rewrote it to use call-by-value.  Note well that\\nwe did not bring forth a clean implementation in one brilliant flash\\nof understanding; we used an experimental and highly empirical\\napproach to bootstrap our knowledge.\""
