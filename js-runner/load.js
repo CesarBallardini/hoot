@@ -45,9 +45,9 @@ if (typeof quit !== 'undefined') {
 
 var _load;
 if (typeof load !== 'undefined') {
-  _load = load;
+    _load = load;
 } else if (typeof require !== 'undefined') {
-  _load = require;
+    _load = require;
 }
 
 // V8 treats multiple arguments as files, unless -- is given, but
@@ -79,7 +79,7 @@ async function runTest(wasmFile, opts) {
 var [reflect_js_dir, reflect_wasm_dir, test_wasm] = args;
 var hoot = _load(`${reflect_js_dir}/reflect.js`);
 if (typeof hoot !== 'undefined') {
-  Scheme = hoot.Scheme;
-  repr = hoot.repr;
+    Scheme = hoot.Scheme;
+    repr = hoot.repr;
 }
 waitFor(runTest(test_wasm, {reflect_wasm_dir}));

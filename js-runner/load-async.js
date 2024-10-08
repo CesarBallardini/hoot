@@ -1,10 +1,12 @@
+// -*- js-indent-level: 4 -*-
+
 var waitFor;
 if (typeof drainJobQueue !== 'undefined') {
-  waitFor = function waitFor(p) { drainJobQueue(); return p; };
+    waitFor = function waitFor(p) { drainJobQueue(); return p; };
 } else {
-  // JSC and V8 will drain promises before exiting and don't require a
-  // specific waiter.
-  waitFor = function waitFor(p) { return p; };
+    // JSC and V8 will drain promises before exiting and don't require a
+    // specific waiter.
+    waitFor = function waitFor(p) { return p; };
 }
 
 var args;
@@ -43,41 +45,41 @@ if (typeof quit !== 'undefined') {
 
 var _load;
 if (typeof load !== 'undefined') {
-  _load = load;
+    _load = load;
 } else if (typeof require !== 'undefined') {
-  _load = require;
+    _load = require;
 }
 
 // V8 treats multiple arguments as files, unless -- is given, but
 // SpiderMonkey doesn't treat -- specially.  This is a hack to allow
 // for -- on SpiderMonkey.
 if (args[0] == '--') {
-  args.shift();
+    args.shift();
 }
 
 if (args.length != 3) {
-  logErr('usage: load-async.js REFLECT_JS_DIR REFLECT_WASM_DIR FOO.WASM');
-  _exit(1);
+    logErr('usage: load.js REFLECT_JS_DIR REFLECT_WASM_DIR FOO.WASM');
+    _exit(1);
 }
 
 async function runTest(wasmFile, opts) {
-  try {
-    let [proc] = await Scheme.load_main(wasmFile, opts);
-    log(repr(await proc.call_async()));
-  } catch (e) {
-      if (e instanceof hoot.SchemeQuitError) {
-          _exit(e.status);
-      } else {
-          log(`error: ${e} (${e.stack})`);
-          _exit(1);
-      }
-  }
+    try {
+        let [proc] = await Scheme.load_main(wasmFile, opts);
+        log(repr(await proc.call_async()));
+    } catch (e) {
+        if (e instanceof hoot.SchemeQuitError) {
+            _exit(e.status);
+        } else {
+            log(`error: ${e} (${e.stack})`);
+            _exit(1);
+        }
+    }
 }
 
 var [reflect_js_dir, reflect_wasm_dir, test_wasm] = args;
 var hoot = _load(`${reflect_js_dir}/reflect.js`);
 if (typeof hoot !== 'undefined') {
-  Scheme = hoot.Scheme;
-  repr = hoot.repr;
+    Scheme = hoot.Scheme;
+    repr = hoot.repr;
 }
 waitFor(runTest(test_wasm, {reflect_wasm_dir}));
