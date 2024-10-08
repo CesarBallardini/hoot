@@ -25,19 +25,26 @@
           syntax-wrap
           syntax-module
           syntax-sourcev
-          make-syntax)
-  (import
-      (only (hoot primitives)
-            guile:syntax?
-            guile:syntax-expression
-            guile:syntax-wrap
-            guile:syntax-module
-            guile:syntax-sourcev
-            guile:make-syntax
-            %inline-wasm)
-    (hoot syntax)
-    (hoot errors)
-    (hoot cond-expand))
+          make-syntax
+          syntax->datum
+          datum->syntax)
+  (import (only (hoot primitives)
+                guile:syntax?
+                guile:syntax-expression
+                guile:syntax-wrap
+                guile:syntax-module
+                guile:syntax-sourcev
+                guile:make-syntax
+                %datum->syntax
+                %syntax->datum
+                %inline-wasm)
+          (hoot syntax)
+          (hoot errors)
+          (hoot eq)
+          (hoot pairs)
+          (hoot lists)
+          (hoot vectors)
+          (hoot cond-expand))
 
   (cond-expand
    (guile-vm
@@ -46,7 +53,9 @@
     (define syntax-wrap guile:syntax-wrap)
     (define syntax-module guile:syntax-module)
     (define syntax-sourcev guile:syntax-sourcev)
-    (define make-syntax guile:make-syntax))
+    (define make-syntax guile:make-syntax)
+    (define syntax->datum %syntax->datum)
+    (define datum->syntax %datum->syntax))
    (else
     (define (syntax? x)
       (%inline-wasm
@@ -89,4 +98,25 @@
                           (i32.const 0)
                           (local.get $expr) (local.get $wrap)
                           (local.get $module) (local.get $source)))
-       expr wrap module source)))))
+       expr wrap module source))
+    (define (syntax->datum stx)
+      (let strip ((x stx))
+        (cond
+         ((syntax? x) (strip (syntax-expression x)))
+         ((pair? x)
+          (cons (strip (car x)) (strip (cdr x))))
+         ((vector? x)
+          (list->vector (strip (vector->list x))))
+         (else x))))
+    (define* (datum->syntax id datum #:key source)
+      (define empty-wrap '(()))
+      (make-syntax datum
+                   (if id
+                       (syntax-wrap id)
+                       empty-wrap)
+                   (if id
+                       (syntax-module id)
+                       #f)
+                   (if (and (vector? source) (eq? 3 (vector-length source)))
+                       source
+                       (syntax-sourcev source)))))))

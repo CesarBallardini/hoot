@@ -9,6 +9,7 @@ SOURCES = 					\
   fibers/timers.scm				\
   fibers/waiter-queue.scm			\
   guile.scm					\
+  hoot/apply.scm				\
   hoot/assoc.scm				\
   hoot/atomics.scm				\
   hoot/bitvectors.scm				\

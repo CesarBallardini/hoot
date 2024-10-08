@@ -38,15 +38,15 @@
                  (or (has-req? (%car reqs))
                      (lp (%cdr reqs))))))
           ((not req)
-           (%eq? (syntax->datum #'not) 'not)
+           (%eq? (%syntax->datum #'not) 'not)
            (if (has-req? #'req) #f #t))
           ((library lib-name)
-           (%eq? (syntax->datum #'library) 'library)
+           (%eq? (%syntax->datum #'library) 'library)
            ;; FIXME: No libraries, for the time being.
            #f)
           (id
            (identifier? #'id)
-           (let ((req (syntax->datum #'id)))
+           (let ((req (%syntax->datum #'id)))
              (let lp ((features (%cons (target-runtime) (features))))
                (if (%eq? features '())
                    #f

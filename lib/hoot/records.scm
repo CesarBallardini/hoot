@@ -24,20 +24,26 @@
           record-type-parents
           record?
           write-record)
-  (import (hoot primitives)
-    (hoot cond-expand)
-    (hoot pairs)
-    (hoot numbers)
-    (hoot eq)
-    (hoot ports)
-    (hoot lists)
-    (hoot keywords)
-    (hoot symbols)
-    (hoot values)
-    (hoot vectors)
-    (hoot errors)
-    (hoot match)
-    (hoot bitwise))
+  (import (only (hoot primitives)
+                %inline-wasm %struct? %make-struct %struct-vtable
+                %struct-ref %struct-set! %eq?
+                guile:make-record-type guile:record-type-parents)
+          (hoot cond-expand)
+          (hoot apply)
+          (hoot pairs)
+          (hoot numbers)
+          (hoot eq)
+          (hoot ports)
+          (hoot lists)
+          (hoot keywords)
+          (hoot symbols)
+          (hoot syntax)
+          (hoot syntax-objects)
+          (hoot values)
+          (hoot vectors)
+          (hoot errors)
+          (hoot match)
+          (hoot bitwise))
 
   (define-syntax-rule (%make-vtable nfields field-names printer name
                                     constructor properties parents
