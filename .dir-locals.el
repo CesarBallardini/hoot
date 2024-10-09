@@ -47,5 +47,6 @@
      (eval . (put 'syntax-parameterize 'scheme-indent-function 1))
      (eval . (put 'with-additional-imports 'scheme-indent-function 1))
      (eval . (put 'hoot:define-record-type 'scheme-indent-function 1))
+     (eval . (put 'import 'scheme-indent-function 0))
      )))
 

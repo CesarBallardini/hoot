@@ -37,7 +37,6 @@
           include-from-path
           define-syntax-rule
           syntax-case syntax quasisyntax unsyntax unsyntax-splicing
-          syntax->datum datum->syntax
           identifier? generate-temporaries free-identifier=? bound-identifier=?
           with-syntax identifier-syntax syntax-local-binding
           syntax-violation procedure-property

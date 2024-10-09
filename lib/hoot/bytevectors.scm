@@ -80,6 +80,7 @@
           (hoot errors)
           (hoot match)
           (hoot numbers)
+          (hoot syntax-objects)
           (hoot bitwise))
 
   (define (bytevector? x) (%bytevector? x))

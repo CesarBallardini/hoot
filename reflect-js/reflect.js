@@ -5,6 +5,8 @@ class Char {
     }
     toString() {
         let ch = String.fromCodePoint(this.codepoint);
+        if (ch == '\n') return '#\\newline';
+        if (ch == '\r') return '#\\return';
         if (ch.match(/[a-zA-Z0-9$[\]().]/)) return `#\\${ch}`;
         return `#\\x${this.codepoint.toString(16)}`;
     }
