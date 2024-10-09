@@ -27,12 +27,19 @@
           weak-vector-ref
           weak-vector-set!
           weak-vector-length)
-  (import (hoot match)
-          (hoot weak-refs)
+  (import (hoot lists)
+          (hoot match)
+          (hoot numbers)
+          (hoot not)
+          (hoot pairs)
           (hoot ports)
+          (hoot primitives)
           (hoot records)
-          (only (hoot primitives)
-                %inline-wasm))
+          (hoot vectors)
+          (hoot weak-refs)
+          (hoot write)
+          (only (guile)
+                *unspecified*))
 
   (define (immediate? x)
     (%inline-wasm
@@ -63,8 +70,8 @@
   (define* (make-weak-vector size #:optional (fill *unspecified*))
     (%make-weak-vector (make-vector size (maybe-make-weak-ref fill))))
 
-  ;;(define (weak-vector . elems) (list->weak-vector elems))
-  (define weak-vector (lambda elems (list->weak-vector elems)))
+  (define (weak-vector . elems) (list->weak-vector elems))
+  ;;(define weak-vector (lambda elems (list->weak-vector elems)))
 
   (define (list->weak-vector l)
     (define vec (make-weak-vector (length l)))

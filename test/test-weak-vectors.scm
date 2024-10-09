@@ -26,8 +26,6 @@
 (with-additional-imports
     ((hoot weak-vectors))
 
-  (call-wasm (compile-main `(lambda () (weak-vector-length (make-weak-vector 4)))))
-
   (test-call "4" (lambda () (weak-vector-length (make-weak-vector 4))))
 
   (test-call "bar" (lambda () (weak-vector-ref (weak-vector 'foo 'bar 'baz) 1)))
@@ -36,11 +34,11 @@
 
   (test-call "42" (lambda () (weak-vector-ref (make-weak-vector 3 42) 2)))
 
-  (test-call "bar"
+  (test-call "baz"
              (lambda ()
                (let ((wv (make-weak-vector 3 'foo)))
-                 (set-weak-vector! wv 1 'bar)
-                 wv)))
+                 (weak-vector-set! wv 1 'baz)
+                 (weak-vector-ref wv 1))))
 
   (test-call "42"
              (lambda ()

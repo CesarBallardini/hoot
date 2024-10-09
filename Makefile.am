@@ -39,7 +39,6 @@ JS_LOG_COMPILER = $(top_builddir)/js-test
 CLEANFILES += $(TESTS:test/%.scm=%.log)
 
 TESTS = 					\
-  test/test-weak-vectors.scm			\
   test/test-assignment.scm			\
   test/test-atomics.scm				\
   test/test-bitwise.scm				\
@@ -91,6 +90,7 @@ TESTS = 					\
   test/test-vectors.scm				\
   test/test-vm.scm				\
   test/test-wasm-assembler.scm			\
+  test/test-weak-vectors.scm			\
   test/test-write.scm				\
   #
 
