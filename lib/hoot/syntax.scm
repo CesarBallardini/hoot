@@ -23,7 +23,7 @@
   (export _
           ... => else
           lambda case-lambda
-          define define-values let let* letrec letrec* let-values let*-values
+          define let let* letrec letrec*
           or and
           begin 
           if cond case when unless

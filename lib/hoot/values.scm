@@ -20,9 +20,12 @@
 ;;; Code:
 
 (library (hoot values)
-  (export call-with-values (rename %values values))
-  (import (only (hoot primitives) %values %call-with-values apply)
-    (hoot syntax))
+  (export call-with-values (rename %values values)
+          define-values let-values let*-values)
+  (import (only (hoot primitives)
+                %values %call-with-values apply
+                %cons %car %cdr)
+          (hoot syntax))
 
   (define-syntax call-with-values
     (lambda (stx)
@@ -34,4 +37,48 @@
         (id (identifier? #'id)
             #'(lambda (producer consumer)
                 (let ((p producer) (c consumer))
-                  (%call-with-values p (lambda args (apply c args))))))))))
+                  (%call-with-values p (lambda args (apply c args)))))))))
+
+  (define-syntax list
+    (syntax-rules ()
+      ((_) '())
+      ((_ head . tail) (%cons head (list . tail)))))
+
+  (define-syntax define-values
+    (syntax-rules ()
+      ((_ () expr)
+       (%call-with-values (lambda () expr)
+                          (lambda () (%values))))
+      ((_ (val) expr)
+       (define val
+         (%call-with-values (lambda () expr)
+                            (lambda (x) x))))
+      ((_ (val ...) expr)
+       (begin
+         (define vals
+           (%call-with-values (lambda () expr)
+                              (lambda (val ...) (list val ...))))
+         (define val
+           (let ((x (%car vals)))
+             (set! vals (%cdr vals))
+             x))
+         ...))))
+
+  (define-syntax let*-values
+    (syntax-rules ()
+      ((_ () . body)
+       (let () . body))
+      ((_ ((vars expr) . clauses) . body)
+       (%call-with-values (lambda () expr)
+                          (lambda vars
+                            (let*-values clauses . body))))))
+
+  (define-syntax let-values
+    (lambda (stx)
+      (syntax-case stx ()
+        ((_ ((vars expr) ...) . body)
+         (with-syntax (((thunk ...) (generate-temporaries #'(expr ...))))
+           #'(let ((thunk (lambda () expr))
+                   ...)
+               (let*-values ((vars (thunk)) ...)
+                 . body))))))))
