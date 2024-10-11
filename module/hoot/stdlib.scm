@@ -629,6 +629,12 @@
                (field $wrap (ref eq))
                (field $module (ref eq))
                (field $source (ref eq)))))
+      (type $syntax-transformer
+            (sub $heap-object
+              (struct
+               (field $hash (mut i32))
+               (field $type (ref eq))
+               (field $value (ref eq)))))
       (type $port
             (sub $heap-object
               (struct

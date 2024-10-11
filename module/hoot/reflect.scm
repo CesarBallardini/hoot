@@ -75,6 +75,7 @@
             hoot-fluid?
             hoot-dynamic-state?
             hoot-syntax?
+            hoot-syntax-transformer?
             hoot-port?
             hoot-struct?
             hoot-print
@@ -243,6 +244,12 @@
   (reflector hoot-syntax-reflector)
   (obj hoot-syntax-obj))
 
+(define-record-type <hoot-syntax-transformer>
+  (make-hoot-syntax-transformer reflector obj)
+  hoot-syntax-transformer?
+  (reflector hoot-syntax-transformer-reflector)
+  (obj hoot-syntax-transformer-obj))
+
 (define-record-type <hoot-port>
   (make-hoot-port reflector obj)
   hoot-port?
@@ -291,6 +298,7 @@
       (hoot-fluid? obj)
       (hoot-dynamic-state? obj)
       (hoot-syntax? obj)
+      (hoot-syntax-transformer? obj)
       (hoot-port? obj)
       (hoot-struct? obj)))
 
@@ -433,6 +441,7 @@
     ((? hoot-fluid?) (display "#<fluid>" port))
     ((? hoot-dynamic-state?) (display "#<dynamic-state>" port))
     ((? hoot-syntax?) (display "#<syntax>" port))
+    ((? hoot-syntax-transformer?) (display "#<syntax-transformer>" port))
     ((? hoot-port?) (display "#<port>" port))
     ((? hoot-struct?) (display "#<struct>" port))))
 
@@ -463,6 +472,7 @@
                 <hoot-fluid>
                 <hoot-dynamic-state>
                 <hoot-syntax>
+                <hoot-syntax-transformer>
                 <hoot-port>
                 <hoot-struct>))
 
@@ -506,6 +516,7 @@
     ("fluid" (make-hoot-fluid reflector x))
     ("dynamic-state" (make-hoot-dynamic-state reflector x))
     ("syntax" (make-hoot-syntax reflector x))
+    ("syntax-transformer" (make-hoot-syntax-transformer reflector x))
     ("port" (make-hoot-port reflector x))
     ("struct" (make-hoot-struct reflector x))
     ("extern-ref" (~ reflector "extern_value" x))
@@ -551,6 +562,7 @@
          ($ <hoot-fluid> _ obj)
          ($ <hoot-dynamic-state> _ obj)
          ($ <hoot-syntax> _ obj)
+         ($ <hoot-syntax-transformer> _ obj)
          ($ <hoot-port> _ obj)
          ($ <hoot-struct> _ obj))
      obj)
