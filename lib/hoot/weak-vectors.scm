@@ -71,7 +71,6 @@
     (%make-weak-vector (make-vector size (maybe-make-weak-ref fill))))
 
   (define (weak-vector . elems) (list->weak-vector elems))
-  ;;(define weak-vector (lambda elems (list->weak-vector elems)))
 
   (define (list->weak-vector l)
     (define vec (make-weak-vector (length l)))
