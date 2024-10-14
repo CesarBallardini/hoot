@@ -32,14 +32,14 @@
           quote quasiquote unquote unquote-splicing
           include include-ci
           define-syntax let-syntax letrec-syntax
-          syntax-rules syntax-error
+          syntax-rules
 
           include-from-path
           define-syntax-rule
           syntax-case syntax quasisyntax unsyntax unsyntax-splicing
           identifier? generate-temporaries free-identifier=? bound-identifier=?
           with-syntax identifier-syntax syntax-local-binding
-          syntax-violation procedure-property
+          procedure-property
           target-runtime
           gensym
           lambda* case-lambda* define*)

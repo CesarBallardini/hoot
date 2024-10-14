@@ -81,6 +81,7 @@
           (hoot match)
           (hoot numbers)
           (hoot syntax-objects)
+          (hoot syntax-error)
           (hoot bitwise))
 
   (define (bytevector? x) (%bytevector? x))

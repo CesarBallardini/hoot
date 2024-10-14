@@ -41,7 +41,8 @@
     (hoot eq)
     (hoot records)
     (hoot hashtables)
-    (hoot symbols))
+    (hoot symbols)
+    (hoot syntax-error))
 
   (define (assq-ref alist k)
     (let lp ((alist alist))
@@ -49,8 +50,6 @@
         (() #f)
         (((k* . v) . alist) (if (eq? k k*) v (lp alist))))))
                 
-  (define-exception-type &syntax &violation
-    make-syntax-error syntax-error?)
   (define-exception-type &undefined &violation
     make-undefined-error undefined-error?)
   (define-exception-type &immutable-binding &violation
@@ -117,8 +116,7 @@
 
     (define (raise-syntax-error exp)
       (raise (make-exception
-              (make-syntax-error)
-              (make-exception-with-irritants exp))))
+              (make-invalid-syntax-error exp #f))))
 
     (define (expand-begin exp env)
       (match exp
@@ -219,8 +217,7 @@
        (else
         (raise (make-exception
                 (make-exception-with-message "unexpected nested define")
-                (make-syntax-error)
-                (make-exception-with-irritants exp))))))
+                (make-invalid-syntax-error exp #f))))))
 
     (define (expand-if exp env)
       (match exp

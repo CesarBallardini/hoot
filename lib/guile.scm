@@ -1321,7 +1321,6 @@
     sync
     syntax-parameterize
     syntax-source
-    syntax-violation
     system
     system*
     system-async-mark
@@ -1829,6 +1828,7 @@
           syntax-case
           syntax-error
           syntax-rules
+          syntax-violation
           tan
           the-eof-object
           throw
@@ -1910,6 +1910,7 @@
     (hoot syntax)
     (hoot syntax-objects)
     (hoot symbols)
+    (hoot syntax-error)
     (hoot values)
     (hoot vectors)
     (hoot write)

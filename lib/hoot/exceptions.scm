@@ -74,7 +74,12 @@
 
           &i/o-not-seekable make-i/o-not-seekable-error i/o-not-seekable-error?
 
-          &i/o-port make-i/o-port-error i/o-port-error? i/o-error-port)
+          &i/o-port make-i/o-port-error i/o-port-error? i/o-error-port
+
+          &syntax make-syntax-error syntax-error?
+
+          &invalid-syntax make-invalid-syntax-error invalid-syntax-error?
+          invalid-syntax-form invalid-syntax-subform)
   (import (hoot syntax)
     (hoot features)
     (hoot cond-expand)
@@ -226,6 +231,14 @@ object @var{exception}."
     make-i/o-port-error
     i/o-port-error?
     (port i/o-error-port))
+  (define-exception-type &syntax &violation
+    make-syntax-error
+    syntax-error?)
+  (define-exception-type &invalid-syntax &syntax
+    make-invalid-syntax-error
+    invalid-syntax-error?
+    (form invalid-syntax-form)
+    (subform invalid-syntax-subform))
 
   (cond-expand
    (guile-vm)
@@ -303,6 +316,13 @@ object @var{exception}."
                         (make-exception-with-message
                          "keyword missing an argument")
                         (make-exception-with-irritants (list kw))))
+      (define-exception-constructor (make-syntax-violation who message form
+                                                           subform)
+        (make-exception (if form
+                            (make-invalid-syntax-error form subform)
+                            (make-syntax-error))
+                        (make-exception-with-message message)
+                        (make-exception-with-origin who)))
 
       (define (annotate-with-source exn file line column)
         (if (exception? exn)
@@ -335,5 +355,6 @@ object @var{exception}."
        ($make-unrecognized-keyword-error make-unrecognized-keyword-error)
        ($make-missing-keyword-argument-error
         make-missing-keyword-argument-error)
+       ($make-syntax-violation make-syntax-violation)
        ($annotate-with-source annotate-with-source))))
    (else)))

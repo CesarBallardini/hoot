@@ -54,7 +54,7 @@
                        (lp (%cdr features)))))))))
       (syntax-case x (else)
         ((_)
-         (syntax-violation 'cond-expand "Unfulfilled cond-expand" x))
+         (guile:syntax-violation 'cond-expand "Unfulfilled cond-expand" x))
         ((_ (else body ...))
          #'(begin body ...))
         ((_ (req body ...) more-clauses ...)

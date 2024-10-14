@@ -120,7 +120,7 @@
                  quote quasiquote unquote unquote-splicing
                  include include-ci
                  define-syntax let-syntax letrec-syntax
-                 syntax-rules syntax-error
+                 syntax-rules
                  guard
 
                  ;; R7RS control
@@ -218,7 +218,7 @@
    quote quasiquote unquote unquote-splicing
    include include-ci
    define-syntax let-syntax letrec-syntax
-   syntax-rules syntax-error
+   syntax-rules
    ;; FIXME: These two need Hoot support.
    ;; guard
 
@@ -235,7 +235,7 @@
    (datum->syntax . %datum->syntax)
    identifier? generate-temporaries free-identifier=? bound-identifier=?
    with-syntax identifier-syntax syntax-local-binding
-   syntax-violation procedure-property
+   (syntax-violation . guile:syntax-violation) procedure-property
    target-runtime
    gensym
    lambda* case-lambda* define*

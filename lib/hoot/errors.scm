@@ -36,6 +36,7 @@
           make-invalid-keyword-error
           make-unrecognized-keyword-error
           make-missing-keyword-argument-error
+          make-syntax-violation
 
           raise
           raise-continuable
@@ -86,6 +87,8 @@
     $make-unrecognized-keyword-error)
   (define-error-constructor (make-missing-keyword-argument-error kw)
     $make-missing-keyword-argument-error)
+  (define-error-constructor (make-syntax-violation who message form subform)
+    $make-syntax-violation)
 
   (define (raise exn) (%raise-exception exn))
   (define (raise-continuable exn)
