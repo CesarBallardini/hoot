@@ -83,6 +83,9 @@
 		  (alist-cons 'vm
                               (match arg (#f 'hoot) ("hoot" 'hoot) (arg arg))
                               result)))
+        (option '("user-imports") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'user-imports arg result)))
         (option '("async") #f #f
 		(lambda (opt name arg result)
 		  (alist-cons 'async? #t result)))
@@ -248,25 +251,27 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
    (needs-file?       (call-with-temp-output-file f k))
    (else              (call-with-no-output-file f k))))
 
-(define (run/hoot wasm async?)
+(define (run/hoot wasm async? user-imports-file)
+  (define user-imports (if user-imports-file (load user-imports-file) '()))
   (call-with-values (lambda ()
                       (if async?
-                          (hoot-apply-async (hoot-load (hoot-instantiate wasm)))
-                          (hoot-load (hoot-instantiate wasm))))
+                          (hoot-apply-async
+                           (hoot-load (hoot-instantiate wasm user-imports)))
+                          (hoot-load (hoot-instantiate wasm user-imports))))
     (lambda vals
       (for-each (lambda (x)
                   (hoot-print x (current-output-port))
                   (newline))
                 vals))))
 
-(define (run/js wasm-file js async?)
+(define (run/js wasm-file js async? user-imports-file)
   ;; system* rather than execlp, to give us a chance to remove any
   ;; temporary output file.
   (define runner (in-vicinity %js-runner-dir
                               (if async? "load-async.js" "load.js")))
   (exit (status:exit-val
          (system* js runner "--" %reflect-js-dir %reflect-wasm-dir
-                  wasm-file))))
+                  wasm-file (or user-imports-file "")))))
 
 (define (compile-wasm . args)
   (let* ((options         (parse-args args))
@@ -296,6 +301,8 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
 	 (vm              (or (assoc-ref options 'vm)
                               (and (not output-file)
                                    'hoot)))
+         (user-imports    (and=> (assoc-ref options 'user-imports)
+                                 canonicalize-path))
          (async?          (assoc-ref options 'async?)))
     (when (or help? (null? input-files))
       (format #t "Usage: compile-wasm [OPTION] FILE
@@ -381,8 +388,8 @@ Report bugs to <~A>.~%"
           (lambda (output-file wasm)
             (match vm
               (#f (values))
-              ('hoot (run/hoot wasm async?))
-              (js (run/js output-file js async?))))
+              ('hoot (run/hoot wasm async? user-imports))
+              (js (run/js output-file js async? user-imports))))
           #:named-output-file output-file
           #:needs-file? (not (eq? vm 'hoot))))
        #t)
