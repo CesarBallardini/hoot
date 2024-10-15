@@ -42,7 +42,6 @@
           gensym)
   (import (hoot core-syntax)
           (only (hoot primitives)
-                syntax-rules define-syntax-rule
                 _
                 ... => else
                 let*
@@ -55,4 +54,19 @@
                 with-syntax identifier-syntax syntax-local-binding
                 procedure-property
                 target-runtime
-                gensym)))
+                gensym))
+
+  (define-syntax syntax-rules
+    (lambda (stx)
+      (syntax-case stx ()
+        ((_ (literal ...) ((kw . pat) template) ...)
+         #'(lambda (stx)
+             (syntax-case stx (literal ...)
+               ((_ . pat) #'template)
+               ...))))))
+
+  (define-syntax define-syntax-rule
+    (syntax-rules ()
+      ((_ (id . pat) template)
+       (define-syntax id
+         (syntax-rules () ((_ . pat) template)))))))

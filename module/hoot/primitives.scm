@@ -29,7 +29,6 @@
                 #:select
                 (canonicalize-path
                  search-path
-                 define-syntax-rule
                  syntax-case syntax quasisyntax unsyntax unsyntax-splicing
                  syntax->datum datum->syntax identifier?
                  generate-temporaries free-identifier=? bound-identifier=?
@@ -120,7 +119,6 @@
                  quote quasiquote unquote unquote-splicing
                  include include-ci
                  define-syntax let-syntax letrec-syntax
-                 syntax-rules
                  guard
 
                  ;; R7RS control
@@ -218,7 +216,6 @@
    quote quasiquote unquote unquote-splicing
    include include-ci
    define-syntax let-syntax letrec-syntax
-   syntax-rules
    ;; FIXME: These two need Hoot support.
    ;; guard
 
@@ -229,7 +226,6 @@
    ;; `apply`, `abort-to-prompt`, and `values`.
 
    ;; Guile syntax extensions
-   define-syntax-rule
    syntax-case syntax quasisyntax unsyntax unsyntax-splicing
    (syntax->datum . %syntax->datum)
    (datum->syntax . %datum->syntax)
