@@ -104,6 +104,99 @@
           (hoot values)
           (hoot vectors))
 
+  (define-syntax define-low-level-port-constructor-and-accessors
+    (lambda (stx)
+      (define (iota n)
+        (let lp ((i 0))
+          (if (= i n)
+              '()
+              (cons i (lp (1+ i))))))
+      (syntax-case stx ()
+        ((_ constructor pred (field wasm-type . accessors) ...)
+         (with-syntax (((idx ...) (iota (length #'(field ...)))))
+           #'(begin
+               (define-low-level-port-constructor constructor
+                 (field wasm-type) ...)
+               (define-low-level-port-predicate pred field ...)
+               (define-low-level-port-accessors field idx . accessors)
+               ...))))))
+  (define-syntax-rule (define-low-level-port-constructor constructor
+                        (field wasm-type) ...)
+    (define (constructor field ...)
+      (cond-expand
+       (guile-vm
+        ;; Use a tagged vector to represent ports at expansion time,
+        ;; since (hoot records) depends upon this module.
+        (vector '<port> field ...))
+       (hoot
+        (%inline-wasm
+         '(func (param field wasm-type) ... (result (ref eq))
+                (struct.new $port (i32.const 0) (local.get field) ...))
+         field ...)))))
+  (define-syntax-rule (define-low-level-port-predicate pred field ...)
+    (define (pred obj)
+      (cond-expand
+       (guile-vm
+        (and (vector? obj)
+             (eq? (vector-length obj) (1+ (length '(field ...))))
+             (eq? (vector-ref obj 0) '<port>)))
+       (hoot
+        (%inline-wasm
+         '(func (param $obj (ref eq))
+                (result (ref eq))
+                (if (ref eq)
+                    (ref.test $port (local.get $obj))
+                    (then (ref.i31 (i32.const 17)))
+                    (else (ref.i31 (i32.const 1)))))
+         obj)))))
+  (define-syntax define-low-level-port-accessors
+    (syntax-rules ()
+      ((_ field idx getter)
+       (define-low-level-port-getter getter field idx))
+      ((_ field idx getter setter)
+       (begin
+         (define-low-level-port-getter getter field idx)
+         (define-low-level-port-setter setter field idx)))))
+  (define-syntax-rule (define-low-level-port-getter getter field idx)
+    (define (getter port)
+      (cond-expand
+       (guile-vm
+        (vector-ref port (1+ idx)))
+       (hoot
+        (%inline-wasm
+         '(func (param $port (ref $port)) (result (ref eq))
+                (struct.get $port field (local.get $port)))
+         port)))))
+  (define-syntax-rule (define-low-level-port-setter setter field idx)
+    (define (setter port val)
+      (cond-expand
+       (guile-vm
+        (vector-set! port (1+ idx) val))
+       (hoot
+        (%inline-wasm
+         '(func (param $port (ref $port)) (param $val (ref eq))
+                (struct.set $port field (local.get $port) (local.get $val)))
+         port val)))))
+  (define-low-level-port-constructor-and-accessors
+    %make-port
+    port?
+    ($open? (ref eq) %port-open? %set-port-open?!)
+    ($read (ref eq) %port-read)
+    ($write (ref eq) %port-write)
+    ($input-waiting? (ref eq) %port-input-waiting?)
+    ($seek (ref eq) %port-seek)
+    ($close (ref eq) %port-close)
+    ($truncate (ref eq) %port-truncate)
+    ($repr (ref $string) %port-repr)
+    ($filename (ref eq) port-filename %set-port-filename!)
+    ($position (ref $mutable-pair) %port-position)
+    ($read-buf (ref eq) %port-read-buffer %set-port-read-buffer!)
+    ($write-buf (ref eq) %port-write-buffer %set-port-write-buffer!)
+    ($read-buffering (ref eq) %port-read-buffering %set-port-read-buffering!)
+    ($r/w-random-access? (ref eq) %port-r/w-random-access?)
+    ($fold-case? (ref eq) %port-fold-case? %set-port-fold-case?!)
+    ($private-data (ref eq) %port-private-data))
+
   ;; FIXME: kwargs
   ;; FIXME: suspendability
   (define (make-port read
@@ -122,88 +215,26 @@
     (when file-name (check-type file-name string? 'make-port))
     (let ((read-buf (and read (vector (make-bytevector read-buf-size 0) 0 0 #f)))
           (write-buf (and write (vector (make-bytevector write-buf-size 0) 0 0))))
-      (%inline-wasm
-       '(func (param $read (ref eq))
-              (param $write (ref eq))
-              (param $input-waiting? (ref eq))
-              (param $seek (ref eq))
-              (param $close (ref eq))
-              (param $truncate (ref eq))
-              (param $repr (ref eq))
-              (param $file-name (ref eq))
-              (param $read-buf (ref eq))
-              (param $write-buf (ref eq))
-              (param $read-buffering (ref eq))
-              (param $r/w-random-access? (ref eq))
-              (param $fold-case? (ref eq))
-              (param $private-data (ref eq))
-              (result (ref eq))
-              (struct.new $port (i32.const 0)
-                          (ref.i31 (i32.const 17))
-                          (local.get $read)
-                          (local.get $write)
-                          (local.get $input-waiting?)
-                          (local.get $seek)
-                          (local.get $close)
-                          (local.get $truncate)
-                          (ref.cast $string (local.get $repr))
-                          (local.get $file-name)
-                          (struct.new $mutable-pair
-                                      (i32.const 0)
-                                      (ref.i31 (i32.const 0))
-                                      (ref.i31 (i32.const 0)))
-                          (local.get $read-buf)
-                          (local.get $write-buf)
-                          (local.get $read-buffering)
-                          (local.get $r/w-random-access?)
-                          (local.get $fold-case?)
-                          (local.get $private-data)))
-       read write input-waiting? seek close truncate repr file-name
-       read-buf write-buf read-buf-size r/w-random-access?
-       fold-case? private-data)))
+      (%make-port #t
+                  read
+                  write
+                  input-waiting?
+                  seek
+                  close
+                  truncate
+                  repr
+                  file-name
+                  (cons 0 0)
+                  read-buf
+                  write-buf
+                  read-buf-size
+                  r/w-random-access?
+                  fold-case?
+                  private-data)))
 
   (define (%set-port-buffer-cur! buf cur)           (vector-set! buf 1 cur))
   (define (%set-port-buffer-end! buf end)           (vector-set! buf 2 end))
   (define (%set-port-buffer-has-eof?! buf has-eof?) (vector-set! buf 3 has-eof?))
-
-  (define-syntax-rule (%define-simple-port-getter getter $field)
-    (define (getter port)
-      ;; FIXME: arg type checking
-      (%inline-wasm
-       '(func (param $port (ref $port)) (result (ref eq))
-              (struct.get $port $field (local.get $port)))
-       port)))
-  (define-syntax-rule (%define-simple-port-setter setter $field)
-    (define (setter port val)
-      ;; FIXME: arg type checking
-      (%inline-wasm
-       '(func (param $port (ref $port)) (param $val (ref eq))
-              (struct.set $port $field (local.get $port) (local.get $val)))
-       port val)))
-
-  (%define-simple-port-getter %port-open? $open?)
-  (%define-simple-port-getter %port-read $read)
-  (%define-simple-port-getter %port-write $write)
-  (%define-simple-port-getter %port-input-waiting? $input-waiting?)
-  (%define-simple-port-getter %port-seek $seek)
-  (%define-simple-port-getter %port-close $close)
-  (%define-simple-port-getter %port-truncate $truncate)
-  (%define-simple-port-getter %port-repr $repr)
-  (%define-simple-port-getter port-filename $filename)
-  (%define-simple-port-getter %port-position $position)
-  (%define-simple-port-getter %port-read-buffer $read-buf)
-  (%define-simple-port-getter %port-write-buffer $write-buf)
-  (%define-simple-port-getter %port-read-buffering $read-buffering)
-  (%define-simple-port-getter %port-r/w-random-access? $r/w-random-access?)
-  (%define-simple-port-getter %port-fold-case? $fold-case?)
-  (%define-simple-port-getter %port-private-data $private-data)
-
-  (%define-simple-port-setter %set-port-open?! $open?)
-  (%define-simple-port-setter %set-port-filename! $filename)
-  (%define-simple-port-setter %set-port-read-buffer! $read-buf)
-  (%define-simple-port-setter %set-port-write-buffer! $write-buf)
-  (%define-simple-port-setter %set-port-read-buffering! $read-buffering)
-  (%define-simple-port-setter %set-port-fold-case?! $fold-case?)
 
   (define (port-line port)
     (check-type port port? 'port-line)
@@ -371,14 +402,6 @@
       (lambda (stx) #`'#,%the-eof-object))
     (eof-object))
 
-  (define (port? x)
-    (%inline-wasm '(func (param $obj (ref eq))
-                         (result (ref eq))
-                         (if (ref eq)
-                             (ref.test $port (local.get $obj))
-                             (then (ref.i31 (i32.const 17)))
-                             (else (ref.i31 (i32.const 1)))))
-                  x))
   (define (input-port? x) (and (port? x) (%port-read x) #t))
   (define (output-port? x) (and (port? x) (%port-write x) #t))
   (define (binary-port? x) (port? x))
@@ -662,19 +685,23 @@
               (match buf
                 (#(bv cur end has-eof?)
                  (integer->char
-                  (%inline-wasm
-                   '(func (param $bv (ref $bytevector))
-                          (param $cur i32)
-                          (param $end i32)
-                          (result i64)
-                          (i64.extend_i32_s
-                           (stringview_iter.next
-                            (string.as_iter
-                             (string.new_lossy_utf8_array
-                              (struct.get $bytevector $vals (local.get $bv))
-                              (local.get $cur)
-                              (local.get $end))))))
-                   bv cur (+ cur len))))))))))))
+                  (cond-expand
+                   (guile-vm
+                    (raise (make-unimplemented-error 'peek-char)))
+                   (hoot
+                    (%inline-wasm
+                     '(func (param $bv (ref $bytevector))
+                            (param $cur i32)
+                            (param $end i32)
+                            (result i64)
+                            (i64.extend_i32_s
+                             (stringview_iter.next
+                              (string.as_iter
+                               (string.new_lossy_utf8_array
+                                (struct.get $bytevector $vals (local.get $bv))
+                                (local.get $cur)
+                                (local.get $end))))))
+                     bv cur (+ cur len))))))))))))))
 
   (define (scan-codepoint u8 line col)
     (cond
@@ -934,29 +961,41 @@
   (define (standard-input-port)
     (make-soft-port "stdin"
                     (lambda ()
-                      (%inline-wasm
-                       '(func (result (ref eq))
-                              (struct.new $string
-                                          (i32.const 0)
-                                          (call $read-stdin)))))
+                      (cond-expand
+                       (guile-vm
+                        (make-unimplemented-error 'standard-input-port))
+                       (hoot
+                        (%inline-wasm
+                         '(func (result (ref eq))
+                                (struct.new $string
+                                            (i32.const 0)
+                                            (call $read-stdin)))))))
                     #f #f #f))
   (define (standard-output-port)
     (make-soft-port "stdout"
                     #f
                     (lambda (str)
-                      (%inline-wasm
-                       '(func (param $str (ref string))
-                              (call $write-stdout (local.get $str)))
-                       str))
+                      (cond-expand
+                       (guile-vm
+                        (make-unimplemented-error 'standard-output-port))
+                       (hoot
+                        (%inline-wasm
+                         '(func (param $str (ref string))
+                                (call $write-stdout (local.get $str)))
+                         str))))
                     #f #f))
   (define (standard-error-port)
     (make-soft-port "stderr"
                     #f
                     (lambda (str)
-                      (%inline-wasm
-                       '(func (param $str (ref string))
-                              (call $write-stderr (local.get $str)))
-                       str))
+                      (cond-expand
+                       (guile-vm
+                        (make-unimplemented-error 'standard-error-port))
+                       (hoot
+                        (%inline-wasm
+                         '(func (param $str (ref string))
+                                (call $write-stderr (local.get $str)))
+                         str))))
                     #f #f))
 
   (cond-expand
