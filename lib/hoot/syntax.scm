@@ -40,14 +40,8 @@
           procedure-property
           target-runtime
           gensym)
-  (import (only (hoot primitives)
-                lambda case-lambda define
-                lambda* case-lambda* define*
-                let letrec letrec*
-                begin if set!
-                quote quasiquote unquote unquote-splicing
-                define-syntax let-syntax letrec-syntax
-                syntax-case syntax quasisyntax unsyntax unsyntax-splicing
+  (import (hoot core-syntax)
+          (only (hoot primitives)
                 syntax-rules define-syntax-rule
                 _
                 ... => else
