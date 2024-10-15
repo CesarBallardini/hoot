@@ -20,27 +20,45 @@
 ;;; Code:
 
 (library (hoot syntax)
-  (export _
-          ... => else
-          lambda case-lambda
-          define let let* letrec letrec*
-          or and
-          begin 
-          if cond case when unless
-          do
-          set!
+  (export lambda case-lambda define
+          lambda* case-lambda* define*
+          let letrec letrec*
+          begin if set!
           quote quasiquote unquote unquote-splicing
-          include include-ci
           define-syntax let-syntax letrec-syntax
-          syntax-rules
-
-          include-from-path
-          define-syntax-rule
           syntax-case syntax quasisyntax unsyntax unsyntax-splicing
+          syntax-rules define-syntax-rule
+          _
+          ... => else
+          let*
+          or and
+          cond case when unless
+          do
+          include include-ci include-from-path
           identifier? generate-temporaries free-identifier=? bound-identifier=?
           with-syntax identifier-syntax syntax-local-binding
           procedure-property
           target-runtime
-          gensym
-          lambda* case-lambda* define*)
-  (import (hoot primitives)))
+          gensym)
+  (import (only (hoot primitives)
+                lambda case-lambda define
+                lambda* case-lambda* define*
+                let letrec letrec*
+                begin if set!
+                quote quasiquote unquote unquote-splicing
+                define-syntax let-syntax letrec-syntax
+                syntax-case syntax quasisyntax unsyntax unsyntax-splicing
+                syntax-rules define-syntax-rule
+                _
+                ... => else
+                let*
+                or and
+                cond case when unless
+                do
+                include include-ci include-from-path
+                identifier? generate-temporaries
+                free-identifier=? bound-identifier=?
+                with-syntax identifier-syntax syntax-local-binding
+                procedure-property
+                target-runtime
+                gensym)))
