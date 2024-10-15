@@ -207,10 +207,9 @@
    _
    ... => else
    lambda case-lambda
-   define let let* letrec letrec*
-   or and
+   define let letrec letrec*
    begin
-   if cond case when unless
+   if cond case
    do
    set!
    quote quasiquote unquote unquote-splicing

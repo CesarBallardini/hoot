@@ -192,8 +192,10 @@
   (library (inc)
     (export inc)
     (import (hoot primitives))
-    (define-syntax-rule (1+ x)
-      (%+ x 1))
+    (define-syntax 1+
+      (lambda (stx)
+        (syntax-case stx ()
+          ((_ x) #'(%+ x 1)))))
     (define (inc x) (1+ x)))
   (import (inc))
   (inc 42))

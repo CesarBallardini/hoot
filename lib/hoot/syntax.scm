@@ -44,9 +44,7 @@
           (only (hoot primitives)
                 _
                 ... => else
-                let*
-                or and
-                cond case when unless
+                cond case
                 do
                 include include-ci include-from-path
                 identifier? generate-temporaries
@@ -60,8 +58,8 @@
     (lambda (stx)
       (syntax-case stx ()
         ((_ (literal ...) ((kw . pat) template) ...)
-         #'(lambda (stx)
-             (syntax-case stx (literal ...)
+         #'(lambda (stx')
+             (syntax-case stx' (literal ...)
                ((_ . pat) #'template)
                ...))))))
 
@@ -69,4 +67,29 @@
     (syntax-rules ()
       ((_ (id . pat) template)
        (define-syntax id
-         (syntax-rules () ((_ . pat) template)))))))
+         (syntax-rules () ((_ . pat) template))))))
+
+  (define-syntax let*
+    (syntax-rules ()
+      ((_ () body0 body ...)
+       (let () body0 body ...))
+      ((_ ((x y) . z) . body)
+       (let ((x y)) (let* z . body)))))
+
+  (define-syntax and
+    (syntax-rules ()
+      ((_) #t)
+      ((_ x) x)
+      ((_ x . y) (if x (and . y) #f))))
+
+  (define-syntax or
+    (syntax-rules ()
+      ((_) #f)
+      ((_ x) x)
+      ((_ x . y) (let ((t x)) (if t t (or . y))))))
+
+  (define-syntax-rule (when test stmt stmt* ...)
+    (if test (let () stmt stmt* ...)))
+
+  (define-syntax-rule (unless test stmt stmt* ...)
+    (if test (if #f #f) (let () stmt stmt* ...))))
