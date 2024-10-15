@@ -21,4 +21,4 @@
 
 (library (scheme case-lambda)
   (export case-lambda)
-  (import (only (hoot primitives) case-lambda)))
+  (import (only (hoot syntax) case-lambda)))

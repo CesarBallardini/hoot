@@ -30,11 +30,15 @@
 
           call-with-current-continuation
           call/cc)
-  (import (hoot parameters)
-    (rename (hoot primitives)
-            (%abort-to-prompt abort-to-prompt))
-    (hoot values)
-    (hoot cond-expand))
+  (import (hoot apply)
+          (hoot cond-expand)
+          (hoot parameters)
+          (rename (only (hoot primitives)
+                        %cons %inline-wasm %abort-to-prompt
+                        %call-with-prompt)
+                  (%abort-to-prompt abort-to-prompt))
+          (hoot syntax)
+          (hoot values))
 
   (define* (make-prompt-tag #:optional (stem "prompt"))
     (%cons stem '()))

@@ -21,7 +21,10 @@
 
 (library (hoot match)
   (export match)
-  (import (hoot primitives)
+  (import (only (hoot primitives)
+                %eq? %+ %vector? %vector-length %vector-ref
+                %null? %pair? %car %cdr)
+          (hoot syntax)
           (hoot errors))
 
   (define (vector-ref v n) (%vector-ref v n))

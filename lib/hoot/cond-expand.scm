@@ -21,7 +21,10 @@
 
 (library (hoot cond-expand)
   (export cond-expand)
-  (import (hoot features) (hoot primitives))
+  (import (hoot features)
+          (hoot syntax)
+          (only (hoot primitives) %eq? %car %cdr %cons
+                guile:syntax-violation %syntax->datum))
   (define-syntax cond-expand
     (lambda (x)
       (define (has-req? req)

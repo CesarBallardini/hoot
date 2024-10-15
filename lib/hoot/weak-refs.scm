@@ -24,7 +24,7 @@
   (import (hoot eq)
           (hoot ffi)
           (hoot pairs)
-          (hoot primitives))
+          (hoot syntax))
 
   (define-foreign %make-weak-ref
     "rt" "make_weak_ref"

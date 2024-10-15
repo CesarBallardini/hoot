@@ -1,6 +1,6 @@
 ;;; match.scm -- portable hygienic pattern matcher
 ;;;
-;;; Copyright (C) 2010, 2011, 2012, 2020 Free Software Foundation, Inc.
+;;; Copyright (C) 2010, 2011, 2012, 2020, 2024 Free Software Foundation, Inc.
 ;;;
 ;;; This library is free software; you can redistribute it and/or
 ;;; modify it under the terms of the GNU Lesser General Public
@@ -267,8 +267,10 @@
   #:use-module (hoot lists)
   #:use-module (hoot not)
   #:use-module (hoot numbers)
-  #:use-module (hoot primitives)
+  #:use-module ((hoot primitives)
+                #:select (%struct? %struct-vtable %struct-ref))
   #:use-module (hoot pairs)
+  #:use-module (hoot syntax)
   #:use-module (hoot vectors)
   #:export (match
             match-lambda

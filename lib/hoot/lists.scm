@@ -28,11 +28,13 @@
           map for-each fold
           acons
           sort)
-  (import (hoot primitives)
+  (import (only (hoot primitives) %append %inline-wasm)
+          (hoot apply)
           (hoot cond-expand)
           (hoot match)
-          (hoot pairs)
           (hoot numbers)
+          (hoot pairs)
+          (hoot syntax)
           (hoot values))
 
   (define (not x) (if x #f #t))

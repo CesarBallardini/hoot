@@ -81,14 +81,14 @@
           &invalid-syntax make-invalid-syntax-error invalid-syntax-error?
           invalid-syntax-form invalid-syntax-subform)
   (import (hoot syntax)
-    (hoot features)
-    (hoot cond-expand)
-    (hoot errors)
-    (hoot pairs)
-    (hoot lists)
-    (hoot records)
-    (hoot match)
-    (only (hoot primitives) %inline-wasm))
+          (hoot features)
+          (hoot cond-expand)
+          (hoot errors)
+          (hoot pairs)
+          (hoot lists)
+          (hoot records)
+          (hoot match)
+          (only (hoot primitives) %inline-wasm))
 
   (define-record-type &exception
     #:extensible? #t

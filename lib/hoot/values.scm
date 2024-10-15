@@ -23,8 +23,9 @@
   (export call-with-values (rename %values values)
           define-values let-values let*-values)
   (import (only (hoot primitives)
-                %values %call-with-values apply
+                %values %call-with-values
                 %cons %car %cdr)
+          (hoot apply)
           (hoot syntax))
 
   (define-syntax call-with-values

@@ -25,14 +25,18 @@
           bitvector-length
           bitvector-ref
           bitvector-set-bit!)
-  (import (rename (hoot primitives)
+  (import (rename (only (hoot primitives)
+                        %<= %< %- %exact-integer?
+                        %bitvector?
+                        %inline-wasm)
                   (%<= <=)
                   (%< <)
                   (%- -)
                   (%exact-integer? exact-integer?))
-    (hoot errors)
-    (hoot match)
-    (hoot bitwise))
+          (hoot bitwise)
+          (hoot errors)
+          (hoot match)
+          (hoot syntax))
 
   (define (1- x) (- x 1))
 

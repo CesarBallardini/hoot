@@ -72,7 +72,23 @@
           bytevector-slice
           endianness
           native-endianness)
-  (import (rename (hoot primitives)
+  (import (rename (only (hoot primitives)
+                        %null? %car %cdr
+                        %bytevector-length %bytevector?
+                        %bytevector-u8-ref %bytevector-u8-set!
+                        %bytevector-s8-ref %bytevector-s8-set!
+                        %bytevector-u16-native-ref %bytevector-u16-native-set!
+                        %bytevector-s16-native-ref %bytevector-s16-native-set!
+                        %bytevector-u32-native-ref %bytevector-u32-native-set!
+                        %bytevector-s32-native-ref %bytevector-s32-native-set!
+                        %bytevector-u64-native-ref %bytevector-u64-native-set!
+                        %bytevector-s64-native-ref %bytevector-s64-native-set!
+                        %bytevector-ieee-single-native-ref
+                        %bytevector-ieee-single-native-set!
+                        %bytevector-ieee-double-native-ref
+                        %bytevector-ieee-double-native-set!
+                        %inline-wasm
+                        guile:make-bytevector guile:bytevector-copy!)
                   (%null? null?)
                   (%car car)
                   (%cdr cdr))
@@ -80,6 +96,7 @@
           (hoot errors)
           (hoot match)
           (hoot numbers)
+          (hoot syntax)
           (hoot syntax-objects)
           (hoot syntax-error)
           (hoot bitwise))

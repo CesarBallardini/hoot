@@ -22,7 +22,7 @@
 (library (hoot dynamic-wind)
   (export dynamic-wind)
   (import (only (hoot primitives) %dynamic-wind)
-    (hoot syntax))
+          (hoot syntax))
 
   (define (dynamic-wind wind body unwind)
     (%dynamic-wind

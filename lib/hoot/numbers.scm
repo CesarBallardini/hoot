@@ -90,13 +90,24 @@
 
           most-positive-fixnum
           most-negative-fixnum)
-  (import (hoot primitives)
-    (hoot values)
-    (hoot eq)
-    (hoot not)
-    (hoot errors)
-    (hoot match)
-    (hoot bitwise))
+  (import (only (hoot primitives)
+                %+ %- %* %/
+                %< %<= %= %>= %>
+                %exact-integer? %complex? %real? %exact? %inexact? %integer?
+                %rational? %number?
+                %inexact
+                %abs %floor %ceiling %sqrt
+                %quotient %remainder %modulo
+                %sin %cos %tan %asin %acos %atan
+                %inline-wasm)
+          (hoot apply)
+          (hoot bitwise)
+          (hoot eq)
+          (hoot errors)
+          (hoot match)
+          (hoot not)
+          (hoot syntax)
+          (hoot values))
 
   (define (1+ x) (%+ x 1))
   (define (1- x) (%- x 1))

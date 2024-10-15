@@ -23,8 +23,10 @@
   (export symbol?
           symbol->string
           string->symbol)
-  (import (hoot primitives)
-    (hoot errors))
+  (import (only (hoot primitives)
+                %symbol? %string? %string->symbol %symbol->string)
+          (hoot errors)
+          (hoot syntax))
 
   (define (symbol? x) (%symbol? x))
 

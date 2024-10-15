@@ -36,12 +36,17 @@
           vector-for-each
           vector-map
           vector-sort!)
-  (import (hoot primitives)
-          (hoot pairs)
-          (hoot numbers)
-          (hoot lists)
+  (import (only (hoot primitives)
+                %vector? %make-vector %vector
+                %vector-length %vector-ref %vector-set!
+                %inline-wasm)
+          (hoot apply)
           (hoot errors)
+          (hoot lists)
           (hoot match)
+          (hoot numbers)
+          (hoot pairs)
+          (hoot syntax)
           (hoot values))
 
   (define (%generic-vector . args) (list->vector args))

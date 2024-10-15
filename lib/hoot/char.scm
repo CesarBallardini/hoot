@@ -39,16 +39,20 @@
 
           string-upcase
           string-downcase)
-  (import (rename (hoot primitives)
+  (import (rename (only (hoot primitives)
+                        %+ %- %string? %vector-ref %< %<= %= %>= %>
+                        %char->integer %integer->char %char?
+                        %inline-wasm)
                   (%+ +)
                   (%- -)
                   (%string? string?)
                   (%vector-ref vector-ref)
                   (%< <) (%<= <=) (%= =) (%>= >=) (%> >))
-    (hoot bitwise)
-    (hoot match)
-    (hoot bitvectors)
-    (hoot errors))
+          (hoot bitvectors)
+          (hoot bitwise)
+          (hoot errors)
+          (hoot match)
+          (hoot syntax))
 
   (define (char->integer x) (%char->integer x))
   (define (integer->char x) (%integer->char x))
