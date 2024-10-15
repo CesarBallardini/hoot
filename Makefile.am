@@ -90,6 +90,7 @@ TESTS = 					\
   test/test-vectors.scm				\
   test/test-vm.scm				\
   test/test-wasm-assembler.scm			\
+  test/test-weak-vectors.scm			\
   test/test-write.scm				\
   #
 
