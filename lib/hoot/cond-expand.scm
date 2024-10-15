@@ -21,7 +21,10 @@
 
 (library (hoot cond-expand)
   (export cond-expand)
-  (import (hoot features) (hoot primitives))
+  (import (hoot features)
+          (hoot syntax)
+          (only (hoot primitives) %eq? %car %cdr %cons
+                guile:syntax-violation %syntax->datum))
   (define-syntax cond-expand
     (lambda (x)
       (define (has-req? req)
@@ -54,7 +57,7 @@
                        (lp (%cdr features)))))))))
       (syntax-case x (else)
         ((_)
-         (syntax-violation 'cond-expand "Unfulfilled cond-expand" x))
+         (guile:syntax-violation 'cond-expand "Unfulfilled cond-expand" x))
         ((_ (else body ...))
          #'(begin body ...))
         ((_ (req body ...) more-clauses ...)

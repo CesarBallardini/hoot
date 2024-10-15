@@ -21,8 +21,8 @@
 
 (library (srfi srfi-9)
   (export define-record-type)
-  (import (hoot primitives)
-    (prefix (hoot records) hoot:))
+  (import (hoot syntax)
+          (prefix (hoot records) hoot:))
 
   (define-syntax-rule (define-record-type rtd (constructor cfield ...)
                                           predicate

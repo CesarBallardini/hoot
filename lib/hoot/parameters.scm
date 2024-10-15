@@ -21,10 +21,14 @@
 
 (library (hoot parameters)
   (export make-parameter parameter? parameterize)
-  (import (hoot primitives)
-    (hoot cond-expand)
-    (hoot fluids)
-    (hoot errors))
+  (import (hoot cond-expand)
+          (hoot errors)
+          (hoot fluids)
+          (only (hoot primitives)
+                %inline-wasm
+                guile:make-parameter guile:parameter?
+                guile:parameter-fluid guile:parameter-converter)
+          (hoot syntax))
 
   (cond-expand
    (guile-vm

@@ -39,9 +39,19 @@
           (hoot lists)
           (hoot match)
           (hoot numbers)
+          (only (hoot primitives)
+                guile:make-regexp
+                guile:regexp?
+                guile:regexp-exec
+                guile:regexp-match?
+                guile:match:string
+                guile:match:start
+                guile:match:end
+                guile:match:count
+                guile:match:substring)
           (hoot pairs)
-          (hoot primitives)
-          (hoot strings))
+          (hoot strings)
+          (hoot syntax))
 
     (define-external-type <regexp>
       regexp?

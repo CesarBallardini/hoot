@@ -23,14 +23,15 @@
   (export current-dynamic-state
           dynamic-state?
           with-dynamic-state)
-  (import (hoot primitives)
-    (hoot debug)
-    (hoot errors)
-    (hoot lists)
-    (hoot match)
-    (hoot values)
-    (hoot vectors)
-    (hoot numbers))
+  (import (only (hoot primitives) %inline-wasm %with-dynamic-state)
+          (hoot debug)
+          (hoot errors)
+          (hoot lists)
+          (hoot match)
+          (hoot numbers)
+          (hoot syntax)
+          (hoot values)
+          (hoot vectors))
 
   (define (copy-alist alist)
     (match alist

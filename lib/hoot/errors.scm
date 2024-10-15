@@ -36,6 +36,7 @@
           make-invalid-keyword-error
           make-unrecognized-keyword-error
           make-missing-keyword-argument-error
+          make-syntax-violation
 
           raise
           raise-continuable
@@ -48,7 +49,9 @@
           check-index
           check-range
           check-type)
-  (import (hoot primitives))
+  (import (only (hoot primitives) %inline-wasm
+                %raise-exception %exact-integer? %< %<=)
+          (hoot syntax))
 
   (define-syntax-rule (define-error-constructor (name arg ...) global)
     (define (name arg ...)
@@ -86,6 +89,8 @@
     $make-unrecognized-keyword-error)
   (define-error-constructor (make-missing-keyword-argument-error kw)
     $make-missing-keyword-argument-error)
+  (define-error-constructor (make-syntax-violation who message form subform)
+    $make-syntax-violation)
 
   (define (raise exn) (%raise-exception exn))
   (define (raise-continuable exn)

@@ -33,9 +33,10 @@
           (hoot numbers)
           (hoot not)
           (hoot pairs)
-          (hoot primitives)
+          (only (hoot primitives) %inline-wasm %struct-ref %struct-vtable)
           (hoot records)
           (hoot strings)
+          (hoot syntax)
           (hoot values)
           (hoot vectors))
 

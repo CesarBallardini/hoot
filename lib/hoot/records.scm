@@ -39,6 +39,7 @@
           (hoot symbols)
           (hoot syntax)
           (hoot syntax-objects)
+          (hoot syntax-error)
           (hoot values)
           (hoot vectors)
           (hoot errors)

@@ -34,7 +34,10 @@
           caaar cadar caadr caddr cdaar cddar cdadr cdddr
           caaaar caadar caaadr caaddr cadaar caddar cadadr cadddr
           cdaaar cdadar cdaadr cdaddr cddaar cdddar cddadr cddddr)
-  (import (hoot primitives))
+  (import (only (hoot primitives)
+                %null? %pair? %cons %car %cdr %set-car! %set-cdr!)
+          (hoot apply)
+          (hoot syntax))
 
   (define (null? x) (%null? x))
   (define (pair? p) (%pair? p))

@@ -45,17 +45,23 @@
           string-utf8-length
           string->utf8
           utf8->string)
-  (import (hoot primitives)
-    (hoot pairs)
-    (hoot eq)
-    (hoot char)
-    (hoot cond-expand)
-    (hoot lists)
-    (hoot errors)
-    (hoot numbers)
-    (hoot bitwise)
-    (hoot bytevectors)
-    (hoot match))
+  (import (only (hoot primitives)
+                %string? %string-length %string-ref
+                %utf8->string %string->utf8 %string-utf8-length
+                %inline-wasm
+                guile:string->list)
+          (hoot apply)
+          (hoot bitwise)
+          (hoot bytevectors)
+          (hoot char)
+          (hoot cond-expand)
+          (hoot eq)
+          (hoot errors)
+          (hoot lists)
+          (hoot match)
+          (hoot numbers)
+          (hoot pairs)
+          (hoot syntax))
 
   ;; R7RS strings
   (define (string? x) (%string? x))

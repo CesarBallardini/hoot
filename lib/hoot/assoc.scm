@@ -22,12 +22,12 @@
 (library (hoot assoc)
   (export assq assv assoc
           memq memv member)
-  (import (hoot primitives)
-          (hoot eq)
+  (import (hoot eq)
           (hoot equal)
           (hoot lists)
           (hoot not)
-          (hoot pairs))
+          (hoot pairs)
+          (hoot syntax))
 
   (define-syntax-rule (define-member+assoc member assoc compare optarg ...)
     (begin

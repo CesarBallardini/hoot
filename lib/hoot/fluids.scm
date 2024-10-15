@@ -26,8 +26,11 @@
           fluid-set!
           with-fluid*
           with-fluids)
-  (import (hoot primitives)
-          (hoot cond-expand))
+  (import (only (hoot primitives)
+                %inline-wasm %fluid-ref %fluid-set! %with-fluid*
+                guile:make-fluid guile:fluid?)
+          (hoot cond-expand)
+          (hoot syntax))
 
   (cond-expand
    (guile-vm

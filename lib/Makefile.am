@@ -47,6 +47,7 @@ SOURCES = 					\
   hoot/strings.scm				\
   hoot/symbols.scm				\
   hoot/syntax.scm				\
+  hoot/syntax-error.scm				\
   hoot/syntax-objects.scm			\
   hoot/tree-il.scm				\
   hoot/values.scm				\

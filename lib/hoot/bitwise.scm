@@ -21,7 +21,9 @@
 
 (library (hoot bitwise)
   (export logand logior logxor lognot logtest logbit? ash)
-  (import (hoot primitives))
+  (import (hoot syntax)
+          (only (hoot primitives)
+                apply %logand %logior %logxor %logtest %ash))
 
   (define-syntax-rule (define-associative-eta-expansion f %f)
     (define f

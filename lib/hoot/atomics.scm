@@ -25,7 +25,10 @@
           atomic-box-set!
           atomic-box-swap!
           atomic-box-compare-and-swap!)
-  (import (hoot primitives))
+  (import (only (hoot primitives)
+                %make-atomic-box %atomic-box-ref %atomic-box-set!
+                %atomic-box-swap! %atomic-box-compare-and-swap!)
+          (hoot syntax))
 
   (define (make-atomic-box x) (%make-atomic-box x))
   (define (atomic-box-ref x) (%atomic-box-ref x))

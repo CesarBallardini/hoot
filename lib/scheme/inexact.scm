@@ -29,7 +29,7 @@
                   (infinite? %infinite?)
                   (finite? %finite?)
                   (nan? %nan?))
-    (hoot primitives))
+          (hoot syntax))
 
   (define (finite? x)
     (if (real? x)

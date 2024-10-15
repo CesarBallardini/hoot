@@ -24,7 +24,7 @@
   (import (except (scheme base) define-record-type)
     (hoot records)
     (hoot match)
-    (only (hoot primitives) define-syntax-rule))
+    (only (hoot syntax) define-syntax-rule))
 
   ;; promises
   (define-record-type <promise>

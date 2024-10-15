@@ -23,7 +23,8 @@
   (export keyword?
           keyword->symbol
           symbol->keyword)
-  (import (hoot primitives))
+  (import (only (hoot primitives) %keyword? %symbol->keyword %keyword->symbol)
+          (hoot syntax))
 
   (define (keyword? x) (%keyword? x))
   (define (symbol->keyword str) (%symbol->keyword str))

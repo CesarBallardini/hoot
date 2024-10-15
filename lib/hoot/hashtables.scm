@@ -47,7 +47,9 @@
           weak-key-hashtable-ref
           weak-key-hashtable-set!
           weak-key-hashtable-delete!)
-  (import (hoot primitives)
+  (import (only (hoot primitives)
+                %inline-wasm %struct-ref %struct-vtable
+                guile:hashq guile:hashv guile:hash)
           (hoot pairs)
           (hoot numbers)
           (hoot bitwise)
@@ -61,6 +63,7 @@
           (hoot lists)
           (hoot records)
           (hoot strings)
+          (hoot syntax)
           (hoot write)
           (hoot match)
           (hoot errors)

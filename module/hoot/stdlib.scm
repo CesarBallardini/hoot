@@ -4782,6 +4782,8 @@
              ,@maybe-init-proc)
      (global ,@(maybe-import '$make-missing-keyword-argument-error) (mut (ref $proc))
              ,@maybe-init-proc)
+     (global ,@(maybe-import '$make-syntax-violation) (mut (ref $proc))
+             ,@maybe-init-proc)
      (global ,@(maybe-import '$annotate-with-source) (mut (ref $proc))
              ,@maybe-init-proc))))
 

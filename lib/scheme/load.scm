@@ -23,7 +23,7 @@
   (export load)
   (import (scheme base)
     (only (hoot errors) make-unimplemented-error)
-    (only (hoot primitives) define*))
+    (only (hoot syntax) define*))
 
   (define* (load filename #:optional env)
     (raise (make-unimplemented-error 'load))))
