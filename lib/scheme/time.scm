@@ -24,7 +24,7 @@
           current-jiffy
           current-second)
   (import (scheme base)
-    (only (hoot primitives) %inline-wasm))
+          (only (hoot primitives) %inline-wasm))
 
   (define (jiffies-per-second)
     (%inline-wasm

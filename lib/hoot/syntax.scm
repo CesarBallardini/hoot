@@ -20,27 +20,76 @@
 ;;; Code:
 
 (library (hoot syntax)
-  (export _
-          ... => else
-          lambda case-lambda
-          define let let* letrec letrec*
-          or and
-          begin 
-          if cond case when unless
-          do
-          set!
+  (export lambda case-lambda define
+          lambda* case-lambda* define*
+          let letrec letrec*
+          begin if set!
           quote quasiquote unquote unquote-splicing
-          include include-ci
           define-syntax let-syntax letrec-syntax
-          syntax-rules
-
-          include-from-path
-          define-syntax-rule
           syntax-case syntax quasisyntax unsyntax unsyntax-splicing
+          syntax-rules define-syntax-rule
+          _
+          ... => else
+          let*
+          or and
+          cond case when unless
+          do
+          include include-ci include-from-path
           identifier? generate-temporaries free-identifier=? bound-identifier=?
           with-syntax identifier-syntax syntax-local-binding
           procedure-property
           target-runtime
-          gensym
-          lambda* case-lambda* define*)
-  (import (hoot primitives)))
+          gensym)
+  (import (hoot core-syntax)
+          (only (hoot primitives)
+                _
+                ... => else
+                cond case
+                do
+                include include-ci include-from-path
+                identifier? generate-temporaries
+                free-identifier=? bound-identifier=?
+                with-syntax identifier-syntax syntax-local-binding
+                procedure-property
+                target-runtime
+                gensym))
+
+  (define-syntax syntax-rules
+    (lambda (stx)
+      (syntax-case stx ()
+        ((_ (literal ...) ((kw . pat) template) ...)
+         #'(lambda (stx')
+             (syntax-case stx' (literal ...)
+               ((_ . pat) #'template)
+               ...))))))
+
+  (define-syntax define-syntax-rule
+    (syntax-rules ()
+      ((_ (id . pat) template)
+       (define-syntax id
+         (syntax-rules () ((_ . pat) template))))))
+
+  (define-syntax let*
+    (syntax-rules ()
+      ((_ () body0 body ...)
+       (let () body0 body ...))
+      ((_ ((x y) . z) . body)
+       (let ((x y)) (let* z . body)))))
+
+  (define-syntax and
+    (syntax-rules ()
+      ((_) #t)
+      ((_ x) x)
+      ((_ x . y) (if x (and . y) #f))))
+
+  (define-syntax or
+    (syntax-rules ()
+      ((_) #f)
+      ((_ x) x)
+      ((_ x . y) (let ((t x)) (if t t (or . y))))))
+
+  (define-syntax-rule (when test stmt stmt* ...)
+    (if test (let () stmt stmt* ...)))
+
+  (define-syntax-rule (unless test stmt stmt* ...)
+    (if test (if #f #f) (let () stmt stmt* ...))))

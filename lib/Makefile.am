@@ -19,6 +19,7 @@ SOURCES = 					\
   hoot/char.scm					\
   hoot/cond-expand.scm				\
   hoot/control.scm				\
+  hoot/core-syntax.scm				\
   hoot/debug.scm				\
   hoot/dynamic-states.scm			\
   hoot/dynamic-wind.scm				\
