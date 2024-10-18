@@ -15,7 +15,7 @@
 
 ;;; Commentary:
 ;;;
-;;; Records.
+;;; To boldy cons, a symbol no one has seen before.
 ;;;
 ;;; Code:
 

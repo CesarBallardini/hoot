@@ -139,6 +139,7 @@ class WeakTable extends HeapObject { toString() { return "#<weak-table>"; } }
 class Fluid extends HeapObject { toString() { return "#<fluid>"; } }
 class DynamicState extends HeapObject { toString() { return "#<dynamic-state>"; } }
 class Syntax extends HeapObject { toString() { return "#<syntax>"; } }
+class SyntaxTransformer extends HeapObject { toString() { return "#<syntax-transformer>"; } }
 class Port extends HeapObject { toString() { return "#<port>"; } }
 class Struct extends HeapObject { toString() { return "#<struct>"; } }
 
@@ -332,6 +333,7 @@ class Scheme {
             fluid: () => new Fluid(this, scm),
             'dynamic-state': () => new DynamicState(this, scm),
             syntax: () => new Syntax(this, scm),
+            'syntax-transformer': () => new SyntaxTransformer(this, scm),
             port: () => new Port(this, scm),
             struct: () => new Struct(this, scm),
             'extern-ref': () => api.extern_value(scm)

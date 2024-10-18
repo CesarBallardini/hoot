@@ -39,6 +39,7 @@
           (only (hoot records)
                 record? write-record)
           (hoot syntax-objects)
+          (hoot syntax-transformers)
           (hoot pairs)
           (hoot eq)
           (hoot match))
@@ -229,6 +230,12 @@
         (write-char #\space port)
         (write expr port)
         (write-char #\> port)))
+     ((syntax-transformer? x)
+      (write-string "#<syntax-transformer " port)
+      (write (syntax-transformer-type x) port)
+      (write-char #\space port)
+      (write (syntax-transformer-value x) port)
+      (write-char #\> port))
      (else
       (recur "unhandled object :("))))
 

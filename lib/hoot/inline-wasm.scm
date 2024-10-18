@@ -1,4 +1,4 @@
-;;; Gensym
+;;; inline-wasm
 ;;; Copyright (C) 2024 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,7 +15,7 @@
 
 ;;; Commentary:
 ;;;
-;;; Records.
+;;; Inline WebAssembly.
 ;;;
 ;;; Code:
 
