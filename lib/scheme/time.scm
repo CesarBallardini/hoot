@@ -23,8 +23,8 @@
   (export jiffies-per-second
           current-jiffy
           current-second)
-  (import (scheme base)
-          (only (hoot primitives) %inline-wasm))
+  (import (hoot syntax)
+          (hoot inline-wasm))
 
   (define (jiffies-per-second)
     (%inline-wasm

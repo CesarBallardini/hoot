@@ -87,18 +87,17 @@
                         %bytevector-ieee-single-native-set!
                         %bytevector-ieee-double-native-ref
                         %bytevector-ieee-double-native-set!
-                        %inline-wasm
                         guile:make-bytevector guile:bytevector-copy!)
                   (%null? null?)
                   (%car car)
                   (%cdr cdr))
           (hoot cond-expand)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot match)
           (hoot numbers)
           (hoot syntax)
           (hoot syntax-objects)
-          (hoot syntax-error)
           (hoot bitwise))
 
   (define (bytevector? x) (%bytevector? x))

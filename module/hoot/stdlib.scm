@@ -1888,14 +1888,24 @@
                     (br $lp)))
            (local.get $hash))
 
+     (func $string->symbol* (param $str (ref $string))
+           (result (ref $symbol) i32)
+           (local $fresh (ref $symbol))
+           (local $interned (ref $symbol))
+           (local.set $fresh
+                      (struct.new $symbol
+                                  (call $finish-heap-object-hash
+                                        (call $string-hash
+                                              (struct.get $string $str
+                                                          (local.get $str))))
+                                  (local.get $str)))
+           (local.set $interned (call $intern-symbol! (local.get $fresh)))
+           (local.get $interned)
+           (ref.eq (local.get $interned) (local.get $fresh)))
+
      (func $string->symbol (param $str (ref $string)) (result (ref $symbol))
-           (call $intern-symbol!
-                 (struct.new $symbol
-                             (call $finish-heap-object-hash
-                                   (call $string-hash
-                                         (struct.get $string $str
-                                                     (local.get $str))))
-                             (local.get $str))))
+           (call $string->symbol* (local.get $str))
+           (drop))
 
      (global $the-kwtab (ref $hash-table)
              (struct.new $hash-table (i32.const 0) (i32.const 0)

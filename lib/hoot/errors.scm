@@ -49,8 +49,8 @@
           check-index
           check-range
           check-type)
-  (import (only (hoot primitives) %inline-wasm
-                %raise-exception %exact-integer? %< %<=)
+  (import (only (hoot primitives) %raise-exception %exact-integer? %< %<=)
+          (hoot inline-wasm)
           (hoot syntax))
 
   (define-syntax-rule (define-error-constructor (name arg ...) global)

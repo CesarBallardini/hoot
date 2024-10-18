@@ -1910,7 +1910,6 @@
           (hoot syntax)
           (hoot syntax-objects)
           (hoot symbols)
-          (hoot syntax-error)
           (hoot values)
           (hoot vectors)
           (hoot write)

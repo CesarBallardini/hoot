@@ -82,7 +82,7 @@
           current-output-port
           current-error-port)
   (import (only (hoot primitives)
-                %inline-wasm %eof-object? guile:make-void-port
+                %eof-object? guile:make-void-port
                 %the-eof-object)
           (hoot apply)
           (hoot bitwise)
@@ -92,6 +92,7 @@
           (hoot cond-expand)
           (hoot eq)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot lists)
           (hoot match)
           (hoot not)

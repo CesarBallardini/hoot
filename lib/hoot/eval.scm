@@ -34,7 +34,6 @@
           (hoot records)
           (hoot symbols)
           (hoot syntax)
-          (hoot syntax-error)
           (hoot tree-il)
           (hoot values)
           (hoot vectors)

@@ -20,12 +20,16 @@
 ;;; Code:
 
 (library (hoot core-syntax)
-  (export lambda case-lambda define
+  (export _ ... => else
+          lambda case-lambda define
           lambda* case-lambda* define*
-          let letrec letrec*
-          begin if set!
+          let let* letrec letrec*
+          begin if set! or and cond case when unless do
           quote quasiquote unquote unquote-splicing
           define-syntax let-syntax letrec-syntax
-          syntax-case syntax quasisyntax unsyntax unsyntax-splicing)
+          syntax-rules syntax-error define-syntax-rule
+          syntax-case syntax quasisyntax unsyntax unsyntax-splicing
+          with-syntax identifier-syntax
+          include include-ci include-from-path)
   (import (hoot primitives)))
 

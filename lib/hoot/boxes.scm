@@ -24,8 +24,8 @@
           make-box
           box-ref
           box-set!)
-  (import (only (hoot primitives)
-                %inline-wasm %make-box %box-ref %box-set!)
+  (import (only (hoot primitives) %make-box %box-ref %box-set!)
+          (hoot inline-wasm)
           (hoot syntax))
 
   (define (box? x)

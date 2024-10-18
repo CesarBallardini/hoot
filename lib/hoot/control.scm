@@ -32,9 +32,10 @@
           call/cc)
   (import (hoot apply)
           (hoot cond-expand)
+          (hoot inline-wasm)
           (hoot parameters)
           (rename (only (hoot primitives)
-                        %cons %inline-wasm %abort-to-prompt
+                        %cons %abort-to-prompt
                         %call-with-prompt)
                   (%abort-to-prompt abort-to-prompt))
           (hoot syntax)

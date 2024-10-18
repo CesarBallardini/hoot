@@ -283,7 +283,6 @@
           (hoot match)
           (hoot strings)
           (hoot symbols)
-          (hoot syntax-error)
           (hoot write)
           (hoot values)
           (hoot vectors)

@@ -22,9 +22,10 @@
 
 (library (hoot procedures)
   (export procedure? procedure-name)
-  (import (only (hoot primitives) %inline-wasm %procedure?)
+  (import (only (hoot primitives) %procedure?)
           (hoot cond-expand)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot syntax))
 
   (define (procedure? x) (%procedure? x))

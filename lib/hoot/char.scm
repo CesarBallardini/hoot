@@ -41,8 +41,7 @@
           string-downcase)
   (import (rename (only (hoot primitives)
                         %+ %- %string? %vector-ref %< %<= %= %>= %>
-                        %char->integer %integer->char %char?
-                        %inline-wasm)
+                        %char->integer %integer->char %char?)
                   (%+ +)
                   (%- -)
                   (%string? string?)
@@ -51,6 +50,7 @@
           (hoot bitvectors)
           (hoot bitwise)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot match)
           (hoot syntax))
 

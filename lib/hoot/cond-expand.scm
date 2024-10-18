@@ -24,7 +24,7 @@
   (import (hoot features)
           (hoot syntax)
           (only (hoot primitives) %eq? %car %cdr %cons
-                guile:syntax-violation %syntax->datum))
+                %syntax->datum target-runtime))
   (define-syntax cond-expand
     (lambda (x)
       (define (has-req? req)
