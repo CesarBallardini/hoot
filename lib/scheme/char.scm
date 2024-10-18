@@ -42,9 +42,8 @@
           string-downcase
           string-foldcase
           string-upcase)
-  (import (only (hoot primitives)
-                include-from-path
-                %inline-wasm)
+  (import (only (hoot syntax) include-from-path)
+          (hoot inline-wasm)
           (scheme base)
           (hoot bitwise)
           (only (hoot numbers) 1+)

@@ -84,11 +84,11 @@
           (hoot features)
           (hoot cond-expand)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot pairs)
           (hoot lists)
           (hoot records)
-          (hoot match)
-          (only (hoot primitives) %inline-wasm))
+          (hoot match))
 
   (define-record-type &exception
     #:extensible? #t

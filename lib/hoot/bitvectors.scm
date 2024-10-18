@@ -27,14 +27,14 @@
           bitvector-set-bit!)
   (import (rename (only (hoot primitives)
                         %<= %< %- %exact-integer?
-                        %bitvector?
-                        %inline-wasm)
+                        %bitvector?)
                   (%<= <=)
                   (%< <)
                   (%- -)
                   (%exact-integer? exact-integer?))
           (hoot bitwise)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot match)
           (hoot syntax))
 

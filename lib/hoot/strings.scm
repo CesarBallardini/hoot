@@ -48,7 +48,6 @@
   (import (only (hoot primitives)
                 %string? %string-length %string-ref
                 %utf8->string %string->utf8 %string-utf8-length
-                %inline-wasm
                 guile:string->list)
           (hoot apply)
           (hoot bitwise)
@@ -57,6 +56,7 @@
           (hoot cond-expand)
           (hoot eq)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot lists)
           (hoot match)
           (hoot numbers)

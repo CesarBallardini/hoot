@@ -21,7 +21,8 @@
 
 (library (hoot debug)
   (export dprint pk backtrace)
-  (import (only (hoot primitives) %inline-wasm %+ %- %<=)
+  (import (only (hoot primitives) %+ %- %<=)
+          (hoot inline-wasm)
           (hoot match)
           (hoot syntax))
 

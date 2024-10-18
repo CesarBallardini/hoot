@@ -32,7 +32,7 @@
           with-input-from-file
           with-output-to-file)
   (import (scheme base)
-          (only (hoot primitives) %inline-wasm)
+          (hoot inline-wasm)
           (only (hoot ports) make-port)
           (only (hoot errors) assert make-unimplemented-error)
           (hoot match))

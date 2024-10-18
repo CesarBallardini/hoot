@@ -20,6 +20,8 @@ SOURCES = 					\
   hoot/cond-expand.scm				\
   hoot/control.scm				\
   hoot/core-syntax.scm				\
+  hoot/core-syntax-helpers.scm			\
+  hoot/cross-compilation.scm			\
   hoot/debug.scm				\
   hoot/dynamic-states.scm			\
   hoot/dynamic-wind.scm				\
@@ -31,7 +33,9 @@ SOURCES = 					\
   hoot/exceptions.scm				\
   hoot/ffi.scm					\
   hoot/fluids.scm				\
+  hoot/gensym.scm				\
   hoot/hashtables.scm				\
+  hoot/inline-wasm.scm				\
   hoot/interaction-environment.scm		\
   hoot/keywords.scm				\
   hoot/lists.scm				\
@@ -48,7 +52,6 @@ SOURCES = 					\
   hoot/strings.scm				\
   hoot/symbols.scm				\
   hoot/syntax.scm				\
-  hoot/syntax-error.scm				\
   hoot/syntax-objects.scm			\
   hoot/tree-il.scm				\
   hoot/values.scm				\

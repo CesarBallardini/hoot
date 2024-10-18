@@ -24,8 +24,8 @@
                 #:select (%struct?
                           %struct-set!
                           guile:struct-vtable?
-                          guile:vtable-index-printer
-                          %inline-wasm))
+                          guile:vtable-index-printer))
+  #:use-module (hoot inline-wasm)
   #:export (set-record-type-printer!))
 
 (define (vtable? x)

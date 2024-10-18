@@ -25,21 +25,22 @@
           record?
           write-record)
   (import (only (hoot primitives)
-                %inline-wasm %struct? %make-struct %struct-vtable
+                %struct? %make-struct %struct-vtable
                 %struct-ref %struct-set! %eq?
-                guile:make-record-type guile:record-type-parents)
+                guile:make-record-type guile:record-type-parents
+                procedure-property)
           (hoot cond-expand)
           (hoot apply)
           (hoot pairs)
           (hoot numbers)
           (hoot eq)
+          (hoot inline-wasm)
           (hoot ports)
           (hoot lists)
           (hoot keywords)
           (hoot symbols)
           (hoot syntax)
           (hoot syntax-objects)
-          (hoot syntax-error)
           (hoot values)
           (hoot vectors)
           (hoot errors)

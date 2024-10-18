@@ -27,13 +27,13 @@
           weak-vector-ref
           weak-vector-set!
           weak-vector-length)
-  (import (hoot lists)
+  (import (hoot inline-wasm)
+          (hoot lists)
           (hoot match)
           (hoot numbers)
           (hoot not)
           (hoot pairs)
           (hoot ports)
-          (only (hoot primitives) %inline-wasm)
           (hoot records)
           (hoot syntax)
           (hoot vectors)

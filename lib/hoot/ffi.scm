@@ -28,10 +28,11 @@
           define-external-type
           define-foreign)
   (import (hoot cond-expand)
-          (only (hoot primitives) %inline-wasm %wasm-import)
+          (hoot inline-wasm)
           (hoot not)
           (hoot procedures)
           (hoot strings)
+          (hoot gensym)
           (hoot errors)
           (hoot eq)
           (hoot syntax)

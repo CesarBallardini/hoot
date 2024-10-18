@@ -38,10 +38,10 @@
           vector-sort!)
   (import (only (hoot primitives)
                 %vector? %make-vector %vector
-                %vector-length %vector-ref %vector-set!
-                %inline-wasm)
+                %vector-length %vector-ref %vector-set!)
           (hoot apply)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot lists)
           (hoot match)
           (hoot numbers)

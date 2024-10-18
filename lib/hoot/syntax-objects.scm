@@ -36,8 +36,8 @@
                 guile:syntax-sourcev
                 guile:make-syntax
                 %datum->syntax
-                %syntax->datum
-                %inline-wasm)
+                %syntax->datum)
+          (hoot inline-wasm)
           (hoot syntax)
           (hoot errors)
           (hoot eq)

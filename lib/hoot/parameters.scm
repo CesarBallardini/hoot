@@ -24,8 +24,8 @@
   (import (hoot cond-expand)
           (hoot errors)
           (hoot fluids)
+          (hoot inline-wasm)
           (only (hoot primitives)
-                %inline-wasm
                 guile:make-parameter guile:parameter?
                 guile:parameter-fluid guile:parameter-converter)
           (hoot syntax))

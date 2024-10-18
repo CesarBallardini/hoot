@@ -48,7 +48,7 @@
           weak-key-hashtable-set!
           weak-key-hashtable-delete!)
   (import (only (hoot primitives)
-                %inline-wasm %struct-ref %struct-vtable
+                %struct-ref %struct-vtable
                 guile:hashq guile:hashv guile:hash)
           (hoot pairs)
           (hoot numbers)
@@ -57,6 +57,7 @@
           (hoot bytevectors)
           (hoot eq)
           (hoot equal)
+          (hoot inline-wasm)
           (hoot procedures)
           (hoot values)
           (hoot vectors)

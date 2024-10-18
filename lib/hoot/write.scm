@@ -23,8 +23,8 @@
   (export number->string
           display write write-shared write-simple)
   (import (hoot syntax)
-          (only (hoot primitives) %inline-wasm)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot bitwise)
           (hoot bitvectors)
           (hoot bytevectors)

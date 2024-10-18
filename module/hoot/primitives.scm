@@ -29,10 +29,11 @@
                 #:select
                 (canonicalize-path
                  search-path
+                 define-syntax-rule
                  syntax-case syntax quasisyntax unsyntax unsyntax-splicing
                  syntax->datum datum->syntax identifier?
                  generate-temporaries free-identifier=? bound-identifier=?
-                 with-syntax identifier-syntax
+                 with-syntax identifier-syntax make-variable-transformer
                  syntax-violation procedure-property
                  lambda* case-lambda* define*
 
@@ -119,6 +120,7 @@
                  quote quasiquote unquote unquote-splicing
                  include include-ci
                  define-syntax let-syntax letrec-syntax
+                 syntax-rules syntax-error
                  guard
 
                  ;; R7RS control
@@ -207,14 +209,16 @@
    _
    ... => else
    lambda case-lambda
-   define let letrec letrec*
+   define let let* letrec letrec*
+   or and
    begin
-   if cond case
+   if cond case when unless
    do
    set!
    quote quasiquote unquote unquote-splicing
    include include-ci
    define-syntax let-syntax letrec-syntax
+   syntax-rules syntax-error
    ;; FIXME: These two need Hoot support.
    ;; guard
 
@@ -225,12 +229,13 @@
    ;; `apply`, `abort-to-prompt`, and `values`.
 
    ;; Guile syntax extensions
+   define-syntax-rule
    syntax-case syntax quasisyntax unsyntax unsyntax-splicing
    (syntax->datum . %syntax->datum)
    (datum->syntax . %datum->syntax)
    identifier? generate-temporaries free-identifier=? bound-identifier=?
-   with-syntax identifier-syntax syntax-local-binding
-   (syntax-violation . guile:syntax-violation) procedure-property
+   with-syntax identifier-syntax make-variable-transformer
+   syntax-local-binding syntax-violation procedure-property
    target-runtime
    gensym
    lambda* case-lambda* define*

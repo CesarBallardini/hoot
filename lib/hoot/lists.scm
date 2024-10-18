@@ -28,9 +28,10 @@
           map for-each fold
           acons
           sort)
-  (import (only (hoot primitives) %append %inline-wasm)
+  (import (only (hoot primitives) %append)
           (hoot apply)
           (hoot cond-expand)
+          (hoot inline-wasm)
           (hoot match)
           (hoot numbers)
           (hoot pairs)

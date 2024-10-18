@@ -23,9 +23,10 @@
   (export current-dynamic-state
           dynamic-state?
           with-dynamic-state)
-  (import (only (hoot primitives) %inline-wasm %with-dynamic-state)
+  (import (only (hoot primitives) %with-dynamic-state)
           (hoot debug)
           (hoot errors)
+          (hoot inline-wasm)
           (hoot lists)
           (hoot match)
           (hoot numbers)
