@@ -32,6 +32,7 @@ SOURCES = 					\
   hoot/eval.scm					\
   hoot/exceptions.scm				\
   hoot/ffi.scm					\
+  hoot/finalization.scm				\
   hoot/fluids.scm				\
   hoot/gensym.scm				\
   hoot/hashtables.scm				\

@@ -59,6 +59,7 @@ TESTS = 					\
   test/test-fibers-streams.scm			\
   test/test-fibers-timers.scm			\
   test/test-fibers-waiter-queue.scm		\
+  test/test-finalization.scm			\
   test/test-flonums.scm				\
   test/test-fluids.scm				\
   test/test-fractions.scm			\

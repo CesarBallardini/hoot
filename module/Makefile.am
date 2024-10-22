@@ -34,6 +34,7 @@ SOURCES = 					\
   hoot/binary-heap.scm				\
   hoot/scheduler.scm				\
   hoot/promises.scm				\
+  hoot/finalization.scm				\
   hoot/reflect.scm				\
   hoot/repl.scm					\
   hoot/web-server.scm				\
