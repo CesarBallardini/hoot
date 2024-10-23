@@ -844,11 +844,89 @@
            (func (export "main") (result f32)
                  (f32.max (f32.const 0.5) (f32.const 1.5)))))
 
-(test-vm "f32.copysign"
-         -1.5
+(test-vm "f32.copysign +42.0, +inf.0"
+         +42.0
          '(module
            (func (export "main") (result f32)
-                 (f32.copysign (f32.const 1.5) (f32.const -2.0)))))
+                 (f32.copysign (f32.const +42.0) (f32.const +inf.0)))))
+
+(test-vm "f32.copysign -42.0, +inf.0"
+         +42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const -42.0) (f32.const +inf.0)))))
+
+(test-vm "f32.copysign +42.0, -inf.0"
+         -42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const +42.0) (f32.const -inf.0)))))
+
+(test-vm "f32.copysign -42.0, -inf.0"
+         -42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const -42.0) (f32.const -inf.0)))))
+
+(test-vm "f32.copysign +42.0, +nan.0"
+         +42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const +42.0) (f32.const +nan.0)))))
+
+(test-vm "f32.copysign -42.0, +nan.0"
+         42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const -42.0) (f32.const +nan.0)))))
+
+(test-vm "f32.copysign +42.0, +0.0"
+         42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const +42.0) (f32.const +0.0)))))
+
+(test-vm "f32.copysign -42.0, +0.0"
+         +42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const -42.0) (f32.const +0.0)))))
+
+(test-vm "f32.copysign +42.0, -0.0"
+         -42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const +42.0) (f32.const -0.0)))))
+
+(test-vm "f32.copysign -42.0, -0.0"
+         -42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const -42.0) (f32.const -0.0)))))
+
+(test-vm "f32.copysign +42.0, +3.14"
+         +42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const +42.0) (f32.const +3.14)))))
+
+(test-vm "f32.copysign -42.0, +3.14"
+         +42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const -42.0) (f32.const +3.14)))))
+
+(test-vm "f32.copysign +42.0, -3.14"
+         -42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const +42.0) (f32.const -3.14)))))
+
+(test-vm "f32.copysign -42.0, -3.14"
+         -42.0
+         '(module
+           (func (export "main") (result f32)
+                 (f32.copysign (f32.const -42.0) (f32.const -3.14)))))
 
 (test-vm "f32.convert_i32_s"
          -42.0
@@ -1036,11 +1114,89 @@
            (func (export "main") (result f64)
                  (f64.max (f64.const 0.5) (f64.const 1.5)))))
 
-(test-vm "f64.copysign"
-         -1.5
+(test-vm "f64.copysign +42.0, +inf.0"
+         +42.0
          '(module
            (func (export "main") (result f64)
-                 (f64.copysign (f64.const 1.5) (f64.const -2.0)))))
+                 (f64.copysign (f64.const +42.0) (f64.const +inf.0)))))
+
+(test-vm "f64.copysign -42.0, +inf.0"
+         +42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const -42.0) (f64.const +inf.0)))))
+
+(test-vm "f64.copysign +42.0, -inf.0"
+         -42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const +42.0) (f64.const -inf.0)))))
+
+(test-vm "f64.copysign -42.0, -inf.0"
+         -42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const -42.0) (f64.const -inf.0)))))
+
+(test-vm "f64.copysign +42.0, +nan.0"
+         +42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const +42.0) (f64.const +nan.0)))))
+
+(test-vm "f64.copysign -42.0, +nan.0"
+         42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const -42.0) (f64.const +nan.0)))))
+
+(test-vm "f64.copysign +42.0, +0.0"
+         42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const +42.0) (f64.const +0.0)))))
+
+(test-vm "f64.copysign -42.0, +0.0"
+         +42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const -42.0) (f64.const +0.0)))))
+
+(test-vm "f64.copysign +42.0, -0.0"
+         -42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const +42.0) (f64.const -0.0)))))
+
+(test-vm "f64.copysign -42.0, -0.0"
+         -42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const -42.0) (f64.const -0.0)))))
+
+(test-vm "f64.copysign +42.0, +3.14"
+         +42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const +42.0) (f64.const +3.14)))))
+
+(test-vm "f64.copysign -42.0, +3.14"
+         +42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const -42.0) (f64.const +3.14)))))
+
+(test-vm "f64.copysign +42.0, -3.14"
+         -42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const +42.0) (f64.const -3.14)))))
+
+(test-vm "f64.copysign -42.0, -3.14"
+         -42.0
+         '(module
+           (func (export "main") (result f64)
+                 (f64.copysign (f64.const -42.0) (f64.const -3.14)))))
 
 (test-vm "f64.convert_i32_s"
          -42.0
