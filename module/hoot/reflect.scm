@@ -23,6 +23,7 @@
 (define-module (hoot reflect)
   #:use-module (hoot compile)
   #:use-module (hoot config)
+  #:use-module (hoot finalization)
   #:use-module (hoot promises)
   #:use-module (hoot scheduler)
   #:use-module (ice-9 match)
@@ -824,6 +825,12 @@
 (define (code-source code)
   (code-meta code "%instance-code-source" (lambda () (values #f 0 0))))
 
+(define *finalization-registries* (make-weak-key-hash-table))
+(define (poll-finalization-registries!)
+  (hash-for-each (lambda (registry _)
+                   (poll-finalization-registry! registry))
+                 *finalization-registries*))
+
 (define* (hoot-instantiate scheme-wasm #:optional (imports '())
                            (reflector (force reflect-wasm)))
   (define (debug-str str)
@@ -844,12 +851,28 @@
   (define ffi-imports
     `(("ffi" .
        (("procedure_to_extern" . ,procedure->extern)))))
+  (define (make-finalization-registry* proc)
+    (let ((registry (make-finalization-registry proc)))
+      (hashq-set! *finalization-registries* registry #t)
+      registry))
+  (define* (finalization-registry-register!* registry obj held-value
+                                             #:optional unregister-token)
+    (finalization-registry-register! registry obj
+                                     (wasm->guile reflector held-value)
+                                     unregister-token))
+  (define finalization-imports
+    `(("finalization" .
+       (("make_finalization_registry" . ,make-finalization-registry)
+        ("finalization_registry_register" . ,finalization-registry-register!*)
+        ("finalization_registry_register_with_token" . ,finalization-registry-register!*)
+        ("finalization_registry_unregister" . ,finalization-registry-unregister!)))))
   (define (instantiate wasm abi-imports)
     (instantiate-wasm (validate-wasm wasm)
                       #:imports (append imports
                                         abi-imports
                                         debug-imports
-                                        ffi-imports)))
+                                        ffi-imports
+                                        finalization-imports)))
   (define (instantiate-module)
     ;; You can either pass an existing reflector and import its ABI, or
     ;; pass a parsed reflection WASM module and create a new reflector.
@@ -893,9 +916,9 @@
 
 (define (hoot-call-async reflector f args)
   (let ((scheduler (make-scheduler (%clock-current-jiffy (current-clock)))))
-    ;; Simple event loop that ticks the scheduler until either the
-    ;; promise is resolved/rejected or there are no tasks in the
-    ;; scheduler.
+    ;; Simple event loop that ticks the scheduler and polls all of the
+    ;; live finalization registries until either the promise is
+    ;; resolved/rejected or there are no tasks in the scheduler.
     (define (await promise)
       (define done? #f)
       (define results #f)
@@ -919,6 +942,7 @@
            (make-exception-with-message "awaited promise unresolved")))
          (else
           (scheduler-tick! scheduler)
+          (poll-finalization-registries!)
           (lp)))))
     (parameterize ((current-scheduler scheduler))
       (await

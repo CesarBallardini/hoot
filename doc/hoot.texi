@@ -1180,6 +1180,7 @@ extensions.
 * Foreign function interface::    Call host functions from Scheme.
 * Evaluation::                    Interpret Scheme programs at runtime.
 * Fibers::                        Lightweight concurrency.
+* Finalization::                  Finalization registries.
 @end menu
 
 @node Boxes
@@ -2343,6 +2344,73 @@ obtained by calling a Scheme procedure asynchronously from the host.
 See the @code{Procedure.call_async} method in @ref{JavaScript API
 reference} and the @code{hoot-apply-async} procedure in
 @ref{Reflection} for more information on asynchronous procedure calls.
+@end deffn
+
+@node Finalization
+@section Finalization
+
+The @code{(hoot finalization)} module provides an interface for the
+JavaScript
+@url{https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/FinalizationRegistry,FinalizationRegistry}
+class, which notifies user code when a registered object has been
+garbage collected.  Finalization registries are quite different from
+Guile's @inlinefmtifelse{html,
+@url{https://www.gnu.org/software/guile/manual/html_node/Guardians.html,
+guardians}, @ref{Guardians,,,Guile Reference}}:
+
+@itemize
+@item
+Guardians return references to the objects they have protected from
+garbage collection.  Finalization registries @emph{do not} protect
+objects from garbage collection at all.  Instead, when a registered
+object is garbage collected, the finalization registry passes along a
+user-specified ``held value''.  A held value @emph{cannot} be a
+reference to the object being registered for finalization.
+
+@item
+Guardians are polled, whereas finalization registries use an
+asynchronous callback function.
+
+@item
+Finalization registries allow objects to be unregistered, whereas
+objects cannot be removed from a guardian once they have been added.
+
+@end itemize
+
+The following contrived example will print ``hey'' when the registered
+object is garbage collected:
+
+@lisp
+(define (cleanup x)
+  (display x)
+  (newline))
+(define registry (make-finalization-registry cleanup))
+(finalization-registry-register! registry (list 'garbage) 'hey)
+@end lisp
+
+@deffn {Procedure} make-finalization-registry cleanup
+Return a new finalization registry that will call @var{cleanup} (a
+procedure of one argument) whenever a registered object is garbage
+collected.
+@end deffn
+
+@deffn {Procedure} finalization-registry? obj
+Return @var{#t} if @var{obj} is a finalization registry.
+@end deffn
+
+@deffn {Procedure} finalization-registry-register! registry target held-value [unregister-token]
+Register @var{target} with @var{registry}.  When @var{target} is
+garbage collected, the cleanup callback will receive @var{held-value}.
+@var{held-value} @emph{cannot} be @code{eq?} to @var{target}.
+
+If @var{unregister-token} is specified and not @code{#f} then this
+token can be used to unregister @var{target} later.
+@end deffn
+
+@deffn {Procedure} finalization-registry-unregister! registry unregister-token
+Unregister the objects associated with @var{unregister-token} from
+@var{registry}.  Return @var{#t} if at least one object was
+unregistered this way.
 @end deffn
 
 @node Toolchain reference
