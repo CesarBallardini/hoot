@@ -1226,7 +1226,6 @@
     string-for-each-index
     string-hash
     string-hash-ci
-    string-index-right
     string-map!
     string-normalize-nfc
     string-normalize-nfd
@@ -1239,7 +1238,6 @@
     string-replace
     string-reverse
     string-reverse!
-    string-rindex
     string-skip
     string-skip-right
     string-suffix-length
@@ -1801,6 +1799,7 @@
           string-fill!
           string-for-each
           string-index
+          string-index-right
           string-join
           string-length
           string-map
@@ -1809,6 +1808,7 @@
           string-prefix?
           string-pad
           string-ref
+          string-rindex
           string-set!
           string-split
           string-suffix-ci?
@@ -2291,8 +2291,16 @@
                (sl (string->list (substring s start end))))
         (match sl
           (() #f)
-          ((c . rest)
-           (if (char-pred c) i (lp (1+ i) rest)))))))
+          (((? char-pred) . rest) (+ start i))
+          ((c . rest) (lp (1+ i) rest))))))
+
+  (define* (string-rindex s char-pred #:optional
+                          (start 0) (end (string-length s)))
+    (let ((i (string-index (string-reverse (substring s start end))
+                           char-pred)))
+      (and i (- end i 1))))
+
+  (define string-index-right string-rindex)
 
   (define (%string-prefix? s1 s2 start1 end1 start2 end2 string-equal?)
     (let ((k (- end1 start1)))

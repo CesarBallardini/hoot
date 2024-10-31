@@ -49,12 +49,24 @@
 ;;            "ululululul")
 
 (with-additional-imports
-    ((only (guile) string-index string-prefix? string-prefix-ci?
+    ((only (guile) string-index string-rindex
+           string-prefix? string-prefix-ci?
            string-suffix? string-suffix-ci?))
 
   (test-call "2" (lambda (str c) (string-index str c)) "fox" #\x)
   (test-call "2" (lambda (str c) (string-index str c)) "fox"
              (lambda (c) (char=? c #\x)))
+  (test-call "2" (lambda (str c start) (string-index str c start)) "fox" #\x 1)
+  (test-call "1" (lambda (str c start end) (string-index str c start end))
+             "fox" #\o 0 2)
+
+  (test-call "3" (lambda (str c) (string-rindex str c)) "foxx" #\x)
+  (test-call "3" (lambda (str c) (string-rindex str c)) "foxx"
+             (lambda (c) (char=? c #\x)))
+  (test-call "3" (lambda (str c start) (string-rindex str c start))
+             "foxx" #\x 1)
+  (test-call "3" (lambda (str c start end) (string-rindex str c start end))
+             "foxx" #\x 1 4)
 
   (test-call "#t" (lambda (str1 str2) (string-prefix? str1 str2)) "fo" "fox")
   (test-call "#t" (lambda (str1 str2 start1 end1 start2 end2)
