@@ -2222,6 +2222,7 @@
   (define (string-split str char-pred)
     (let ((char-pred (match char-pred
                        ((? char? a) (lambda (b) (char=? a b)))
+                       ((? char-set? cs) (lambda (c) (char-set-contains? cs c)))
                        ((? procedure?) char-pred))))
       (call-with-input-string str
         (lambda (port)
@@ -2286,6 +2287,7 @@
     (let ((char-pred
            (match char-pred
              ((? char?) (lambda (c) (char=? c char-pred)))
+             ((? char-set? cs) (lambda (c) (char-set-contains? cs c)))
              ((? procedure?) char-pred))))
       (let lp ((i 0)
                (sl (string->list (substring s start end))))

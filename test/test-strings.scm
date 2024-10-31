@@ -49,13 +49,16 @@
 ;;            "ululululul")
 
 (with-additional-imports
-    ((only (guile) string-index string-rindex
+    ((only (guile) char-set:lower-case
+           string-index string-rindex
            string-prefix? string-prefix-ci?
            string-suffix? string-suffix-ci?))
 
   (test-call "2" (lambda (str c) (string-index str c)) "fox" #\x)
   (test-call "2" (lambda (str c) (string-index str c)) "fox"
              (lambda (c) (char=? c #\x)))
+  (test-call "0" (lambda (str) (string-index str char-set:lower-case))
+             "fox")
   (test-call "2" (lambda (str c start) (string-index str c start)) "fox" #\x 1)
   (test-call "1" (lambda (str c start end) (string-index str c start end))
              "fox" #\o 0 2)
