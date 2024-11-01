@@ -1909,7 +1909,8 @@
           (only (hoot read) read string->number)
           (hoot records)
           (hoot regexps)
-          (hoot strings)
+          (except (hoot strings) substring)
+          (prefix (only (hoot strings) substring) hoot:)
           (hoot syntax)
           (hoot syntax-objects)
           (hoot symbols)
@@ -2262,6 +2263,9 @@
           (match strs
             (() '())
             ((str . rest) (cons* str delimiter (lp rest)))))))))
+
+  (define* (substring str start #:optional (end (string-length str)))
+    (hoot:substring str start end))
 
   (define substring/shared substring)
 
