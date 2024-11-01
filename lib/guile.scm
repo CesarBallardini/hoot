@@ -1236,7 +1236,6 @@
     string-prefix-length
     string-prefix-length-ci
     string-replace
-    string-reverse
     string-reverse!
     string-skip
     string-skip-right
@@ -1805,6 +1804,7 @@
           string-prefix?
           string-pad
           string-ref
+          string-reverse
           string-rindex
           string-trim
           string-trim-both
@@ -2339,6 +2339,17 @@
                               (start1 0) (end1 (string-length s1))
                               (start2 0) (end2 (string-length s2)))
     (%string-suffix? s1 s2 start1 end1 start2 end2 string-ci=?))
+
+  (define* (string-reverse str #:optional (start 0) (end (string-length str)))
+    (let ((pre (substring str 0 start))
+          (post (substring str end (string-length str))))
+      (string-append
+       pre
+       (list->string
+        (reverse
+         (string->list
+          (substring str start end))))
+       post)))
 
   (define (%string-trim sl char-pred)
     (let ((char-pred

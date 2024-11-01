@@ -52,6 +52,7 @@
     ((only (guile) char-set:lower-case
            string-index string-rindex
            string-prefix? string-prefix-ci?
+           string-reverse
            string-suffix? string-suffix-ci?
            string-trim string-trim-right string-trim-both))
 
@@ -90,6 +91,10 @@
   (test-call "#f" (lambda (str1 str2 start1 end1 start2 end2)
                     (string-prefix-ci? str1 str2 start1 end1 start2 end2))
              "bIrD" "BiRdIe" 1 3 2 4)
+
+  (test-call "\"esrever\"" (lambda (str) (string-reverse str)) "reverse")
+  (test-call "\"rerevse\"" (lambda (str start end) (string-reverse str start end))
+             "reverse" 2 5)
 
   (test-call "#t" (lambda (str1 str2) (string-suffix? str1 str2)) "ox" "fox")
   (test-call "#t" (lambda (str1 str2 start1 end1 start2 end2)
