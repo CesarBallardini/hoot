@@ -1248,9 +1248,6 @@
     string-titlecase
     string-titlecase!
     string-tokenize
-    string-trim
-    string-trim-both
-    string-trim-right
     string-unfold
     string-unfold-right
     string-upcase!
@@ -1809,6 +1806,9 @@
           string-pad
           string-ref
           string-rindex
+          string-trim
+          string-trim-both
+          string-trim-right
           string-set!
           string-split
           string-suffix-ci?
@@ -2335,6 +2335,38 @@
                               (start1 0) (end1 (string-length s1))
                               (start2 0) (end2 (string-length s2)))
     (%string-suffix? s1 s2 start1 end1 start2 end2 string-ci=?))
+
+  (define (%string-trim sl char-pred)
+    (let ((char-pred
+           (match char-pred
+             ((? char?) (lambda (c) (char=? c char-pred)))
+             ((? char-set? cs) (lambda (c) (char-set-contains? cs c)))
+             ((? procedure?) char-pred))))
+      (let lp ((sl sl))
+        (match sl
+          (() "")
+          (((? char-pred c) . rest) (lp rest))
+          (_ sl)))))
+
+  (define* (string-trim s #:optional
+                        (char-pred char-set:whitespace)
+                        (start 0) (end (string-length s)))
+    (list->string
+     (%string-trim (string->list (substring s start end))
+                   char-pred)))
+
+  (define* (string-trim-right s #:optional
+                              (char-pred char-set:whitespace)
+                              (start 0) (end (string-length s)))
+    (list->string
+     (reverse
+      (%string-trim (reverse (string->list (substring s start end)))
+                    char-pred))))
+
+  (define* (string-trim-both s #:optional
+                             (char-pred char-set:whitespace)
+                             (start 0) (end (string-length s)))
+    (string-trim-right (string-trim s char-pred start end) char-pred))
 
   (define (string-capitalize str)
     (raise (make-unimplemented-error 'string-capitalize)))

@@ -52,7 +52,8 @@
     ((only (guile) char-set:lower-case
            string-index string-rindex
            string-prefix? string-prefix-ci?
-           string-suffix? string-suffix-ci?))
+           string-suffix? string-suffix-ci?
+           string-trim string-trim-right string-trim-both))
 
   (test-call "2" (lambda (str c) (string-index str c)) "fox" #\x)
   (test-call "2" (lambda (str c) (string-index str c)) "fox"
@@ -107,7 +108,11 @@
   (test-call "#f" (lambda (str1 str2) (string-suffix-ci? str1 str2)) "oF" "FoX")
   (test-call "#f" (lambda (str1 str2 start1 end1 start2 end2)
                     (string-suffix-ci? str1 str2 start1 end1 start2 end2))
-             "IrDi" "BiRdIe" 1 3 1 5))
+             "IrDi" "BiRdIe" 1 3 1 5)
+
+  (test-call "\"fox  \"" (lambda (str) (string-trim str)) "  fox  ")
+  (test-call "\"  fox\"" (lambda (str) (string-trim-right str)) "  fox  ")
+  (test-call "\"fox\"" (lambda (str) (string-trim-both str)) "  fox  "))
 
 ;; String mutation
 (with-additional-imports
