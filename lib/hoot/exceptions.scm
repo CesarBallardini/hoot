@@ -84,10 +84,14 @@
           (hoot features)
           (hoot cond-expand)
           (hoot errors)
+          (hoot eq)
           (hoot inline-wasm)
           (hoot pairs)
           (hoot lists)
+          (hoot values)
           (hoot records)
+          (hoot syntax-objects)
+          (only (hoot primitives) procedure-property)
           (hoot match))
 
   (define-record-type &exception
@@ -127,18 +131,27 @@ object @var{exception}."
 
   (define-syntax define-exception-type
     (lambda (stx)
+      (define (parent-fields parent)
+        (let-values (((kind value) (syntax-local-binding parent)))
+          (datum->syntax
+           parent
+           (or (and (eq? kind 'macro)
+                    (procedure-property value 'record-type?)
+                    (procedure-property value 'fields))
+               '()))))
       (syntax-case stx ()
         ((define-exception-type exn parent
            make-exn
            exn?
            (field exn-field)
            ...)
-         (with-syntax (((%exn-field ...)
+         (with-syntax (((pfield ...) (parent-fields #'parent))
+                       ((%exn-field ...)
                         (generate-temporaries #'(exn-field ...))))
            #'(begin
                (define-record-type exn
                  #:parent parent #:extensible? #t
-                 (make-exn field ...)
+                 (make-exn pfield ... field ...)
                  %exn?
                  (field %exn-field)
                  ...)
