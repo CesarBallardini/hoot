@@ -41,6 +41,7 @@ SOURCES = 					\
   hoot/keywords.scm				\
   hoot/lists.scm				\
   hoot/match.scm				\
+  hoot/modules.scm				\
   hoot/not.scm					\
   hoot/numbers.scm				\
   hoot/pairs.scm				\
