@@ -20,6 +20,7 @@
 (with-imports
  ((hoot tree-il)
   (hoot eval)
+  (hoot modules)
   (hoot interaction-environment)
   ;; FIXME: error-handling and exceptions needed to
   ;; initialize $make-match-error, $raise-exception et al.
@@ -31,7 +32,7 @@
  ;; another, because of record generativity.
  (test-call "42"
             (lambda ()
-              (eval (make-const #f 42) (make-empty-environment))))
+              (eval (make-const #f 42) (make-empty-module))))
 
  (define-syntax test-eval
    (lambda (stx)
@@ -40,7 +41,7 @@
         (let ((repr (object->string (primitive-eval (syntax->datum #'form)))))
           #`(test-call #,repr
                        (lambda (exp)
-                         (eval exp (make-empty-environment)))
+                         (eval exp (make-empty-module)))
                        'form))))))
 
  (test-eval 42)
