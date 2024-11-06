@@ -21,8 +21,6 @@
 
 (library (hoot interaction-environment)
   (export interaction-environment)
-  (import (guile)
-    (only (hoot eval) current-environment))
+  (import (guile) (only (hoot modules) current-module))
 
-  (define (interaction-environment)
-    (current-environment)))
+  (define (interaction-environment) (current-module)))

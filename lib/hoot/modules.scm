@@ -33,12 +33,17 @@
           module-define!
           submodule-ref
           submodule-define!
+          module-public-interface
+          resolve-module
+          resolve-interface
           current-module)
   (import (hoot eq)
           (hoot errors)
           (hoot exceptions)
           (hoot hashtables)
           (hoot lists)
+          (only (hoot numbers) exact-integer? negative?)
+          (hoot not)
           (hoot pairs)
           (hoot records)
           (hoot symbols)
@@ -63,26 +68,18 @@
   (define-exception-type &immutable-import &binding-error
     make-immutable-import-error immutable-import-error?)
 
-  (define-record-type <export>
-    (make-export name src-name)
-    export?
-    (name export-name)
-    (src-name export-src-name))
-
-  (define-record-type <import>
-    (make-import name src-module src-name)
-    import?
-    (name import-name)
-    (src-module import-src-module)
-    (src-name import-src-name))
-
   (define-record-type <module>
-    (%make-module name exports imports defs submodules state)
+    (%make-module name exports imports defs submodules state root)
     module?
+    ;; list of name-component
     (name module-name)
+    ;; public-name -> private-name | var
     (exports module-exports)
+    ;; name -> var
     (imports module-imports)
+    ;; name -> var
     (defs module-defs)
+    ;; name-component -> module
     (submodules module-submodules)
     ;; A module can be in four states, represented by the following
     ;; symbols:
@@ -99,7 +96,9 @@
     ;;
     ;;  closed: The module is attached, complete, and does not accept
     ;;    any more definitions.
-    (state module-state set-module-state!))
+    (state module-state set-module-state!)
+    ;; #f | module
+    (root module-root))
 
   (define* (make-module #:key
                         (name '())
@@ -107,38 +106,41 @@
                         (imports (make-eq-hashtable))
                         (defs (make-eq-hashtable))
                         (submodules (make-eq-hashtable))
-                        (state 'detached))
-    (%make-module name exports imports defs submodules state))
+                        (state 'detached)
+                        (root #f))
+    (%make-module name exports imports defs submodules state root))
 
+  (define (name-component? x)
+    (or (symbol? x)
+        (and (exact-integer? x) (not (negative? x)))))
   (define (valid-module-name? name)
     (match name
-      (((? symbol?) ...) name)
+      (((? name-component?) ...) name)
       (_ #f)))
 
-  (define* (make-empty-module #:optional (name '()))
+  (define* (make-empty-module #:key (name '()) (root #f))
     (check-type name valid-module-name? 'make-empty-module)
-    (make-module #:name name))
+    (when root (check-type root module? 'make-empty-module))
+    (make-module #:name name #:root root))
 
-  (define (module-variable mod name)
-    (check-type mod module? 'module-variable)
-    (check-type name symbol? 'module-variable)
-    (or (hashtable-ref (module-defs mod) name)
-        (match (hashtable-ref (module-imports mod) name)
-          (#f #f)
-          (($ <import> name src src-name)
-           (module-variable src src-name)))))
+  (define (module-imported-variable mod name)
+    (check-type mod module? 'module-local-variable)
+    (check-type name symbol? 'module-local-variable)
+    (hashtable-ref (module-imports mod) name))
 
   (define (module-local-variable mod name)
     (check-type mod module? 'module-local-variable)
     (check-type name symbol? 'module-local-variable)
     (hashtable-ref (module-defs mod) name))
 
+  (define* (module-variable mod name #:key require-bound?)
+    (or (module-local-variable mod name)
+        (module-imported-variable mod name)
+        (and require-bound?
+             (raise (make-undefined-variable-error mod name)))))
+
   (define (module-bound? mod name)
-    (check-type mod module? 'module-bound?)
-    (check-type name symbol? 'module-bound?)
-    (and (or (hashtable-ref (module-imports mod) name)
-             (hashtable-ref (module-defs mod) name))
-         #t))
+    (and (module-variable mod name) #t))
 
   (define (module-attached? mod)
     (match (module-state mod)
@@ -155,27 +157,43 @@
     (check-type mod module-accepts-definitions? 'module-export!)
     (check-type name symbol? 'module-export!)
     (check-type src-name symbol? 'module-export!)
-    ;; Don't assert the name is bound, so as to allow for forward
-    ;; declaration of exports.
     (when (hashtable-ref (module-exports mod) name)
       (raise (make-export-exists-error mod name)))
-    (hashtable-set! (module-exports mod) name
-                    (make-export name src-name))
+    ;; Lazily resolve the var, so as to allow for forward declaration of
+    ;; exports.
+    (hashtable-set! (module-exports mod) name src-name)
     (values))
 
+  (define (resolve-export mod name)
+    (define (wrap-local-variable mod private-name)
+      (let ((var (module-local-variable mod private-name)))
+        (unless var
+          (raise (make-undefined-variable-error mod private-name)))
+        (case-lambda
+         (() (var))
+         ((new-val)
+          (raise (make-immutable-import-error mod name))))))
+    (match (hashtable-ref (module-exports mod) name)
+      (#f (raise (make-undefined-variable-error mod name)))
+      ((? symbol? private-name)
+       (let ((var (or (module-imported-variable mod private-name)
+                      (wrap-local-variable mod private-name))))
+         (hashtable-set! (module-exports mod) name var)
+         var))
+      (var var)))
+
   (define* (module-import! dst src name #:optional (src-name name))
-    ;; Does not check that the module tree is topologically sorted.
+    ;; Does not check that the module graph is acyclic.
     (check-type dst module? 'module-import!)
     (check-type dst module-accepts-definitions? 'module-import!)
     (check-type src module? 'module-import!)
     (check-type name symbol? 'module-import!)
     (check-type src-name symbol? 'module-import!)
-    (unless (module-bound? src src-name)
-      (raise (make-undefined-variable-error src src-name)))
     (when (module-bound? dst name)
       (raise (make-duplicate-definition-error dst name)))
-    (hashtable-set! (module-imports dst) name (make-import name src src-name))
-    (module-variable src src-name))
+    (let ((var (resolve-export src src-name)))
+      (hashtable-set! (module-imports dst) name var)
+      var))
 
   (define* (module-define! mod name value)
     (check-type mod module? 'module-define!)
@@ -189,23 +207,17 @@
       (hashtable-set! (module-defs mod) name var)
       var))
 
+  (define (module-ref mod name)
+    ((or (module-variable mod name)
+         (raise (make-undefined-variable-error mod name)))))
+
   (define (module-set! mod name value)
     (check-type mod module? 'module-set!)
     (check-type name symbol? 'module-set!)
-    (let ((var (module-local-variable mod name)))
-      (unless var
-        (raise (if (hashtable-ref (module-imports mod) name)
-                   (make-immutable-import-error mod name)
-                   (make-undefined-variable-error mod name))))
-      (var value)))
-
-  (define (module-ref mod name)
-    (check-type mod module? 'module-ref)
-    (check-type name symbol? 'module-ref)
     (let ((var (module-variable mod name)))
       (unless var
         (raise (make-undefined-variable-error mod name)))
-      (var)))
+      (var value)))
 
   (define (submodule-ref mod name)
     (match name
@@ -237,6 +249,34 @@
               (hashtable-set! (module-submodules mod) name sub)
               sub))
         name*))))
+
+  (define (module-public-interface mod)
+    (let ((iface (make-empty-module #:name (module-name mod)
+                                    #:root (module-root mod))))
+      (hashtable-for-each (lambda (name export)
+                            (module-import! iface mod name))
+                          (module-exports mod))
+      iface))
+
+  (define (resolve-module mod name)
+    (check-type name valid-module-name? 'resolve-module)
+    (define (find-relative-tail a b)
+      (match a
+        (() b)
+        ((a . a*)
+         (match b
+           ((b . b*)
+            (and (eq? a b) (find-relative-tail a* b*)))
+           (() #f)))))
+    (let ((tail (find-relative-tail (module-name mod) name)))
+      (if tail
+          (submodule-ref mod tail)
+          (let ((root (module-root mod)))
+            (and root (submodule-ref root name))))))
+
+  (define (resolve-interface mod name)
+    (let ((mod (resolve-module mod name)))
+      (and mod (module-public-interface mod))))
 
   (define-syntax current-module
     (lambda (stx)
