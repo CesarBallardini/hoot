@@ -1382,7 +1382,6 @@
     vtable-offset-user
     waitpid
     warn
-    while
     with-continuation-barrier
     with-ellipsis
     with-fluids*
@@ -1859,6 +1858,7 @@
           weak-key-hash-table?
           weak-value-hash-table?
           when
+          while
           with-dynamic-state
           with-error-to-file
           with-error-to-port
@@ -1951,6 +1951,12 @@
 
   (define-syntax-rule (define-inlinable (name formals ...) body0 body ...)
     (define (name formals ...) body0 body ...))
+
+  ;; FIXME: Doesn't support break/continue due to compiler bug.
+  ;;
+  ;; See https://gitlab.com/spritely/guile-hoot/-/issues/316
+  (define-syntax-rule (while cond body ...)
+    (let lp () (and cond (begin body ... (lp)))))
 
   (define (identity x) x)
 
