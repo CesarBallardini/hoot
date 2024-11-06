@@ -1949,8 +1949,31 @@
   (define-syntax-rule (module-set! module name value)
     (values))
 
-  (define-syntax-rule (define-inlinable (name formals ...) body0 body ...)
-    (define (name formals ...) body0 body ...))
+  (define-syntax define-inlinable
+    (lambda (stx)
+      (syntax-case stx ()
+        ((_ (name formals ...) body0 body ...)
+         (identifier? #'name)
+         (let ((proc-name (string->symbol
+                           (string-append "% "
+                                          (symbol->string
+                                           (syntax->datum #'name))
+                                          "-procedure"))))
+           (with-syntax ((proc-name (datum->syntax #'name proc-name))
+                         ((args ...) (generate-temporaries #'(formals ...))))
+             #'(begin
+                 (define (proc-name formals ...)
+                   body0 body ...)
+                 (define-syntax name
+                   (lambda (stx)
+                     (syntax-case stx ()
+                       ((_ args ...)
+                        #'((lambda (formals ...) body0 body ...) args ...))
+                       ((_ bad-arg (... ...))
+                        (syntax-violation 'name "wrong number of arguments" stx))
+                       (_
+                        (identifier? stx)
+                        #'proc-name)))))))))))
 
   ;; FIXME: Doesn't support break/continue due to compiler bug.
   ;;
