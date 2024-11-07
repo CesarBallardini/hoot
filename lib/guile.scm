@@ -1226,7 +1226,6 @@
     string-for-each-index
     string-hash
     string-hash-ci
-    string-index-right
     string-map!
     string-normalize-nfc
     string-normalize-nfd
@@ -1237,9 +1236,7 @@
     string-prefix-length
     string-prefix-length-ci
     string-replace
-    string-reverse
     string-reverse!
-    string-rindex
     string-skip
     string-skip-right
     string-suffix-length
@@ -1250,9 +1247,6 @@
     string-titlecase
     string-titlecase!
     string-tokenize
-    string-trim
-    string-trim-both
-    string-trim-right
     string-unfold
     string-unfold-right
     string-upcase!
@@ -1801,6 +1795,7 @@
           string-fill!
           string-for-each
           string-index
+          string-index-right
           string-join
           string-length
           string-map
@@ -1809,6 +1804,11 @@
           string-prefix?
           string-pad
           string-ref
+          string-reverse
+          string-rindex
+          string-trim
+          string-trim-both
+          string-trim-right
           string-set!
           string-split
           string-suffix-ci?
@@ -1909,7 +1909,8 @@
           (only (hoot read) read string->number)
           (hoot records)
           (hoot regexps)
-          (hoot strings)
+          (except (hoot strings) substring)
+          (prefix (only (hoot strings) substring) hoot:)
           (hoot syntax)
           (hoot syntax-objects)
           (hoot symbols)
@@ -2222,6 +2223,7 @@
   (define (string-split str char-pred)
     (let ((char-pred (match char-pred
                        ((? char? a) (lambda (b) (char=? a b)))
+                       ((? char-set? cs) (lambda (c) (char-set-contains? cs c)))
                        ((? procedure?) char-pred))))
       (call-with-input-string str
         (lambda (port)
@@ -2262,6 +2264,9 @@
             (() '())
             ((str . rest) (cons* str delimiter (lp rest)))))))))
 
+  (define* (substring str start #:optional (end (string-length str)))
+    (hoot:substring str start end))
+
   (define substring/shared substring)
 
   (define* (string-concatenate-reverse strs #:optional final end)
@@ -2286,13 +2291,22 @@
     (let ((char-pred
            (match char-pred
              ((? char?) (lambda (c) (char=? c char-pred)))
+             ((? char-set? cs) (lambda (c) (char-set-contains? cs c)))
              ((? procedure?) char-pred))))
       (let lp ((i 0)
                (sl (string->list (substring s start end))))
         (match sl
           (() #f)
-          ((c . rest)
-           (if (char-pred c) i (lp (1+ i) rest)))))))
+          (((? char-pred) . rest) (+ start i))
+          ((c . rest) (lp (1+ i) rest))))))
+
+  (define* (string-rindex s char-pred #:optional
+                          (start 0) (end (string-length s)))
+    (let ((i (string-index (string-reverse (substring s start end))
+                           char-pred)))
+      (and i (- end i 1))))
+
+  (define string-index-right string-rindex)
 
   (define (%string-prefix? s1 s2 start1 end1 start2 end2 string-equal?)
     (let ((k (- end1 start1)))
@@ -2325,6 +2339,49 @@
                               (start1 0) (end1 (string-length s1))
                               (start2 0) (end2 (string-length s2)))
     (%string-suffix? s1 s2 start1 end1 start2 end2 string-ci=?))
+
+  (define* (string-reverse str #:optional (start 0) (end (string-length str)))
+    (let ((pre (substring str 0 start))
+          (post (substring str end (string-length str))))
+      (string-append
+       pre
+       (list->string
+        (reverse
+         (string->list
+          (substring str start end))))
+       post)))
+
+  (define (%string-trim sl char-pred)
+    (let ((char-pred
+           (match char-pred
+             ((? char?) (lambda (c) (char=? c char-pred)))
+             ((? char-set? cs) (lambda (c) (char-set-contains? cs c)))
+             ((? procedure?) char-pred))))
+      (let lp ((sl sl))
+        (match sl
+          (() "")
+          (((? char-pred c) . rest) (lp rest))
+          (_ sl)))))
+
+  (define* (string-trim s #:optional
+                        (char-pred char-set:whitespace)
+                        (start 0) (end (string-length s)))
+    (list->string
+     (%string-trim (string->list (substring s start end))
+                   char-pred)))
+
+  (define* (string-trim-right s #:optional
+                              (char-pred char-set:whitespace)
+                              (start 0) (end (string-length s)))
+    (list->string
+     (reverse
+      (%string-trim (reverse (string->list (substring s start end)))
+                    char-pred))))
+
+  (define* (string-trim-both s #:optional
+                             (char-pred char-set:whitespace)
+                             (start 0) (end (string-length s)))
+    (string-trim-right (string-trim s char-pred start end) char-pred))
 
   (define (string-capitalize str)
     (raise (make-unimplemented-error 'string-capitalize)))
