@@ -537,24 +537,7 @@
     char-set-union!
     char-set-xor
     char-set-xor!
-    char-set:ascii
-    char-set:blank
     char-set:designated
-    char-set:digit
-    char-set:empty
-    char-set:full
-    char-set:graphic
-    char-set:hex-digit
-    char-set:iso-control
-    char-set:letter
-    char-set:letter+digit
-    char-set:lower-case
-    char-set:printing
-    char-set:punctuation
-    char-set:symbol
-    char-set:title-case
-    char-set:upper-case
-    char-set:whitespace
     char-set<=
     char-set=
     char-titlecase
@@ -1522,6 +1505,23 @@
           char-set->string
           char-set?
           char-set-contains?
+          char-set:ascii
+          char-set:blank
+          char-set:digit
+          char-set:empty
+          char-set:full
+          char-set:graphic
+          char-set:hex-digit
+          char-set:iso-control
+          char-set:letter
+          char-set:letter+digit
+          char-set:lower-case
+          char-set:printing
+          char-set:punctuation
+          char-set:symbol
+          char-set:title-case
+          char-set:upper-case
+          char-set:whitespace
           close
           close-input-port
           close-output-port
