@@ -38,22 +38,22 @@
             string->char-set
 
             char-set:lower-case
-	    char-set:upper-case
-	    char-set:title-case
+            char-set:upper-case
+            char-set:title-case
             char-set:letter
-	    char-set:digit
+            char-set:digit
             char-set:hex-digit
-	    char-set:letter+digit
+            char-set:letter+digit
             char-set:graphic
-	    char-set:printing
-	    char-set:whitespace
+            char-set:printing
+            char-set:whitespace
             char-set:iso-control
-	    char-set:punctuation
-	    char-set:symbol
-	    char-set:blank
-	    char-set:ascii
+            char-set:punctuation
+            char-set:symbol
+            char-set:blank
+            char-set:ascii
             char-set:empty
-	    char-set:full))
+            char-set:full))
 
 ;; FIXME: This is a very poor and incomplete implementation of
 ;; character sets.  This was written to support the bare minimum
