@@ -20,7 +20,7 @@
 ;;; Code:
 
 (library (hoot error-handling)
-  (export guard format-exception)
+  (export guard format-exception capture-stack stack-height print-backtrace)
   (import (hoot cond-expand)
           (hoot pairs)
           (hoot eq)
@@ -94,6 +94,134 @@
             (newline port)
             (loop (+ i 1) rest)))))))
 
+  ;; A macro so as to avoid adding any stack frames.
+  (define-syntax-rule (stack-height)
+    (cond-expand
+     (guile-vm
+      (raise (make-unimplemented-error 'stack-height)))
+     (hoot
+      (%inline-wasm
+       '(func (result (ref eq))
+              (call $i32->scm (global.get $ret-sp)))))))
+
+  (define (capture-stack height)
+    (cond-expand
+     (guile-vm
+      (raise (make-unimplemented-error 'capture-stack)))
+     (hoot
+      (define (stack-ref n)
+        (%inline-wasm
+         '(func (param $n i32)
+                (result (ref eq))
+                (struct.new $code-ref (i32.const 0)
+                            (ref.as_non_null
+                             (table.get $ret-stack (local.get $n)))))
+         n))
+      (define stack (make-vector (min height (stack-height)) #f))
+      (let lp ((i 0))
+        (when (< i (vector-length stack))
+          (vector-set! stack i (stack-ref i))
+          (lp (1+ i))))
+      stack)))
+
+  (define* (print-backtrace stack origin file line column port #:optional
+                            (end (vector-length stack)))
+    (cond-expand
+     (guile-vm
+      (raise (make-unimplemented-error 'print-backtrace)))
+     (hoot
+      (define (code-source code)
+        (%inline-wasm
+         '(func (param $code (ref func))
+                (result (ref eq) (ref eq) (ref eq))
+                (local $maybe-string (ref null string))
+                (local $i1 i32)
+                (local $i2 i32)
+                (call $code-source (local.get $code))
+                (local.set $i2)
+                (local.set $i1)
+                (local.set $maybe-string)
+                (if (ref eq)
+                    (ref.is_null (local.get $maybe-string))
+                    (then (ref.i31 (i32.const 1)))
+                    (else (struct.new $string (i32.const 0)
+                                      (ref.as_non_null (local.get $maybe-string)))))
+                (call $i32->scm (local.get $i1))
+                (call $i32->scm (local.get $i2)))
+         code))
+      (define (code-name code)
+        (%inline-wasm
+         '(func (param $code (ref func)) (result (ref eq))
+                (local $maybe-string (ref null string))
+                (call $code-name (local.get $code))
+                (local.set $maybe-string)
+                (if (ref eq)
+                    (ref.is_null (local.get $maybe-string))
+                    (then (ref.i31 (i32.const 1)))
+                    (else (struct.new $string (i32.const 0)
+                                      (ref.as_non_null (local.get $maybe-string))))))
+         code))
+      (define (print-file file)
+        (match file
+          (#f
+           (write-string "In unknown file:\n" port))
+          (file
+           (write-string "In " port)
+           (write-string file port)
+           (write-string ":\n" port)))
+        (flush-output-port port))
+      (define (print-frame line col idx proc-name)
+        (define (left-pad str size)
+          (if (< (string-length str) size)
+              (string-append (make-string (- size (string-length str))
+                                          #\space)
+                             str)
+              str))
+        (define (right-pad str size)
+          (if (< (string-length str) size)
+              (string-append str
+                             (make-string (- size (string-length str))
+                                          #\space))
+              str))
+        (cond
+         ((and line col)
+          (write-string (string-append
+                         (left-pad (number->string line) 6)
+                         ":"
+                         (right-pad (number->string col) 3)
+                         " ")
+                        port))
+         (else
+          (write-string "           " port)))
+        (write-string (left-pad (number->string idx) 3) port)
+        (write-string " (" port)
+        (write (or proc-name "_") port)
+        (write-string " …)" port)
+        (newline port)
+        (flush-output-port port))
+      (write-string "Hoot backtrace:\n" port)
+      (define (same-files? a b)
+        (if a
+            (and b (string=? a b))
+            (not b)))
+      (let lp ((i 0) (previous-file #f))
+        (cond
+         ((< i (vector-length stack))
+          (call-with-values (lambda () (code-source (vector-ref stack i)))
+            (lambda (file line col)
+              (define name (code-name (vector-ref stack i)))
+              (unless (and (not (zero? i))
+                           (same-files? file previous-file))
+                (print-file file))
+              (if (zero? line)
+                  (print-frame #f #f (- (vector-length stack) i) name)
+                  (print-frame line col (- (vector-length stack) i) name))
+              (lp (1+ i) file))))
+         (else
+          (unless (same-files? file previous-file)
+            (print-file file))
+          (print-frame line column 0 origin)))))))
+
   (cond-expand
    (guile-vm)
    (hoot-main
@@ -127,124 +255,6 @@
         (raise (make-exception (make-non-continuable-violation)
                                (make-exception-with-message
                                 "unhandled non-continuable exception"))))
-
-      ;; A macro so as to avoid adding any stack frames.
-      (define-syntax-rule (stack-height)
-        (%inline-wasm
-         '(func (result (ref eq))
-                (call $i32->scm (global.get $ret-sp)))))
-
-      (define (capture-stack height)
-        (define (stack-ref n)
-          (%inline-wasm
-           '(func (param $n i32)
-                  (result (ref eq))
-                  (struct.new $code-ref (i32.const 0)
-                              (ref.as_non_null
-                               (table.get $ret-stack (local.get $n)))))
-           n))
-        (define stack (make-vector (min height (stack-height)) #f))
-        (let lp ((i 0))
-          (when (< i (vector-length stack))
-            (vector-set! stack i (stack-ref i))
-            (lp (1+ i))))
-        stack)
-
-      (define (code-source code)
-        (%inline-wasm
-         '(func (param $code (ref func))
-                (result (ref eq) (ref eq) (ref eq))
-            (local $maybe-string (ref null string))
-            (local $i1 i32)
-            (local $i2 i32)
-            (call $code-source (local.get $code))
-            (local.set $i2)
-            (local.set $i1)
-            (local.set $maybe-string)
-            (if (ref eq)
-                (ref.is_null (local.get $maybe-string))
-                (then (ref.i31 (i32.const 1)))
-                (else (struct.new $string (i32.const 0)
-                                  (ref.as_non_null (local.get $maybe-string)))))
-            (call $i32->scm (local.get $i1))
-            (call $i32->scm (local.get $i2)))
-           code))
-
-      (define (code-name code)
-        (%inline-wasm
-         '(func (param $code (ref func)) (result (ref eq))
-            (local $maybe-string (ref null string))
-            (call $code-name (local.get $code))
-            (local.set $maybe-string)
-            (if (ref eq)
-                (ref.is_null (local.get $maybe-string))
-                (then (ref.i31 (i32.const 1)))
-                (else (struct.new $string (i32.const 0)
-                                  (ref.as_non_null (local.get $maybe-string))))))
-           code))
-
-      (define* (print-backtrace stack origin file line column port #:optional
-                                (end (vector-length stack)))
-        (define (print-file file)
-          (match file
-            (#f
-             (write-string "In unknown file:\n" port))
-            (file
-             (write-string "In " port)
-             (write-string file port)
-             (write-string ":\n" port)))
-          (flush-output-port port))
-        (define (print-frame line col idx proc-name)
-          (define (left-pad str size)
-            (if (< (string-length str) size)
-                (string-append (make-string (- size (string-length str))
-                                            #\space)
-                               str)
-                str))
-          (define (right-pad str size)
-            (if (< (string-length str) size)
-                (string-append str
-                               (make-string (- size (string-length str))
-                                            #\space))
-                str))
-          (cond
-           ((and line col)
-            (write-string (string-append
-                           (left-pad (number->string line) 6)
-                           ":"
-                           (right-pad (number->string col) 3)
-                           " ")
-                          port))
-           (else
-            (write-string "           " port)))
-          (write-string (left-pad (number->string idx) 3) port)
-          (write-string " (" port)
-          (write (or proc-name "_") port)
-          (write-string " …)" port)
-          (newline port)
-          (flush-output-port port))
-        (write-string "Hoot backtrace:\n" port)
-        (define (same-files? a b)
-          (if a
-              (and b (string=? a b))
-              (not b)))
-        (let lp ((i 0) (previous-file #f))
-          (cond
-           ((< i (vector-length stack))
-            (call-with-values (lambda () (code-source (vector-ref stack i)))
-              (lambda (file line col)
-                (define name (code-name (vector-ref stack i)))
-                (unless (and (not (zero? i))
-                             (same-files? file previous-file))
-                  (print-file file))
-                (if (zero? line)
-                    (print-frame #f #f (- (vector-length stack) i) name)
-                    (print-frame line col (- (vector-length stack) i) name))
-                (lp (1+ i) file))))
-           (else
-            (unless (same-files? file previous-file)
-              (print-file file))
-            (print-frame line column 0 origin)))))
 
       (define (fallback-exception-handler exn captured-height)
         (define stack (capture-stack captured-height))
