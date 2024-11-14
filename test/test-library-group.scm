@@ -393,6 +393,30 @@
 
 (test-library-group
  (library-group
+  (define-library (foo)
+    (export x)
+    (import (hoot primitives))
+    (begin (define x 42)))
+  (define-library (bar)
+    (export x)
+    (import (hoot primitives))
+    (begin (define x 69)))
+  (define-library (conditional)
+    (export y)
+    (cond-expand
+     (a (import (hoot primitives) (foo)))
+     (q (import (hoot primitives) (bar))))
+    (begin (define y x)))
+  (import (conditional))
+  y)
+ (let ()
+   (define x 42)
+   (define x-1 69)
+   (define y x)
+   y))
+
+(test-library-group
+ (library-group
   (define-library (conditional)
     (export x)
     (import (hoot primitives))
