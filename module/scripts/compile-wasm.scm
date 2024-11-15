@@ -328,6 +328,8 @@ Compile the Guile source file FILE into a WebAssembly module file.
                        virtual machine, otherwise using a JavaScript shell
   --async              when combined with `--run', run program in async
                        context.
+  --user-imports=FILE  when combined with `--run`, load the Scheme/JS source
+                       FILE and pass the result as additional Wasm imports.
 
   --mode=primary       compile a main module: one which defines run-time
                        facilities and which by default makes them
