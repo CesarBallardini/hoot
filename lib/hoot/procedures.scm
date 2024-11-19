@@ -22,13 +22,28 @@
 
 (library (hoot procedures)
   (export procedure? procedure-name)
-  (import (only (hoot primitives) %procedure?)
+  (import (only (hoot primitives)
+                %eq?
+                %procedure?
+                %struct?
+                %struct-vtable
+                %vector-length
+                %vector-ref)
           (hoot cond-expand)
           (hoot errors)
           (hoot inline-wasm)
           (hoot syntax))
 
-  (define (procedure? x) (%procedure? x))
+  (define (applicable-record? x)
+    (and (%struct? x)
+         (%inline-wasm
+          '(func (param $x (ref $struct)) (result (ref eq))
+                 (struct.get $vtable $applicable?
+                             (struct.get $struct $vtable (local.get $x))))
+          x)))
+
+  (define (procedure? x)
+    (or (%procedure? x) (applicable-record? x)))
 
   (cond-expand
    (guile-vm
@@ -37,18 +52,28 @@
       #f))
    (hoot
     (define (procedure-name proc)
-      (check-type proc procedure? 'procedure-name)
-      (%inline-wasm
-       '(func (param $proc (ref $proc)) (result (ref eq))
-              (local $maybe-string (ref null string))
-              (call $code-name (struct.get $proc $func (local.get $proc)))
-              (local.set $maybe-string)
-              (if (ref eq)
-                  (ref.is_null (local.get $maybe-string))
-                  (then (ref.i31 (i32.const 1)))
-                  (else
-                   (call $string->symbol
-                         (struct.new $string (i32.const 0)
-                                     (ref.as_non_null
-                                      (local.get $maybe-string)))))))
-       proc)))))
+      (cond
+       ((%procedure? proc)
+        (%inline-wasm
+         '(func (param $proc (ref $proc)) (result (ref eq))
+                (local $maybe-string (ref null string))
+                (call $code-name (struct.get $proc $func (local.get $proc)))
+                (local.set $maybe-string)
+                (if (ref eq)
+                    (ref.is_null (local.get $maybe-string))
+                    (then (ref.i31 (i32.const 1)))
+                    (else
+                     (call $string->symbol
+                           (struct.new $string (i32.const 0)
+                                       (ref.as_non_null
+                                        (local.get $maybe-string)))))))
+         proc))
+       ((applicable-record? proc)
+        (procedure-name
+         (%inline-wasm
+          '(func (param $struct (ref $struct/1)) (result (ref eq))
+                 (struct.get $struct/1 $field0
+                             (local.get $struct)))
+          proc)))
+       (else
+        (raise (make-type-error proc 'procedure-name 'procedure?))))))))

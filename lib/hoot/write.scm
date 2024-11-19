@@ -198,6 +198,10 @@
         (when (< i (bitvector-length x))
           (write-char (if (bitvector-ref x i) #\1 #\0) port)
           (lp (1+ i)))))
+     ;; Test for records before procedures because applicable records
+     ;; are considered procedures.
+     ((record? x)
+      (write-record x port write))
      ((procedure? x)
       (match (procedure-name x)
         (#f
@@ -209,8 +213,6 @@
      ((keyword? x)
       (write-string "#:" port)
       (write-string (symbol->string (keyword->symbol x)) port))
-     ((record? x)
-      (write-record x port write))
      ((port? x)
       (write-string "#<port>" port))
      ((syntax? x)
