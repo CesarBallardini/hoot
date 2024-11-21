@@ -204,7 +204,7 @@
          (write-string "#<procedure>" port))
         (name
          (write-string "#<procedure " port)
-         (write-string name port)
+         (write name port)
          (write-char #\> port))))
      ((keyword? x)
       (write-string "#:" port)

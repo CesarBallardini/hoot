@@ -46,6 +46,9 @@
               (if (ref eq)
                   (ref.is_null (local.get $maybe-string))
                   (then (ref.i31 (i32.const 1)))
-                  (else (struct.new $string (i32.const 0)
-                                    (ref.as_non_null (local.get $maybe-string))))))
+                  (else
+                   (call $string->symbol
+                         (struct.new $string (i32.const 0)
+                                     (ref.as_non_null
+                                      (local.get $maybe-string)))))))
        proc)))))
