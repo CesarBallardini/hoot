@@ -39,16 +39,10 @@
           (hoot values)
           (hoot vectors)
           (ice-9 match)
-          (only (hoot assoc) memv)
+          (only (hoot assoc) memv assq-ref)
           (only (hoot keywords) keyword?)
           (only (hoot numbers) 1+ 1- + zero? < <= exact-integer?))
 
-  (define (assq-ref alist k)
-    (let lp ((alist alist))
-      (match alist
-        (() #f)
-        (((k* . v) . alist) (if (eq? k k*) v (lp alist))))))
-                
   (define-exception-type &undefined &violation
     make-undefined-error undefined-error?)
   (define-exception-type &immutable-binding &violation
