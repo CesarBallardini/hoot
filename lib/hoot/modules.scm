@@ -195,12 +195,13 @@
       (hashtable-set! (module-imports dst) name var)
       var))
 
-  (define* (module-define! mod name value)
+  (define* (module-define! mod name value #:key (allow-redefinition? #f))
     (check-type mod module? 'module-define!)
     (check-type mod module-accepts-definitions? 'module-define!)
     (check-type name symbol? 'module-define!)
-    (when (module-bound? mod name)
-      (raise (make-duplicate-definition-error mod name)))
+    (unless allow-redefinition?
+      (when (module-bound? mod name)
+        (raise (make-duplicate-definition-error mod name))))
     (let ((var (case-lambda
                 (() value)
                 ((new-value) (set! value new-value)))))
