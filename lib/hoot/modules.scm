@@ -130,17 +130,18 @@
             var))
       (#f #f)))
 
-  (define* (module-variable mod name #:key require-bound?)
+  (define* (module-variable mod name kt #:optional
+                            (kf (lambda ()
+                                  (raise
+                                   (make-undefined-variable-error mod name)))))
     (match (hashtable-ref (module-defs mod) name)
       (#(var original-module original-name)
-       (values var original-module original-name))
+       (kt var original-module original-name))
       (#f
-       (when require-bound?
-         (raise (make-undefined-variable-error mod name)))
-       #f)))
+       (kf))))
 
   (define (module-bound? mod name)
-    (and (module-variable mod name) #t))
+    (module-variable mod name (lambda (var mod name) #t) (lambda () #f)))
 
   (define (module-attached? mod)
     (match (module-state mod)
@@ -186,7 +187,7 @@
       (raise (make-duplicate-definition-error dst name)))
     (match (resolve-export src src-name)
       ((and v #(var original-mod original-name))
-       (hashtable-set! (module-defs dst) v)
+       (hashtable-set! (module-defs dst) name v)
        var)))
 
   (define* (module-define! mod name value #:key (allow-redefinition? #f))
@@ -203,19 +204,16 @@
       var))
 
   (define (module-ref mod name)
-    ((or (module-variable mod name)
-         (raise (make-undefined-variable-error mod name)))))
+    (module-variable mod name (lambda (var mod name) (var))))
 
   (define* (module-set! mod name value #:key (mutable-imports? #f))
     (check-type mod module? 'module-set!)
     (check-type name symbol? 'module-set!)
-    (match (module-variable mod name)
-      (#(var original-mod original-name)
-       (unless (or (eq? mod original-mod) mutable-imports?)
-         (raise (make-immutable-import-error mod name)))
-       (var value))
-      (#f
-       (raise (make-undefined-variable-error mod name)))))
+    (module-variable mod name
+                     (lambda (var original-mod original-name)
+                       (unless (or (eq? mod original-mod) mutable-imports?)
+                         (raise (make-immutable-import-error mod name)))
+                       (var value))))
 
   (define (submodule-ref mod name)
     (match name

@@ -363,7 +363,7 @@
       ;; Unlike Guile, we don't have a state where a identifier can be
       ;; defined but unbound.
       (let ((mod (resolve-module toplevel-env mod)))
-        (module-variable mod name #:require-bound? #t)))
+        (module-variable mod name (lambda (var mod name) var))))
 
     (define (toplevel-define! mod name)
       (let ((mod (resolve-module toplevel-env mod)))
