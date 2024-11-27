@@ -1,5 +1,5 @@
 ;;; Hoot primitives
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -60,6 +60,7 @@
                  hashq hashv hash
                  make-regexp regexp? regexp-exec
                  string-copy
+                 pk
 
                  ;; Helpers for syntax-module-bindings.
                  resolve-module variable-bound? macro?
@@ -275,6 +276,7 @@
    (match:end . guile:match:end)
    (match:count . guile:match:count)
    (match:substring . guile:match:substring)
+   (pk . guile:pk)
 
    ;; R7RS control
    (dynamic-wind . %dynamic-wind)

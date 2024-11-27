@@ -21,7 +21,8 @@
 
 (library (hoot debug)
   (export dprint pk backtrace)
-  (import (only (hoot primitives) %+ %- %<=)
+  (import (only (hoot primitives) %+ %- %<= guile:pk)
+          (hoot cross-compilation)
           (hoot inline-wasm)
           (hoot match)
           (hoot syntax))
@@ -44,15 +45,18 @@
               (call $debug-str-scm (local.get $str) (local.get $val)))
        message val))))
 
-  (define* (pk v . v*)
-    (let lp ((v v) (v* v*))
-      (match v*
-        (()
-         (dprint "pkv" v)
-         v)
-        ((v* . v**)
-         (dprint "pk_" v)
-         (lp v* v**)))))
+  (define pk
+    (cross-compilation-case
+     (#t guile:pk)
+     (#f (lambda (v . v*)
+           (let lp ((v v) (v* v*))
+             (match v*
+               (()
+                (dprint "pkv" v)
+                v)
+               ((v* . v**)
+                (dprint "pk_" v)
+                (lp v* v**))))))))
 
   (define (backtrace)
     (define (scm-sp)
