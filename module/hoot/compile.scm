@@ -35,6 +35,7 @@
   #:use-module (hoot frontend)
   #:use-module (hoot config)
   #:use-module (wasm assemble)
+  #:use-module (language tree-il)
   #:export (%default-program-imports
             scheme->sealed-tree-il
             read-and-compile
@@ -170,6 +171,30 @@
 (define* (library-load-path-extension load-path #:key (features '()))
   (%library-load-path-extension load-path))
 
+(define (rewrite-expander-primitives exp make-module-ref)
+  (match exp
+    (($ <primitive-ref> src name)
+     (case name
+       ((list->vector)
+        (make-module-ref src '(hoot vectors) name #f))
+       ((list cons)
+        (make-module-ref src '(hoot pairs) name #f))
+       ((map)
+        (make-module-ref src '(hoot lists) name #f))
+       ((syntax-violation)
+        (make-module-ref src '(hoot core-syntax-helpers) name #f))
+       (($sc-dispatch)
+        (make-module-ref src '(hoot expander) name #f))
+       (else
+        exp)))))
+
+(define (rewrite-expander-host-reference exp make-module-ref)
+  (match exp
+    (($ <module-ref> src '(guile) name #f)
+     (make-primitive-ref src name))
+    (exp
+     (error "unexpected host module reference!" exp))))
+
 (define* (scheme->sealed-tree-il expr #:key
                                  (imports %default-program-imports)
                                  (import-abi? #f)
@@ -194,6 +219,8 @@
                           (equal? name '(hoot primitives)))))
   (expand-library-group linked
                         #:primitives '(hoot primitives)
+                        #:rewrite-primitive rewrite-expander-primitives
+                        #:rewrite-host-reference rewrite-expander-host-reference
                         #:call-with-target (lambda (f)
                                              (with-hoot-target (f)))))
 
