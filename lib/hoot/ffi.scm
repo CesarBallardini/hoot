@@ -111,7 +111,7 @@
                (display ">" port)))))))
 
   (define-syntax define-foreign
-    (lambda (x)
+    (lambda (stx)
       (define (type-check exp proc-name)
         (define (check param predicate)
           #`(check-type #,param #,predicate '#,proc-name))
@@ -124,7 +124,8 @@
           ((x (ref extern)) (check #'x #'external-non-null?))
           ((x (ref null extern)) (check #'x #'external?))
           ((x (ref string)) (check #'x #'string?))
-          ((x type) (%error "unsupported param type" #'type))))
+          ((x type) (syntax-violation 'define-foreign "unsupported param type"
+                                      stx #'type))))
       (define (import-result-types exp)
         (syntax-case exp (none)
           (none #'())
@@ -141,7 +142,8 @@
           ((ref extern) #'((result (ref eq))))
           ((ref null extern) #'((result (ref eq))))
           ((ref eq) #'((result (ref eq))))
-          (type (%error "unsupported result type" #'type))))
+          (type (syntax-violation 'define-foreign "unsupported result type"
+                                  stx #'type))))
       (define (locals exp)
         (syntax-case exp (none i32 i64 f32 f64 ref null string extern)
           (none #'())
@@ -154,7 +156,8 @@
           ((ref extern) #'())
           ((ref null extern) #'())
           ((ref eq) #'())
-          (type (%error "unsupported result type" #'type))))
+          (type (syntax-violation 'define-foreign "unsupported result type"
+                                  stx #'type))))
       (define (lift-result exp)
         (syntax-case exp (none i32 i64 f32 f64 ref null string extern)
           ((x none) #'(x))
@@ -174,12 +177,13 @@
           ((x (ref extern)) #'((struct.new $extern-ref (i32.const 0) x)))
           ((x (ref null extern)) #'((struct.new $extern-ref (i32.const 0) x)))
           ((x (ref eq)) #'((ref.cast $heap-object x)))
-          (type (%error "unsupported result type" #'type))))
+          (type (syntax-violation 'define-foreign "unsupported result type"
+                                  stx #'type))))
       (define (fresh-wasm-id prefix)
-        (datum->syntax x (gensym prefix)))
+        (datum->syntax stx (gensym prefix)))
       (define (fresh-wasm-ids prefix lst)
         (map (lambda (_) (fresh-wasm-id prefix)) lst))
-      (syntax-case x (->)
+      (syntax-case stx (->)
         ((_ proc-name mod name ptype ... -> rtype)
          (and (string? (syntax->datum #'mod)) (string? (syntax->datum #'name)))
          (with-syntax ((iname (fresh-wasm-id "$import-"))
