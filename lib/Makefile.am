@@ -25,6 +25,7 @@ SOURCES = 					\
   hoot/debug.scm				\
   hoot/dynamic-states.scm			\
   hoot/dynamic-wind.scm				\
+  hoot/environments.scm				\
   hoot/eq.scm					\
   hoot/equal.scm				\
   hoot/error-handling.scm			\

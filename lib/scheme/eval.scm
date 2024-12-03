@@ -22,9 +22,5 @@
 (library (scheme eval)
   (export environment eval)
   (import (scheme base)
-    (only (hoot errors) make-unimplemented-error))
-
-  (define (environment . import-specs)
-    (raise (make-unimplemented-error 'environment)))
-  (define (eval exp env)
-    (raise (make-unimplemented-error 'eval))))
+          (hoot eval)
+          (hoot environments)))
