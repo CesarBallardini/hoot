@@ -190,16 +190,22 @@
        (hashtable-set! (module-defs dst) name v)
        var)))
 
-  (define* (module-define! mod name value #:key (allow-redefinition? #f))
+  (define* (module-define! mod name value #:key (allow-redefinition? #f)
+                           (mutable? #t))
     (check-type mod module? 'module-define!)
     (check-type mod module-accepts-definitions? 'module-define!)
     (check-type name symbol? 'module-define!)
     (unless allow-redefinition?
       (when (module-bound? mod name)
         (raise (make-duplicate-definition-error mod name))))
-    (let ((var (case-lambda
-                (() value)
-                ((new-value) (set! value new-value)))))
+    (let ((var (if mutable?
+                   (case-lambda
+                    (() value)
+                    ((new-value) (set! value new-value)))
+                   (case-lambda
+                    (() value)
+                    ((new-value)
+                     (raise (make-immutable-import-error mod name)))))))
       (hashtable-set! (module-defs mod) name (vector var mod name))
       var))
 
