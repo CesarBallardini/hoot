@@ -25,6 +25,7 @@
           module-name
           module-export!
           module-import!
+          module-exported-names
           module-variable
           module-local-variable
           module-bound?
@@ -120,6 +121,10 @@
     (check-type name valid-module-name? 'make-empty-module)
     (when root (check-type root module? 'make-empty-module))
     (make-module #:name name #:root root))
+
+  (define (module-exported-names mod)
+    (check-type mod module? 'module-exported-names)
+    (hashtable-keys (module-exports mod)))
 
   (define (module-local-variable mod name)
     (check-type mod module? 'module-local-variable)
