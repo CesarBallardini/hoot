@@ -903,16 +903,15 @@ tail position."
 
   (define (host-modname? modname)
     (match modname
-      (() #f)
-      ((head . tail)
-       (not (eq? namespace head)))))
+      (('% (? (lambda (ns) (eq? ns namespace))) . tail) #f)
+      (_ #t)))
   (define (annotate-modname modname)
     (if (equal? modname primitives)
         modname
-        (cons namespace modname)))
+        (cons* '% namespace modname)))
   (define (strip-modname modname)
     (match modname
-      (((? (lambda (x) (eq? x namespace))) . modname) modname)
+      (('% (? (lambda (x) (eq? x namespace))) . modname) modname)
       (_
        (unless (equal? modname primitives)
          (error "unexpected modname" modname))
