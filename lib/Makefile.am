@@ -48,6 +48,7 @@ SOURCES = 					\
   hoot/parameters.scm				\
   hoot/ports.scm				\
   hoot/primitive-eval.scm			\
+  hoot/primitives-module.scm			\
   hoot/procedures.scm				\
   hoot/read.scm					\
   hoot/records.scm				\
