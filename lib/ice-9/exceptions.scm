@@ -59,9 +59,9 @@
                make-error
                error?
 
-               ;; &external-error
-	       ;; make-external-error
-	       ;; external-error?
+               &external-error
+	       make-external-error
+	       external-error?
 
                ;; &quit-exception
                make-quit-exception

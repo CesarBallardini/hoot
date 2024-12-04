@@ -37,6 +37,8 @@
 
           &error make-error error?
 
+          &external-error make-external-error external-error?
+
           &violation make-violation violation?
 
           &assertion make-assertion-violation assertion-violation?
@@ -189,6 +191,9 @@ object @var{exception}."
   (define-exception-type &error &serious
     make-error
     error?)
+  (define-exception-type &external-error &error
+    make-external-error
+    external-error?)
   (define-exception-type &violation &serious
     make-violation
     violation?)
