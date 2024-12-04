@@ -19,14 +19,14 @@ build:
 test:
   stage: test
   tags:
-    - saas-linux-medium-amd64
+    - saas-linux-large-amd64
   script:
     - make check -j$(nproc)
 
 distcheck:
   stage: test
   tags:
-    - saas-linux-medium-amd64
+    - saas-linux-large-amd64
   script:
     - make distcheck -j$(nproc)
 
