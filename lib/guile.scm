@@ -552,7 +552,6 @@
     compose
     connect
     cons-source
-    const
     convert-assignment
     copy-file
     copy-random-state
@@ -1527,6 +1526,7 @@
           cond-expand-provide
           cons
           cons*
+          const
           cos
           current-dynamic-state
           current-error-port
@@ -1983,6 +1983,8 @@
     (let lp () (and cond (begin body ... (lp)))))
 
   (define (identity x) x)
+
+  (define (const x) (lambda args x))
 
   ;; TODO: Implement arrays.
   (define (array? obj) #f)
