@@ -765,7 +765,6 @@
     internal-time-units-per-second
     iota
     isatty?
-    issue-deprecation-warning
     keyword-like-symbol->keyword
     kill
     kw-arg-ref
@@ -1631,6 +1630,7 @@
           input-port?
           integer->char
           integer?
+          issue-deprecation-warning
           keyword->symbol
           keyword?
           lambda
@@ -2461,6 +2461,15 @@
     (with-exception-handler (lambda (exn) #f)
       (lambda () expr)
       #:unwind? #t))
+
+  (define issue-deprecation-warning
+    (let ((past-messages (make-hashtable)))
+      (lambda msgs
+        (let ((msgs-str (string-concatenate msgs)))
+          (unless (hashtable-contains? past-messages msgs-str)
+            (hashtable-set! past-messages msgs-str #t)
+            (display msgs-str (current-error-port))
+            (newline (current-error-port)))))))
 
   ;; Hash table API compatibility shim:
   ;;
