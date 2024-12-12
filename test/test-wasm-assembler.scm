@@ -198,6 +198,21 @@
             (then (i32.const 1))
             (else (i32.const 2))))))
 
+;; Regression test for br_on_cast parsing.
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 7 1 96 1 100 109 1 127 3 2 1 0 10 23 1 21 0 2
+        100 108 32 0 251 24 0 0 109 108 26 65 0 15 11 26 65 1 11)
+ (module
+  (func $immediate? (param $x (ref eq)) (result i32)
+        (block $i31 (ref i31)
+               (local.get $x)
+               (br_on_cast $i31 (ref eq) (ref i31))
+               (drop)
+               (i32.const 0)
+               (return))
+        (drop)
+        (i32.const 1))))
+
 ;; Test exceptions
 (test-wat->wasm
  #vu8(0 97 115 109 1 0 0 0 1 4 1 96 0 0 13 3 1 0 0)
