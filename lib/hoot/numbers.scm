@@ -53,12 +53,17 @@
           denominator
           exact-integer-sqrt
           floor/
-
           floor-quotient
           floor-remainder
+          ceiling/
+          ceiling-quotient
+          ceiling-remainder
           truncate/
           truncate-quotient
           truncate-remainder
+          euclidean-quotient
+          euclidean-remainder
+          euclidean/
           gcd lcm
 
           max min
@@ -246,55 +251,218 @@
           (loop y (quotient (+ y (quotient n y)) 2))
           (values x (- n (* x x))))))
 
-  (define (floor/ x y)
-    (values (floor-quotient x y) (floor-remainder x y)))
-  ;; Adapted from the SRFI-141 reference implementation
-  (define (floor-quotient x y)
-    (check-type x integer? 'floor-quotient)
-    (check-type y integer? 'floor-quotient)
-    (cond
-     ((and (negative? x) (negative? y))
-      (quotient (- x) (- y)))
-     ((negative? x)
-      (let ((x (- x)))
-        (call-with-values (lambda () (truncate/ x y))
-          (lambda (q r)
-            (if (zero? r)
-                (- q)
-                (1- (- q)))))))
-     ((negative? y)
-      (let ((y (- y)))
-        (call-with-values (lambda () (truncate/ x y))
-          (lambda (q r)
-            (if (zero? r)
-                (- q)
-                (1- (- q)))))))
-     (else (quotient x y))))
-  (define (floor-remainder x y) (modulo x y))
+  ;; Division operations adapted from SRFI-141 reference implementation.
+  ;;
+  ;; Copyright (c) 2010--2011 Taylor R. Campbell
+  ;; All rights reserved.
+  ;;
+  ;; Redistribution and use in source and binary forms, with or without
+  ;; modification, are permitted provided that the following conditions
+  ;; are met:
+  ;; 1. Redistributions of source code must retain the above copyright
+  ;;    notice, this list of conditions and the following disclaimer.
+  ;; 2. Redistributions in binary form must reproduce the above copyright
+  ;;    notice, this list of conditions and the following disclaimer in the
+  ;;    documentation and/or other materials provided with the distribution.
+  ;;
+  ;; THIS SOFTWARE IS PROVIDED BY THE AUTHOR AND CONTRIBUTORS ``AS IS'' AND
+  ;; ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  ;; IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+  ;; ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR OR CONTRIBUTORS BE LIABLE
+  ;; FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+  ;; DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS
+  ;; OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+  ;; HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+  ;; LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
+  ;; OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
+  ;; SUCH DAMAGE.
+  (define (floor-/+ n d)
+    (let ((n (- n)))
+      (let ((q (quotient n d)) (r (remainder n d)))
+        (if (zero? r)
+            (values (- q) r)
+            (values (1- (- q)) (- d r))))))
+  (define (floor+/- n d)
+    (let ((d (- d)))
+      (let ((q (quotient n d)) (r (remainder n d)))
+        (if (zero? r)
+            (values (- q) r)
+            (values (1- (- q)) (- r d))))))
+  (define (floor/ n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (let ((n (- n)) (d (- d)))
+            (values (quotient n d) (- (remainder n d)))))
+         ((negative? n) (floor-/+ n d))
+         ((negative? d) (floor+/- n d))
+         (else (values (quotient n d) (remainder n d))))
+        (let ((q (floor (/ n d))))
+          (values q (- n (* d q))))))
+  (define (floor-quotient n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (quotient (- n) (- d)))
+         ((negative? n)
+          (call-with-values (lambda () (floor-/+ n d))
+            (lambda (q r) q)))
+         ((negative? d)
+          (call-with-values (lambda () (floor+/- n d))
+            (lambda (q r) q)))
+         (else (quotient n d)))
+        (floor (/ n d))))
+  (define (floor-remainder n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (- (remainder (- n) (- d))))
+         ((negative? n)
+          (call-with-values (lambda () (floor-/+ n d))
+            (lambda (q r) r)))
+         ((negative? d)
+          (call-with-values (lambda () (floor+/- n d))
+            (lambda (q r) r)))
+         (else (remainder n d)))
+        (- n (* d (floor (/ n d))))))
 
-  (define (truncate/ x y)
-    (values (truncate-quotient x y)
-            (truncate-remainder x y)))
-  (define (truncate-quotient x y) (quotient x y))
-  (define (truncate-remainder x y) (remainder x y))
+  (define (ceiling-/- n d)
+    (let ((n (- n)) (d (- d)))
+      (let ((q (quotient n d)) (r (remainder n d)))
+        (if (zero? r)
+            (values q r)
+            (values (1+ q) (- d r))))))
+  (define (ceiling+/+ n d)
+    (let ((q (quotient n d)) (r (remainder n d)))
+      (if (zero? r)
+          (values q r)
+          (values (1+ q) (- r d)))))
+  (define (ceiling/ n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (ceiling-/- n d))
+         ((negative? n)
+          (let ((n (- n)))
+            (values (- (quotient n d)) (- (remainder n d)))))
+         ((negative? d)
+          (let ((d (- d)))
+            (values (- (quotient n d)) (remainder n d))))
+         (else (ceiling+/+ n d)))
+        (let ((q (ceiling (/ n d))))
+          (values q (- n (* d q))))))
+  (define (ceiling-quotient n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (call-with-values (lambda () (ceiling-/- n d))
+            (lambda (q r) q)))
+         ((negative? n) (- (quotient (- n) d)))
+         ((negative? d) (- (quotient n (- d))))
+         (else
+          (call-with-values (lambda () (ceiling+/+ n d))
+            (lambda (q r) q))))
+        (ceiling (/ n d))))
+  (define (ceiling-remainder n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (call-with-values (lambda () (ceiling-/- n d))
+            (lambda (q r) r)))
+         ((negative? n) (- (remainder (- n) d)))
+         ((negative? d) (remainder n (- d)))
+         (else
+          (call-with-values (lambda () (ceiling+/+ n d))
+            (lambda (q r) r))))
+        (- n (* d (ceiling (/ n d))))))
+
+  (define (truncate/ n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (let ((n (- n)) (d (- d)))
+            (values (quotient n d) (- (remainder n d)))))
+         ((negative? n)
+          (let ((n (- n)))
+            (values (- (quotient n d)) (- (remainder n d)))))
+         ((negative? d)
+          (let ((d (- d)))
+            (values (- (quotient n d)) (remainder n d))))
+         (else
+          (values (quotient n d) (remainder n d))))
+        (let ((q (truncate (/ n d))))
+          (values q (- n (* d q))))))
+  (define (truncate-quotient n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d)) (quotient (- n) (- d)))
+         ((negative? n) (- (quotient (- n) d)))
+         ((negative? d) (- (quotient n (- d))))
+         (else (quotient n d)))
+        (truncate (/ n d))))
+  (define (truncate-remainder n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (- (remainder (- n) (- d))))
+         ((negative? n) (- (remainder (- n) d)))
+         ((negative? d) (remainder n (- d)))
+         (else (remainder n d)))
+        (- n (* d (truncate (/ n d))))))
+
+  (define (euclidean/ n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d)) (ceiling-/- n d))
+         ((negative? n) (floor-/+ n d))
+         ((negative? d)
+          (let ((d (- 0 d)))
+            (values (- 0 (quotient n d)) (remainder n d))))
+         (else (values (quotient n d) (remainder n d))))
+        (let ((q (if (negative? d) (ceiling (/ n d)) (floor (/ n d)))))
+          (values q (- n (* d q))))))
+  (define (euclidean-quotient n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (call-with-values (lambda () (ceiling-/- n d))
+            (lambda (q r) q)))
+         ((negative? n)
+          (call-with-values (lambda () (floor-/+ n d))
+            (lambda (q r) q)))
+         ((negative? d) (- (quotient n (- d))))
+         (else (quotient n d)))
+        (if (negative? d) (ceiling (/ n d)) (floor (/ n d)))))
+  (define (euclidean-remainder n d)
+    (if (and (exact-integer? n) (exact-integer? d))
+        (cond
+         ((and (negative? n) (negative? d))
+          (call-with-values (lambda () (ceiling-/- n d))
+            (lambda (q r) r)))
+         ((negative? n)
+          (call-with-values (lambda () (floor-/+ n d))
+            (lambda (q r) r)))
+         ((negative? d) (remainder n (- d)))
+         (else (remainder n d)))
+        (- n (* d (if (negative? d) (ceiling (/ n d)) (floor (/ n d)))))))
 
   (define gcd
     (case-lambda
-     (() 0)
-     ((x)
-      (check-type x integer? 'gcd)
-      x)
-     ((x y)
-      (cond
-       ((or (eq? x 0) (eq? y 0)) 0)
-       ((and (exact-integer? x) (exact-integer? y))
-        (/ (abs y) (denominator (/ x y))))
-       (else
-        (check-type x integer? 'gcd)
-        (check-type y integer? 'gcd)
-        (inexact (gcd (exact x) (exact y))))))
-     ((x y . z)
-      (apply gcd (gcd x y) z))))
+      (() 0)
+      ((x)
+       (check-type x integer? 'gcd)
+       x)
+      ((x y)
+       (cond
+        ((or (eq? x 0) (eq? y 0)) 0)
+        ((and (exact-integer? x) (exact-integer? y))
+         (/ (abs y) (denominator (/ x y))))
+        (else
+         (check-type x integer? 'gcd)
+         (check-type y integer? 'gcd)
+         (inexact (gcd (exact x) (exact y))))))
+      ((x y . z)
+       (apply gcd (gcd x y) z))))
 
   (define lcm
     (case-lambda

@@ -498,9 +498,6 @@
     call-with-module-autoload-lock
     call-with-unblocked-asyncs
     canonicalize-path
-    ceiling-quotient
-    ceiling-remainder
-    ceiling/
     centered-quotient
     centered-remainder
     centered/
@@ -623,9 +620,6 @@
     endservent
     ensure-batch-mode!
     environ
-    euclidean-quotient
-    euclidean-remainder
-    euclidean/
     eval
     eval-string
     eval-when
@@ -1471,6 +1465,9 @@
           cddr
           cdr
           ceiling
+          ceiling-quotient
+          ceiling-remainder
+          ceiling/
           char->integer
           char-alphabetic?
           char-ci<=?
@@ -1557,6 +1554,9 @@
           equal?
           eqv?
           error
+          euclidean-quotient
+          euclidean-remainder
+          euclidean/
           even?
           (rename inexact exact->inexact)
           exact-integer-sqrt
