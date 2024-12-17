@@ -757,7 +757,6 @@
     integer-length
     interaction-environment
     internal-time-units-per-second
-    iota
     isatty?
     keyword-like-symbol->keyword
     kill
@@ -1630,6 +1629,7 @@
           input-port?
           integer->char
           integer?
+          iota
           issue-deprecation-warning
           keyword->symbol
           keyword?
@@ -2062,6 +2062,18 @@
        (if (pred head)
            (cons head (filter pred tail))
            (filter pred tail)))))
+
+  (define* (iota count #:optional (start 0) (step 1))
+    "Return a list of length @var{count} containing numbers starting with
+@var{start} and incrementing by @var{step}.  @var{start} defaults to 0 and
+@var{step} to 1."
+    (let lp ((cnt count)
+             (val start))
+      (if (zero? count) '()
+          (let ((new-val (+ val step)))
+            (cons new-val
+                  (lp (1- cnt)
+                      new-val))))))
 
   (define (and=> x f) (and x (f x)))
 
