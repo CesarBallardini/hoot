@@ -111,7 +111,6 @@
           (hoot lists)
           (hoot match)
           (hoot pairs)
-          (hoot ports) ; FOR DEBUGGING
           (hoot procedures)
           (hoot not)
           (hoot numbers)
@@ -582,8 +581,8 @@ first call, @code{prev} is the initial value @var{init}."
     (if (immediate? x) x (make-weak-ref x)))
   (define (weak-ref-deref* x)
     (if (weak-ref? x) (weak-ref-deref x) x))
-  (define (weak-ref-null?* x)
-    (if (weak-ref? x) (weak-ref-null? x) #f))
+  (define (weak-ref-empty? x)
+    (if (weak-ref? x) (weak-ref-null? (weak-ref-deref x)) #f))
   (define (maybe-register! registry ref held-value)
     (when (weak-ref? ref)
       (finalization-registry-register! registry (weak-ref-deref ref)
@@ -591,6 +590,39 @@ first call, @code{prev} is the initial value @var{init}."
   (define (maybe-unregister! registry ref)
     (when (weak-ref? ref)
       (finalization-registry-unregister! registry ref)))
+  (define-syntax-rule (weak-hashtable-constructor %make-hashtable
+                                                  hashtable-buckets
+                                                  hashtable-size set-hashtable-size!
+                                                  hashtable-resize-maybe!
+                                                  dead?)
+    (lambda (hash equiv size buckets min max)
+      ;; When we are notified of a key/value being GC'd, we clean up
+      ;; all empty weak refs in the associated bucket.
+      (define (cleanup idx)
+        (let ((buckets (hashtable-buckets table)))
+          (define (decrement-size!)
+            (set-hashtable-size! table (1- (hashtable-size table))))
+          ;; Try as we might to unregister old values when we resize
+          ;; the table, it is possible for a bucket index that is no
+          ;; longer valid to sneak through.  We just have to ignore
+          ;; those.
+          (when (< idx (vector-length buckets))
+            (vector-set! buckets idx
+                         (let lp ((chain (vector-ref buckets idx)))
+                           (match chain
+                             (() '())
+                             (((and link (key . val)) . rest)
+                              (cond
+                               ((dead? table key val)
+                                (decrement-size!)
+                                (lp rest))
+                               (else
+                                (cons link (lp rest)))))))))
+          (hashtable-resize-maybe! table)))
+      (define registry (make-finalization-registry cleanup))
+      (define table
+        (%make-hashtable hash equiv size buckets min max registry))
+      table))
 
   (define-hashtable-impl <weak-key-hashtable>
     %make-weak-key-hashtable make-weak-key-hashtable
@@ -610,26 +642,13 @@ first call, @code{prev} is the initial value @var{init}."
     ;; Extra field:
     ((registry weak-key-hashtable-registry))
     ;; Constructor:
-    (lambda (hash equiv size buckets min max)
-      ;; When we are notified of a key being GC'd, we clean up all
-      ;; empty weak refs in the associated bucket.
-      (define (cleanup idx)
-        (let ((buckets (weak-key-hashtable-buckets table)))
-          (vector-set! buckets idx
-                       (let lp ((chain (vector-ref buckets idx)))
-                         (match chain
-                           (() '())
-                           (((and link (key . _)) . rest)
-                            (cond
-                             ((weak-ref-null?* key) (lp rest))
-                             (else (cons link (lp rest))))))))
-          (weak-key-hashtable-resize-maybe! table)))
-      (define registry (make-finalization-registry cleanup))
-      (define table
-        (%make-weak-key-hashtable hash equiv size buckets min max registry))
-      table)
+    (weak-hashtable-constructor %make-weak-key-hashtable
+                                weak-key-hashtable-buckets
+                                weak-key-hashtable-size set-weak-key-hashtable-size!
+                                weak-key-hashtable-resize-maybe!
+                                (lambda (table key val) (weak-ref-empty? key)))
     ;; Keys are boxed in weak refs.
-    make-weak-ref* weak-ref-deref* weak-ref-null?*
+    make-weak-ref* weak-ref-deref* weak-ref-empty?
     ;; Values are unboxed.
     (lambda (v) v) (lambda (v) v) (lambda (v) #f)
     ;; Add:
@@ -659,28 +678,15 @@ first call, @code{prev} is the initial value @var{init}."
     ;; Extra field:
     ((registry weak-value-hashtable-registry))
     ;; Constructor:
-    (lambda (hash equiv size buckets min max)
-      ;; When we are notified of a value being GC'd, we clean up all
-      ;; empty weak refs in the associated bucket.
-      (define (cleanup idx)
-        (let ((buckets (weak-value-hashtable-buckets table)))
-          (vector-set! buckets idx
-                       (let lp ((chain (vector-ref buckets idx)))
-                         (match chain
-                           (() '())
-                           (((and link (_ . val)) . rest)
-                            (cond
-                             ((weak-ref-null?* val) (lp rest))
-                             (else (cons link (lp rest))))))))
-          (weak-value-hashtable-resize-maybe! table)))
-      (define registry (make-finalization-registry cleanup))
-      (define table
-        (%make-weak-value-hashtable hash equiv size buckets min max registry))
-      table)
+    (weak-hashtable-constructor %make-weak-value-hashtable
+                                weak-value-hashtable-buckets
+                                weak-value-hashtable-size set-weak-value-hashtable-size!
+                                weak-value-hashtable-resize-maybe!
+                                (lambda (table key val) (weak-ref-empty? val)))
     ;; Keys are unboxed.
     (lambda (v) v) (lambda (v) v) (lambda (v) #f)
     ;; Values are boxed in weak refs.
-    make-weak-ref* weak-ref-deref* weak-ref-null?*
+    make-weak-ref* weak-ref-deref* weak-ref-empty?
     ;; Add:
     (lambda (table key val idx)
       (maybe-register! (weak-value-hashtable-registry table) val idx))
@@ -710,31 +716,23 @@ first call, @code{prev} is the initial value @var{init}."
     ;; Extra field:
     ((registry doubly-weak-hashtable-registry))
     ;; Constructor:
-    (lambda (hash equiv size buckets min max)
-      (define (cleanup idx)
-        (let ((buckets (doubly-weak-hashtable-buckets table))
-              (registry (doubly-weak-hashtable-registry table)))
-          (vector-set! buckets idx
-                       (let lp ((chain (vector-ref buckets idx)))
-                         (match chain
-                           (() '())
-                           (((and link (key . val)) . rest)
-                            (cond
-                             ((weak-ref-null?* key)
-                              (maybe-unregister! registry val)
-                              (lp rest))
-                             ((weak-ref-null?* val)
-                              (maybe-unregister! registry key)
-                              (lp rest))
-                             (else (cons link (lp rest))))))))
-          (doubly-weak-hashtable-resize-maybe! table)))
-      (define registry (make-finalization-registry cleanup))
-      (define table
-        (%make-doubly-weak-hashtable hash equiv size buckets min max registry))
-      table)
+    (weak-hashtable-constructor %make-doubly-weak-hashtable
+                                doubly-weak-hashtable-buckets
+                                doubly-weak-hashtable-size set-doubly-weak-hashtable-size!
+                                doubly-weak-hashtable-resize-maybe!
+                                (lambda (table key val)
+                                  (let ((registry (doubly-weak-hashtable-registry table)))
+                                    (cond
+                                     ((weak-ref-empty? key)
+                                      (maybe-unregister! registry val)
+                                      #t)
+                                     ((weak-ref-empty? val)
+                                      (maybe-unregister! registry key)
+                                      #t)
+                                     (else #f)))))
     ;; Both keys and values are boxed in weak refs.
-    make-weak-ref* weak-ref-deref* weak-ref-null?*
-    make-weak-ref* weak-ref-deref* weak-ref-null?*
+    make-weak-ref* weak-ref-deref* weak-ref-empty?
+    make-weak-ref* weak-ref-deref* weak-ref-empty?
     ;; Add:
     (lambda (table key val idx)
       (maybe-register! (doubly-weak-hashtable-registry table) key idx)
