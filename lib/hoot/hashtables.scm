@@ -256,7 +256,7 @@
   (define %min-buckets 53)
 
   (define (lower-bound k)
-    (quotient k 4))
+    (quotient k 8))
 
   (define (upper-bound k)
     (quotient (* k 9) 10))
