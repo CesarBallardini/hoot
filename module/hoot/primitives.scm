@@ -59,6 +59,7 @@
                  make-parameter parameter? parameter-fluid parameter-converter
                  hashq hashv hash
                  make-regexp regexp? regexp-exec
+                 string-copy
 
                  ;; Helpers for syntax-module-bindings.
                  resolve-module variable-bound? macro?
@@ -258,6 +259,7 @@
    (make-bytevector . guile:make-bytevector)
    (bytevector-copy! . guile:bytevector-copy!)
    (string->list . guile:string->list)
+   (string-copy . guile:string-copy)
    (syntax? . guile:syntax?)
    (make-syntax . guile:make-syntax)
    (syntax-expression . guile:syntax-expression)

@@ -48,7 +48,7 @@
   (import (only (hoot primitives)
                 %string? %string-length %string-ref
                 %utf8->string %string->utf8 %string-utf8-length
-                guile:string->list)
+                guile:string->list guile:string-copy)
           (hoot apply)
           (hoot bitwise)
           (hoot bytevectors)
@@ -115,24 +115,28 @@
     (utf8->string (bytevector-concatenate (map string->utf8 strs))))
 
   (define* (string-copy str #:optional (start 0) (end (string-length str)))
-    (check-type str string? 'string-copy)
-    (check-range start 0 (string-length str) 'string-copy)
-    (check-range end start (string-length str) 'string-copy)
-    (%inline-wasm
-     '(func (param $str (ref string))
-            (param $start i32)
-            (param $end i32)
-            (result (ref eq))
-            (local $str_iter (ref stringview_iter))
-            (local.set $str_iter (string.as_iter (local.get $str)))
-            (drop
-             (stringview_iter.advance (local.get $str_iter) (local.get $start)))
-            (struct.new $mutable-string
-                        (i32.const 0)
-                        (stringview_iter.slice (local.get $str_iter)
-                                               (i32.sub (local.get $end)
-                                                        (local.get $start)))))
-     str start end))
+    (cond-expand
+     (guile-vm
+      (guile:string-copy str start end))
+     (hoot
+      (check-type str string? 'string-copy)
+      (check-range start 0 (string-length str) 'string-copy)
+      (check-range end start (string-length str) 'string-copy)
+      (%inline-wasm
+       '(func (param $str (ref string))
+              (param $start i32)
+              (param $end i32)
+              (result (ref eq))
+              (local $str_iter (ref stringview_iter))
+              (local.set $str_iter (string.as_iter (local.get $str)))
+              (drop
+               (stringview_iter.advance (local.get $str_iter) (local.get $start)))
+              (struct.new $mutable-string
+                          (i32.const 0)
+                          (stringview_iter.slice (local.get $str_iter)
+                                                 (i32.sub (local.get $end)
+                                                          (local.get $start)))))
+       str start end))))
 
   (define (substring str start end)
     (string-copy str start end))
