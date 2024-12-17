@@ -33,6 +33,8 @@
 (define reverse! reverse)
 
 (define (any1 pred ls)
+  "Return the first non-false value returned by applying @var{pred} to the
+elements of @var{ls}, or @code{#f}."
   (let lp ((ls ls))
     (cond ((null? ls)
 	   #f)
