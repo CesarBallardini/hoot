@@ -1479,7 +1479,7 @@
              `((f64.const ,f64)))
             (('s64->f64 #f arg)
              `(,(local.get arg)
-               (f64.reinterpret_i64)))
+               (f64.convert_i64_s)))
             (('fadd #f x y)
              `(,(local.get x)
                ,(local.get y)
