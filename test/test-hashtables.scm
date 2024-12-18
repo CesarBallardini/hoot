@@ -136,6 +136,13 @@
                    (let ((ht (make-eq-hashtable)))
                      (hashtable-set! ht 'a 'b)
                      (hashtable-contains? ht 'a))))
+      ;; Overwrite value for key
+      (test-call "c"
+                 (lambda ()
+                   (let ((ht (make-eq-hashtable)))
+                     (hashtable-set! ht 'a 'b)
+                     (hashtable-set! ht 'a 'c)
+                     (hashtable-ref ht 'a))))
       ;; Copy
       (test-call "(2 b d)"
                  (lambda ()
