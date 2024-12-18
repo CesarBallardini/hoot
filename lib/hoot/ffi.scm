@@ -41,7 +41,6 @@
           (hoot numbers)
           (hoot records)
           (hoot syntax-objects)
-          (hoot hashtables)
           (hoot write))
 
   (define (external? obj)
@@ -77,6 +76,37 @@
                         (call $procedure->extern (local.get $f))))
      proc))
 
+  ;; We are not using (hoot hashtables) here to avoid a dependency
+  ;; cycle.
+  (define (make-weak-map)
+    (%inline-wasm
+     '(func (result (ref eq))
+            (struct.new $extern-ref
+                        (i32.const 0)
+                        (call $make-weak-map)))))
+  (define (weak-map-ref weak-map key)
+    (%inline-wasm
+     '(func (param $weak-map (ref $extern-ref))
+            (param $key (ref eq))
+            (result (ref eq))
+            (call $weak-map-get
+                  (ref.as_non_null
+                   (struct.get $extern-ref $val (local.get $weak-map)))
+                  (local.get $key)
+                  (ref.i31 (i32.const 1))))
+     weak-map key))
+  (define (weak-map-set! weak-map key value)
+    (%inline-wasm
+     '(func (param $weak-map (ref $extern-ref))
+            (param $key (ref eq))
+            (param $value (ref eq))
+            (call $weak-map-set
+                  (ref.as_non_null
+                   (struct.get $extern-ref $val (local.get $weak-map)))
+                  (local.get $key)
+                  (local.get $value)))
+     weak-map key value))
+
   ;; Analagous to Guile's define-wrapped-pointer-type.
   (define-syntax define-external-type
     (lambda (exp)
@@ -90,18 +120,16 @@
                  pred
                  (extern unwrap))
                (define wrap
-                 ;; FIXME: Can't use (hoot hashtables) at compile
-                 ;; time.
                  (cond-expand
                   (guile-vm %wrap)
                   (hoot
-                   ;; Use a weak table so that if two externs are eq?
+                   ;; Use a weak map so that if two externs are eq?
                    ;; then their wrappers are also eq?
-                   (let ((table (make-weak-key-hashtable)))
+                   (let ((table (make-weak-map)))
                      (lambda (extern)
-                       (or (weak-key-hashtable-ref table extern)
+                       (or (weak-map-ref table extern)
                            (let ((wrapped (%wrap extern)))
-                             (weak-key-hashtable-set! table extern wrapped)
+                             (weak-map-set! table extern wrapped)
                              wrapped))))))))))
         ((_ name pred wrap unwrap)
          #'(define-external-type name pred wrap unwrap

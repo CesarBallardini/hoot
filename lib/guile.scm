@@ -2539,61 +2539,81 @@
   ;; call.
   (define (maybe-init-equal-hashtable table)
     (unless (hash-table-table table)
-      (match (hash-table-type table)
-        ('normal (set-hash-table-table! table (make-hashtable)))
-        ('weak-key (raise (make-unimplemented-error 'maybe-init-equal-hash-table)))
-        ('weak-value (raise (make-unimplemented-error 'maybe-init-equal-hash-table)))
-        ('doubly-weak (raise (make-unimplemented-error 'maybe-init-equal-hash-table))))))
+      (set-hash-table-table! table
+                             (match (hash-table-type table)
+                               ('normal
+                                (make-hashtable))
+                               ('weak-key
+                                (make-weak-key-hashtable))
+                               ('weak-value
+                                (make-weak-value-hashtable))
+                               ('doubly-weak
+                                (make-doubly-weak-hashtable))))))
   (define (maybe-init-eq-hashtable table)
     (unless (hash-table-table table)
-      (match (hash-table-type table)
-        ('normal (set-hash-table-table! table (make-eq-hashtable)))
-        ('weak-key (set-hash-table-table! table (make-weak-key-hashtable)))
-        ('weak-value (raise (make-unimplemented-error 'maybe-init-eq-hash-table)))
-        ('doubly-weak (raise (make-unimplemented-error 'maybe-init-eq-hash-table))))))
+      (set-hash-table-table! table
+                             (match (hash-table-type table)
+                               ('normal
+                                (make-eq-hashtable))
+                               ('weak-key
+                                (make-eq-weak-key-hashtable))
+                               ('weak-value
+                                (make-eq-weak-value-hashtable))
+                               ('doubly-weak
+                                (make-eq-doubly-weak-hashtable))))))
   (define (maybe-init-eqv-hashtable table)
     (unless (hash-table-table table)
-      (match (hash-table-type table)
-        ('normal (set-hash-table-table! table (make-eqv-hashtable)))
-        ('weak-key (raise (make-unimplemented-error 'maybe-init-eqv-hash-table)))
-        ('weak-value (raise (make-unimplemented-error 'maybe-init-eqv-hash-table)))
-        ('doubly-weak (raise (make-unimplemented-error 'maybe-init-eqv-hash-table))))))
+      (set-hash-table-table! table
+                             (match (hash-table-type table)
+                               ('normal
+                                (make-eqv-hashtable))
+                               ('weak-key
+                                (make-eqv-weak-key-hashtable))
+                               ('weak-value
+                                (make-eqv-weak-value-hashtable))
+                               ('doubly-weak
+                                (make-eqv-doubly-weak-hashtable))))))
   (define (maybe-init-custom-hashtable table hash equiv)
     (unless (hash-table-table table)
-      (match (hash-table-type table)
-        ('normal (set-hash-table-table! table (make-hashtable hash equiv)))
-        ('weak-key (raise (make-unimplemented-error 'maybe-init-custom-hash-table)))
-        ('weak-value (raise (make-unimplemented-error 'maybe-init-custom-hash-table)))
-        ('doubly-weak (raise (make-unimplemented-error 'maybe-init-custom-hash-table))))))
+      (set-hash-table-table! table
+                             (match (hash-table-type table)
+                               ('normal
+                                (make-hashtable hash equiv))
+                               ('weak-key
+                                (make-weak-key-hashtable hash equiv))
+                               ('weak-value
+                                (make-weak-value-hashtable hash equiv))
+                               ('doubly-weak
+                                (make-doubly-weak-hashtable hash equiv))))))
 
-  (define (%hash-ref who table key default)
+  (define (%hash-ref table key default)
     (let ((table* (hash-table-table table)))
       (match (hash-table-type table)
         ('normal (hashtable-ref table* key default))
         ('weak-key (weak-key-hashtable-ref table* key default))
-        ('weak-value (raise (make-unimplemented-error who)))
-        ('doubly-weak (raise (make-unimplemented-error who))))))
+        ('weak-value (weak-value-hashtable-ref table* key default))
+        ('doubly-weak (doubly-weak-hashtable-ref table* key default)))))
   (define* (hash-ref table key #:optional default)
     "Look up @var{key} in the hash table @var{table}, and return the
 value associated with it.  If @var{key} is not found, return
 @var{default} (if specified) or @code{#f}.  Uses @code{equal?} for
 equality testing."
     (maybe-init-equal-hashtable table)
-    (%hash-ref 'hash-ref table key default))
+    (%hash-ref table key default))
   (define* (hashq-ref table key #:optional default)
     "Look up @var{key} in the hash table @var{table}, and return the
 value associated with it.  If @var{key} is not found, return
 @var{default} (if specified) or @code{#f}.  Uses @code{eq?} for
 equality testing."
     (maybe-init-eq-hashtable table)
-    (%hash-ref 'hashq-ref table key default))
+    (%hash-ref table key default))
   (define* (hashv-ref table key #:optional default)
     "Look up @var{key} in the hash table @var{table}, and return the
 value associated with it.  If @var{key} is not found, return
 @var{default} (if specified) or @code{#f}.  Uses @code{eqv?} for
 equality testing."
     (maybe-init-eqv-hashtable table)
-    (%hash-ref 'hashv-ref table key default))
+    (%hash-ref table key default))
   (define* (hashx-ref hash assoc table key #:optional default)
     "Look up @var{key} in the hash table @var{table}, and return the
 value associated with it.  If @var{key} is not found, return
@@ -2601,65 +2621,65 @@ value associated with it.  If @var{key} is not found, return
 hash function.  @var{assoc} is ignored and @code{equal?} is used for
 equality testing."
     (maybe-init-custom-hashtable table hash equal?)
-    (%hash-ref 'hashx-ref table key default))
+    (%hash-ref table key default))
 
-  (define (%hash-set! who table key val)
+  (define (%hash-set! table key val)
     (let ((table* (hash-table-table table)))
       (match (hash-table-type table)
         ('normal (hashtable-set! table* key val))
         ('weak-key (weak-key-hashtable-set! table* key val))
-        ('weak-value (raise (make-unimplemented-error who)))
-        ('doubly-weak (raise (make-unimplemented-error who))))))
+        ('weak-value (weak-value-hashtable-set! table* key val))
+        ('doubly-weak (doubly-weak-hashtable-set! table* key val)))))
   (define (hash-set! table key val)
     "Find the entry in @var{table} associated with @var{key} and store
 @var{val} there.  Uses @code{equal?} for equality testing."
     (maybe-init-equal-hashtable table)
-    (%hash-set! 'hash-set! table key val))
+    (%hash-set! table key val))
   (define (hashq-set! table key val)
     "Find the entry in @var{table} associated with @var{key} and store
 @var{val} there.  Uses @code{eq?} for equality testing."
     (maybe-init-eq-hashtable table)
-    (%hash-set! 'hashq-set! table key val))
+    (%hash-set! table key val))
   (define (hashv-set! table key val)
     "Find the entry in @var{table} associated with @var{key} and store
 @var{val} there.  Uses @code{eqv?} for equality testing."
     (maybe-init-eqv-hashtable table)
-    (%hash-set! 'hashv-set! table key val))
+    (%hash-set! table key val))
   (define (hashx-set! hash assoc table key val)
     "Find the entry in @var{table} associated with @var{key} and store
 @var{val} there.  Uses @var{hash} as the hash function.  @var{assoc}
 is ignored and @code{equal?} is used for equality testing."
     (maybe-init-custom-hashtable table hash equal?)
-    (%hash-set! 'hashx-set! table key val))
+    (%hash-set! table key val))
 
-  (define (%hash-remove! who table key)
+  (define (%hash-remove! table key)
     (let ((table* (hash-table-table table)))
       (match (hash-table-type table)
         ('normal (hashtable-delete! table* key))
         ('weak-key (weak-key-hashtable-delete! table* key))
-        ('weak-value (raise (make-unimplemented-error who)))
-        ('doubly-weak (raise (make-unimplemented-error who))))))
+        ('weak-value (weak-value-hashtable-delete! table* key))
+        ('doubly-weak (doubly-weak-hashtable-delete! table* key)))))
   (define (hash-remove! table key)
     "Remove @var{key} from @var{table}.  Uses @code{equal?} for equality
 testing."
     (maybe-init-equal-hashtable table)
-    (%hash-remove! 'hash-remove! table key))
+    (%hash-remove! table key))
   (define (hashq-remove! table key)
     "Remove @var{key} from @var{table}.  Uses @code{eq?} for equality
 testing."
     (maybe-init-eq-hashtable table)
-    (%hash-remove! 'hashq-remove! table key))
+    (%hash-remove! table key))
   (define (hashv-remove! table key)
     "Remove @var{key} from @var{table}.  Uses @code{eqv?} for equality
 testing."
     (maybe-init-eqv-hashtable table)
-    (%hash-remove! 'hashv-remove! table key))
+    (%hash-remove! table key))
   (define (hashx-remove! hash assoc table key)
     "Remove @var{key} from @var{table}.  Uses @var{hash} as the hash
 function.  @var{assoc} is ignored and @code{equal?} is used for
 equality testing."
     (maybe-init-custom-hashtable table hash equal?)
-    (%hash-remove! 'hashx-remove! table key))
+    (%hash-remove! table key))
 
   (define (hash-get-handle table key)
     (raise (make-unimplemented-error 'hash-get-handle)))
@@ -2686,9 +2706,9 @@ equality testing."
       (table*
        (match (hash-table-type table)
          ('normal (hashtable-clear! table*))
-         ('weak-key (raise (make-unimplemented-error 'hash-clear!)))
-         ('weak-value (raise (make-unimplemented-error 'hash-clear!)))
-         ('doubly-weak (raise (make-unimplemented-error 'hash-clear!)))))))
+         ('weak-key (weak-key-hashtable-clear! table*))
+         ('weak-value (weak-value-hashtable-clear! table*))
+         ('doubly-weak (doubly-weak-hashtable-clear! table*))))))
 
   (define (hash-fold proc init table)
     "Accumulate a result by applying @var{proc} with each key/value
@@ -2700,9 +2720,9 @@ first call, @code{prev} is the initial value @var{init}."
       (table*
        (match (hash-table-type table)
          ('normal (hashtable-fold proc init table*))
-         ('weak-key (raise (make-unimplemented-error 'hash-fold)))
-         ('weak-value (raise (make-unimplemented-error 'hash-fold)))
-         ('doubly-weak (raise (make-unimplemented-error 'hash-fold)))))))
+         ('weak-key (weak-key-hashtable-fold proc init table*))
+         ('weak-value (weak-value-hashtable-fold proc init table*))
+         ('doubly-weak (doubly-weak-hashtable-fold proc init table*))))))
 
   (define (hash-map->list proc table)
     "Return an association list of key/value mappings in @var{table}."
@@ -2727,9 +2747,9 @@ Each call is of the form @code{(proc key value)}."
       (table*
        (match (hash-table-type table)
          ('normal (hashtable-for-each proc table*))
-         ('weak-key (raise (make-unimplemented-error 'hash-for-each)))
-         ('weak-value (raise (make-unimplemented-error 'hash-for-each)))
-         ('doubly-weak (raise (make-unimplemented-error 'hash-for-each)))))))
+         ('weak-key (weak-key-hashtable-for-each proc table*))
+         ('weak-value (weak-value-hashtable-for-each proc table*))
+         ('doubly-weak (doubly-weak-hashtable-for-each proc table*))))))
 
   (define (hash-for-each-handle proc table)
     (raise (make-unimplemented-error 'hash-for-each-handle)))
