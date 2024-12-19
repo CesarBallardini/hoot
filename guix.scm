@@ -41,13 +41,13 @@
 (define node
   (package
     (name "node")
-    (version "22.3.0")
+    (version "23.4.0")
     (source (origin
               (method url-fetch)
               (uri (string-append "https://nodejs.org/dist/v" version
                                   "/node-v" version ".tar.xz"))
               (sha256
-               (base32 "0k0h4s9s2y0ms3g6xhynsqsrkl9hz001dmj6j0gpc5x5vk8mpf5z"))))
+               (base32 "0w9kgvx66fs5rrbv2qc7wx8zq1j0pzbhaysk589bp47pzbrlpcab"))))
     (build-system gnu-build-system)
     (arguments
      `(#:tests? #f
