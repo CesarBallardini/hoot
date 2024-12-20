@@ -2067,13 +2067,10 @@
     "Return a list of length @var{count} containing numbers starting with
 @var{start} and incrementing by @var{step}.  @var{start} defaults to 0 and
 @var{step} to 1."
-    (let lp ((cnt count)
-             (val start))
-      (if (zero? count) '()
-          (let ((new-val (+ val step)))
-            (cons new-val
-                  (lp (1- cnt)
-                      new-val))))))
+    (assert (>= count 0) 'iota)
+    (if (zero? count)
+        '()
+        (cons start (iota (1- count) (+ start step) step))))
 
   (define (and=> x f) (and x (f x)))
 
