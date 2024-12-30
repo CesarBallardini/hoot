@@ -2626,7 +2626,8 @@ equality testing."
         ('normal (hashtable-set! table* key val))
         ('weak-key (weak-key-hashtable-set! table* key val))
         ('weak-value (weak-value-hashtable-set! table* key val))
-        ('doubly-weak (doubly-weak-hashtable-set! table* key val)))))
+        ('doubly-weak (doubly-weak-hashtable-set! table* key val)))
+      (if #f #f)))
   (define (hash-set! table key val)
     "Find the entry in @var{table} associated with @var{key} and store
 @var{val} there.  Uses @code{equal?} for equality testing."
@@ -2655,7 +2656,8 @@ is ignored and @code{equal?} is used for equality testing."
         ('normal (hashtable-delete! table* key))
         ('weak-key (weak-key-hashtable-delete! table* key))
         ('weak-value (weak-value-hashtable-delete! table* key))
-        ('doubly-weak (doubly-weak-hashtable-delete! table* key)))))
+        ('doubly-weak (doubly-weak-hashtable-delete! table* key)))
+      (if #f #f)))
   (define (hash-remove! table key)
     "Remove @var{key} from @var{table}.  Uses @code{equal?} for equality
 testing."
@@ -2705,7 +2707,8 @@ equality testing."
          ('normal (hashtable-clear! table*))
          ('weak-key (weak-key-hashtable-clear! table*))
          ('weak-value (weak-value-hashtable-clear! table*))
-         ('doubly-weak (doubly-weak-hashtable-clear! table*))))))
+         ('doubly-weak (doubly-weak-hashtable-clear! table*)))))
+    (if #f #f))
 
   (define (hash-fold proc init table)
     "Accumulate a result by applying @var{proc} with each key/value
