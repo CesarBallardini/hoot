@@ -61,5 +61,16 @@
                                                    (i32.const -1))))
                   a))
            "hey hey")
+;; Inline wasm that produces multiple values.
+(test-call "(43 44)"
+           (lambda (a)
+             (call-with-values (lambda ()
+                                 (%inline-wasm
+                                  '(func (param $a i64) (result i64) (result i64)
+                                         (i64.add (local.get $a) (i64.const 1))
+                                         (i64.add (local.get $a) (i64.const 2)))
+                                  a))
+               (lambda vals vals)))
+           42)
 
 (test-end* "test-inline-wasm")

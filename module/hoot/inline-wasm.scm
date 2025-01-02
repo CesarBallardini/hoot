@@ -170,7 +170,12 @@
          (add-interesting-primitive! '%inline-wasm)
          (add-interesting-primitive! '%wasm-import)
          (add-primcall-effect-analyzer! '%inline-wasm inline-wasm-effect-free?)
-         (add-primcall-effect-analyzer! '%wasm-import wasm-import-effect-free?))))))
+         (add-primcall-effect-analyzer! '%wasm-import wasm-import-effect-free?)
+         ;; FIXME: Need public API in Guile for this, but %inline-wasm
+         ;; isn't necessarily singly valued, though it often is.
+         (hashq-set! (@@ (language tree-il primitives) *multiply-valued-primitive-table*)
+                     '%inline-wasm #t)
+         )))))
 
 (define (n-valued-continuation cps src nvals k)
   (define (enumerate f n)
