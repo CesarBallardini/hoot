@@ -324,7 +324,15 @@
             ((type . prompt-tag)
              (cond
               ((exception-has-type? exn type)
-               (abort-to-prompt prompt-tag exn)
+               ;; Due to dynamic state saving and restoration, it is
+               ;; possible that the prompt is not on the dynamic
+               ;; stack. This causes abort-to-prompt to throw an
+               ;; exception of its own.  That exception would be
+               ;; handled by aborting to the same prompt again,
+               ;; resulting in an unbounded loop.
+               (with-exception-handler (lambda (exn) (lp (1+ depth)))
+                 (lambda () (abort-to-prompt prompt-tag exn))
+                 #:unwind? #t)
                (raise-non-continuable-exception))
               (else
                (lp (1+ depth))))))))
