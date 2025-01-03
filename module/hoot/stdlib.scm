@@ -78,7 +78,8 @@
       (field $properties (mut (ref eq)))
       (field $parents (mut (ref eq)))
       (field $mutable-fields (mut (ref eq)))
-      (field $compare (mut (ref eq)))))
+      (field $compare (mut (ref eq)))
+      (field $applicable? (mut (ref eq)))))
   (define vtable-nfields (length vtable-fields))
   (define max-struct-nfields* (max max-struct-nfields vtable-nfields))
 
@@ -742,8 +743,9 @@
                                   (ref.i31 (i32.const 1)) ; constructor
                                   (ref.i31 (i32.const 13)) ; properties
                                   (global.get $empty-vector) ; parents
-                                  (ref.i31 (i32.const 0))  ; mutable-fields
-                                  (ref.i31 (i32.const 0))))  ; compare
+                                  (ref.i31 (i32.const 0)) ; mutable-fields
+                                  (ref.i31 (i32.const 0)) ; compare
+                                  (ref.i31 (i32.const 1)))) ; applicable?
            (struct.set $vtable-vtable $vtable (local.get $ret) (local.get $ret))
            ;; Rely on Scheme to initialize printer, name, etc...
            (local.get $ret))
@@ -2713,14 +2715,59 @@
                              (local.get $tail)
                              (ref.i31 (i32.const 13)))
                  ,@no-source))
-     (func $get-callee-code (param $callee (ref eq))
-           (param $file (ref null string)) (param $line i32) (param $col i32)
-           (result (ref $kvarargs))
-           (block $proc (ref $proc)
-                  (br_on_cast $proc (ref eq) (ref $proc) (local.get $callee))
+     (func $struct-apply (param $nargs i32) (param $arg0 (ref eq))
+           (param $arg1 (ref eq)) (param $arg2 (ref eq))
+           (local $proc (ref $proc))
+           (block $continue (ref $proc)
+                  (struct.get $struct/1 $field0
+                              (ref.cast $struct/1 (local.get $arg0)))
+                  (br_on_cast $continue (ref eq) (ref $proc))
+                  ;; TODO: Source location would be nice.
                   (call $raise-type-error
                         (string.const "apply")
                         (string.const "procedure")
+                        (local.get $arg0)
+                        ,@no-source)
+                  (unreachable))
+           (local.set $proc)
+           (return_call_ref $kvarargs
+                            (local.get $nargs)
+                            (local.get $proc)
+                            (local.get $arg1)
+                            (local.get $arg2)
+                            (struct.get $proc $func (local.get $proc))))
+     (global $struct-apply-primitive (ref $proc)
+             (struct.new $proc (i32.const 0) (ref.func $struct-apply)))
+     (func $get-callee-code (param $callee (ref eq))
+           (param $file (ref null string)) (param $line i32) (param $col i32)
+           (result (ref $kvarargs))
+           (local $parentv (ref $raw-scmvector))
+           (block $done (ref $proc)
+                  (br_on_cast $done (ref eq) (ref $proc)
+                              (local.get $callee))
+                  ;; An applicable struct is a struct whose vtable has
+                  ;; the applicable flag set.
+                  ;;
+                  ;; Note that we can't call the func within the
+                  ;; struct directly because arg0 will be the struct,
+                  ;; not the procedure.  Instead, we pass along a
+                  ;; trampoline that will DTRT.
+                  (block $fail
+                         (block $continue (ref $struct)
+                                (br_on_cast $continue (ref eq) (ref $struct)
+                                            (local.get $callee))
+                                (drop)
+                                (br $fail)
+                                (unreachable))
+                         (struct.get $struct $vtable)
+                         (struct.get $vtable $applicable?)
+                         (ref.i31 (i32.const 13))
+                         (ref.eq)
+                         (br_if $fail)
+                         (br $done (global.get $struct-apply-primitive)))
+                  (call $raise-type-error
+                        (string.const "apply")
+                        (string.const "procedure?")
                         (local.get $callee)
                         ,@propagate-source)
                   (unreachable))

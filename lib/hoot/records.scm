@@ -1,5 +1,6 @@
 ;;; Records
 ;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -23,7 +24,11 @@
   (export define-record-type
           record-type-parents
           record?
-          write-record)
+          write-record
+
+          <applicable-record>
+          applicable-record?
+          applicable-record-procedure)
   (import (only (hoot primitives)
                 %struct? %make-struct %struct-vtable
                 %struct-ref %struct-set! %eq?
@@ -49,7 +54,7 @@
 
   (define-syntax-rule (%make-vtable nfields field-names printer name
                                     constructor properties parents
-                                    mutable-fields compare)
+                                    mutable-fields compare applicable?)
     (cond-expand
      (guile-vm
       (let ()
@@ -80,6 +85,7 @@
               (param $parents (ref eq))
               (param $mutable-fields (ref eq))
               (param $compare (ref eq))
+              (param $applicable? (ref eq))
               (result (ref eq))
               (struct.new $vtable
                           (i32.const 0)
@@ -91,9 +97,34 @@
                           (local.get $properties)
                           (local.get $parents)
                           (local.get $mutable-fields)
-                          (local.get $compare)))
+                          (local.get $compare)
+                          (local.get $applicable?)))
        nfields printer name constructor properties parents mutable-fields
-       compare))))
+       compare applicable?))))
+  (define (%vtable-applicable? vtable)
+    (cond-expand
+     ;; Unsure what to do here because Guile's record types cannot be
+     ;; made applicable.  The <applicable-struct> vtable is an
+     ;; entirely separate thing and vtable flags are not accessible
+     ;; from Scheme.
+     (guile-vm
+      #f)
+     (hoot
+      (%inline-wasm
+       '(func (param $vtable (ref $vtable)) (result (ref eq))
+              (struct.get $vtable $applicable? (local.get $vtable)))
+       vtable))))
+  (define (%vtable-mark-applicable! vtable)
+    (cond-expand
+     (guile-vm
+      (values))
+     (hoot
+      (%inline-wasm
+       '(func (param $vtable (ref $vtable))
+              (struct.set $vtable $applicable?
+                          (local.get $vtable)
+                          (ref.i31 (i32.const 17))))
+       vtable))))
 
   (define (record-type-parents rtd)
     (cond-expand
@@ -146,9 +177,10 @@
         (define-values (parent-count
                         parent-fields
                         parent-mutable-fields
+                        parent-applicable?
                         parents)
           (syntax-case parent ()
-            (#f (values 0 '() 0 #'#()))
+            (#f (values 0 '() 0 #f #'#()))
             (_
              (let-values (((kind value) (syntax-local-binding parent)))
                (define (err reason)
@@ -166,6 +198,7 @@
                   (1+ parent-count)
                   (procedure-property value 'fields)
                   (procedure-property value 'mutable-fields)
+                  #`(%vtable-applicable? #,parent)
                   (if (eq? parent-count 0)
                       #`(vector #,parent)
                       ;; Lazily initialize parentv on first access;
@@ -271,7 +304,8 @@
                                         ((f . fields)
                                          #`((equal? (%struct-ref x #,i)
                                                     (%struct-ref y #,i))
-                                            . #,(lp #'fields (1+ i))))))))))))
+                                            . #,(lp #'fields (1+ i))))))))))
+                  #,parent-applicable?))
                (define (predicate x)
                  (and (%struct? x)
                       #,(syntax-case extensible? ()
@@ -317,4 +351,12 @@
       (write value port))
     (match (%struct-ref (%struct-vtable record) printer-field)
       (#f (write-string "#<record with no printer!>" port))
-      (print (print record port write-field)))))
+      (print (print record port write-field))))
+
+  ;; TODO: Applicable records with setter.
+  (define-record-type <applicable-record>
+    #:extensible? #t
+    (make-applicable-record procedure)
+    applicable-record?
+    (procedure applicable-record-procedure))
+  (%vtable-mark-applicable! <applicable-record>))

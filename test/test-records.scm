@@ -14,7 +14,7 @@
 
 ;;; Commentary:
 ;;;
-;;; Numeric operation tests.
+;;; Record type tests.
 ;;;
 ;;; Code:
 
@@ -187,5 +187,45 @@
                     (y foo-y))
                   (define foo (make-foo 42))
                   (list (foo-x foo) (foo-y foo))))
+
+(with-additional-imports ((only (hoot procedures) procedure-name)
+                          (prefix (hoot records) hoot:))
+  (test-call "#t"
+             (lambda ()
+               (hoot:define-record-type <cool-procedure>
+                 #:parent hoot:<applicable-record>
+                 (make-cool-procedure procedure)
+                 cool-procedure?)
+               (procedure? (make-cool-procedure list))))
+  (test-call "#t"
+             (lambda ()
+               (hoot:define-record-type <cool-procedure>
+                 #:parent hoot:<applicable-record>
+                 (make-cool-procedure procedure)
+                 cool-procedure?)
+               (hoot:applicable-record? (make-cool-procedure list))))
+  (test-call "list"
+             (lambda ()
+               (hoot:define-record-type <cool-procedure>
+                 #:parent hoot:<applicable-record>
+                 (make-cool-procedure procedure)
+                 cool-procedure?)
+               (procedure-name (make-cool-procedure list))))
+  (test-call "10"
+             (lambda ()
+               (hoot:define-record-type <counter>
+                 #:parent hoot:<applicable-record>
+                 (%make-counter procedure count)
+                 counter?
+                 (count counter-count set-counter-count!))
+               (define (make-counter)
+                 (define (next!)
+                   (let ((x (1+ (counter-count counter))))
+                     (set-counter-count! counter x)
+                     x))
+                 (define counter (%make-counter next! 0))
+                 counter)
+               (define c (make-counter))
+               (+ (c) (c) (c) (c)))))
 
 (test-end* "test-records")
