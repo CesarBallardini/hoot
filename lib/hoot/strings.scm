@@ -176,13 +176,33 @@
   (define (%string-compare a b)
     (if (eq? a b)
         0
-        (%inline-wasm
-         '(func (param $a (ref string))
-                (param $b (ref string))
-                (result (ref eq))
-                (ref.i31 (i32.shl (string.compare (local.get $a) (local.get $b))
-                                  (i32.const 1))))
-         a b)))
+        (cond-expand
+         (guile-vm
+          ;; Simple but allocation heavy implementation for use at
+          ;; expansion time.
+          (let lp ((a (string->list a))
+                   (b (string->list b)))
+            (match a
+              ((ca . resta)
+               (match b
+                 ((cb . restb)
+                  (let ((cmp (- (char->integer ca) (char->integer cb))))
+                    (if (zero? cmp)
+                        (lp resta restb)
+                        cmp)))
+                 (() 1)))
+              (()
+               (match b
+                 (() 0)
+                 (_ -1))))))
+         (hoot
+          (%inline-wasm
+           '(func (param $a (ref string))
+                  (param $b (ref string))
+                  (result (ref eq))
+                  (ref.i31 (i32.shl (string.compare (local.get $a) (local.get $b))
+                                    (i32.const 1))))
+           a b)))))
 
   (define (%string-compare* ordered? x y strs)
     (check-type x string? 'string-compare)
