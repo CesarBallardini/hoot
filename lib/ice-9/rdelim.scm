@@ -21,6 +21,8 @@
 
 (define-module (ice-9 rdelim)
   #:use-module (hoot errors)
+  #:use-module (hoot match)
+  #:use-module ((hoot ports) #:prefix port:)
   #:export (read-line
             read-line!
             read-delimited
@@ -60,8 +62,16 @@ it returns the pair @code{(#<eof> . #<eof>)}."
                           (start 0) (end (string-length buf)))
   (raise (make-unimplemented-error 'read-delimited!)))
 
-(define* (read-string . args)
-  (raise (make-unimplemented-error 'read-string)))
+(define read-string
+  (case-lambda*
+   ((#:optional (port (current-input-port)))
+    (string-concatenate
+     (let lp ()
+       (match (port:read-string 1000 port)
+         ((? eof-object?) '())
+         (str (cons str (lp)))))))
+   ((port count)
+    (port:read-string count port))))
 
 (define* (read-string! buf #:optional
                        (port (current-input-port))
