@@ -475,23 +475,200 @@ Continuation-passing style}, @ref{Continuation-Passing Style,,,Guile
 Reference}}(CPS), and then finally to @inlinefmtifelse{html,
 @url{https://www.gnu.org/software/guile/manual/html_node/Bytecode.html,
 Bytecode}, @ref{Bytecode,,,Guile Reference}}.  Hoot adds an additional
-backend that compiles CPS to Wasm.
+backend that compiles the CPS intermediate representation to Wasm.
 
-In contrast to Guile's approach of compiling individual modules, Hoot
-is a whole-program compiler.  The user program and all imported
-modules are part of the same compilation unit and the result is a
-single Wasm binary.
+In contrast to Guile's separate compilation approach where each module
+is compiled individually (with the possibility of some cross-module
+inlining), Hoot is a @emph{whole-program} compiler.  The user program
+and all imported modules are part of the same compilation unit and the
+result is a single Wasm binary.  Hoot tries to make this binary as
+small as possible to minimize bandwidth usage when deployed to the
+web.  To do this, Hoot uses a ``tree shaking'' approach to remove all
+code is unused in a program.  Making a small change to a program and
+recompiling will recompile @emph{the entire program}.  Expect longer
+compilation times than you are used to with Guile.
 
-For hooking the Hoot compiler up to a build system such as GNU Make,
-invoke the @command{guild compile-wasm} tool:
+@node Compiling from the command line
+@subsection Compiling from the command line
+
+Hoot extends Guile's @command{guild} tool with a new subcommand:
+@command{compile-wasm}.
+
+The general syntax is:
+
+@example
+guild compile-wasm [@var{options}] @var{file}
+@end example
+
+Below is a basic example that compiles @file{foo.scm} to
+@file{foo.wasm} and allows access to third-party Scheme modules in the
+current directory:
 
 @example
 guild compile-wasm --load-path=. --output=foo.wasm foo.scm
 @end example
 
+The available options are documented below.
+
+@table @code
+@item  --load-path=@var{dir}
+@itemx -L @var{dir}
+Add @var{dir} to the front of the module load path.
+
+@item  --output=@var{out-file}
+@itemx -o @var{out-file}
+Write output to @var{out-file}.
+
+@item -x @var{extension}
+Add @var{extension} to the set of source file extensions.
+
+@item  --warn=@var{warning}
+@itemx -W @var{warning}
+Emit warnings of type @var{warning}; use @code{--warn=help} for a list
+of available warnings.
+
+@item  --optimize=@var{opt}
+@itemx -O @var{opt}
+Specify optimization passes to run; use @code{-Ohelp} for a list of
+available optimizations
+
+@item --mode=@var{mode}
+Compile the Wasm in @var{mode}.
+
+Available modes are:
+
+@table @code
+@item primary
+Compile a main module: one which defines runtime facilities and which
+by default makes them available to secondary modules.  This is the
+default mode.
+
+@item standalone
+Like @code{primary}, but without the possibility of sharing runtime
+facilities with secondary modules.
+
+@item secondary
+Compile an auxiliary module: one which imports runtime facilities
+instead of defining and exporting them.
+
+@end table
+
+@item  --run
+@itemx --run=@var{js}
+Run the compiled Wasm; by default, in the Hoot virtual machine,
+otherwise using @var{js}, a JavaScript shell such as NodeJS.  Useful
+for quickly testing out small programs.
+
+Consider this example program, @file{example.scm}:
+
+@lisp
+(use-modules) ; use default Guile environment
+(map 1+ '(1 2 3 4 5))
+@end lisp
+
+To compile and run the above program on the Hoot VM, discarding the
+Wasm at the end, run:
+
+@example
+guild compile-wasm --run example.scm
+@end example
+
+To do the same with NodeJS, run:
+
+@example
+guild compile-wasm --run=node example.scm
+# => 42
+@end example
+
+The above example assumes that @command{node} is on @code{$PATH} so
+adjust accordingly if that is not the case for your NodeJS
+installation.
+
+@item --async
+When combined with @code{--run}, run program in async context.
+
+Consider this example program, @file{example.scm}:
+
+@lisp
+(use-modules (fibers promises)
+             (fibers timers))
+(lambda (resolve reject)
+  (call-with-async-result
+   resolve reject
+   (lambda ()
+     (sleep 1)
+     42)))
+@end lisp
+
+Without the @code{--async} flag, the result of running the above
+program would be the procedure described by the @code{lambda} form and
+nothing would happen.  When run in async mode, the runtime will wait
+until the program resolves successfully with some return values or is
+rejected due to an error.
+
+@example
+guild compile-wasm --run --async example.scm
+# => (42)
+@end example
+
+@item --user-imports=@var{import-file}
+When combined with @code{--run}, load the Scheme/JavaScript (depending
+upon @code{--run}) source @var{import-file} and pass the result as
+additional imports when instantiating the Wasm module.
+
+On the Hoot VM, the file should evaluate to a 2-tier association list
+of imports.  For example:
+
+@lisp
+(use-modules (rnrs bytevectors))
+
+`(("uint8Array" . (("new"    . ,make-bytevector)
+                   ("length" . ,bytevector-length)
+                   ("ref"    . ,bytevector-u8-ref)
+                   ("set"    . ,bytevector-u8-set!))))
+@end lisp
+
+On JavaScript, the file should define a 2-tier object of imports.  For
+JavaScript runtimes that support module imports via @code{require},
+like NodeJS, the imports above could be translated like this:
+
+@example
+@verbatim
+exports.user_imports = {
+    uint8Array: {
+        new: (length) => new Uint8Array(length),
+        length: (array) => array.length,
+        ref: (array, index) => array[index],
+        set: (array, index, value) => array[index] = value
+    }
+};
+@end verbatim
+@end example
+
+@item --dump-tree-il
+Print a debugging representation of the high-level expanded and
+optimized Scheme code.
+
+@item --dump-cps
+Print a debugging representation of the low-level CPS code, before
+generating WebAssembly.
+
+@item --dump-wasm
+Print a debugging representation of the generated WebAssembly code.
+
+@item --emit-names
+Emit a WebAssembly name section for debugging.  For example, this
+allows browser developer tools to show human-readable Wasm function
+and type names.
+
+@end table
+
+@node Compiling from Guile
+@subsection Compiling from Guile
+
 Like Guile's built-in compiler, the Hoot compiler can also be invoked
-within Scheme.  The @code{(hoot compile)} module provides the
-interface to the Wasm compiler backend.
+from Scheme.  The @code{(hoot compile)} module provides the interface
+to the Wasm compiler backend.
 
 @deffn {Procedure} compile exp [#:import-abi? #f] [#:export-abi? #t] @
                    [#:imports %default-program-imports] @
