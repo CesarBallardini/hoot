@@ -2101,6 +2101,14 @@ Return @code{#t} if @var{extern} is null.
 Return @code{#t} if @var{extern} is not null.
 @end deffn
 
+@deffn {Procedure} procedure->external proc
+Return an external reference that wraps @var{proc} as a function that
+can be called on the host.
+
+This procedure is particularly useful when registering event callbacks
+on JavaScript hosts.
+@end deffn
+
 @deffn  {Syntax} define-external-type name predicate wrap unwrap
 @deffnx {Syntax} define-external-type name predicate wrap unwrap print
 Define a new record type named @var{name} for the purposes of wrapping
