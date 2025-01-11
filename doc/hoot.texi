@@ -442,7 +442,9 @@ Hoot includes a simple web server for development purposes.  Start the
 web server like so:
 
 @example
-guile -c '((@@ (hoot web-server) serve))'
+@verbatim
+guile -c '((@ (hoot web-server) serve))'
+@end verbatim
 @end example
 
 Visit @url{http://localhost:8088} in your web browser.  If it supports
