@@ -2680,7 +2680,7 @@ way!
 
 @menu
 * Data types::                    Core Wasm module data types.
-* GWAT::                          Guile-flavored WebAssembly Text format.
+* Text format::                   Guile-flavored WebAssembly Text format.
 * Resolver::                      Lower symbolic identifiers to integer identifiers.
 * Symbolifier::                   Lift integer identifiers to symbolic identifiers.
 * Linker::                        Add a standard library to a Wasm module.
@@ -3440,20 +3440,20 @@ Return the struct field indirect name map of @var{names}.
 Return the tag name map of @var{names}.
 @end deffn
 
-@node GWAT
-@section GWAT
+@node Text format
+@section Text format
 
 The @code{(wasm wat)} module provides a parser for a variant of
-WebAssembly Text (WAT) format.  Since the WAT uses an s-expression
-syntax that resembles but is distinct from Scheme syntax, Hoot opts to
+WebAssembly Text (WAT) format.  Since WAT uses an s-expression syntax
+that resembles but is distinct from Scheme syntax, Hoot opts to
 represent WAT code as Scheme expressions.  This allows for embedding
 WAT directly into Scheme code and programmatically generating WAT code
 via quasiquote templating or other means.  We call this variant GWAT
 where the ``G'' stands for ``Guile'', of course.
 
-The GWAT form has some additional expressive power such as allowing
-string constants, bytevectors for data segments, and i32/i64 constants
-in either the signed or unsigned range.
+Hoot's WAT variant has some additional expressive power such as
+allowing string constants, bytevectors for data segments, and i32/i64
+constants in either the signed or unsigned range.
 
 WAT has two variants: unfolded and folded.  In the unfolded form,
 instruction sequences are linear, as they would be in the resulting
@@ -3527,7 +3527,7 @@ resolved integer identifiers.
 The @code{(wasm symbolify)} module does the opposite of @code{(wasm
 resolve)} by giving symbolic names to all objects in a Wasm module.
 Symbolified Wasm is useful for disassembling binaries (see
-@code{wasm->wat} in @ref{GWAT}).
+@code{wasm->wat} in @ref{Text format}).
 
 @deffn {Procedure} symbolify-wasm wasm
 Return a new Wasm module derived from @var{wasm} where all definitions
