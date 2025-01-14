@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@
   #:use-module (ice-9 popen)
   #:use-module (ice-9 textual-ports)
   #:use-module (srfi srfi-64)
+  #:use-module ((system syntax) #:select (syntax?))
   #:export (use-node?
             use-d8?
             use-hoot-vm?
@@ -164,13 +165,22 @@
                    (and (or (use-node?) (use-d8?)) v8-expr)))
 
 (define %imports (make-parameter %default-program-imports))
+(define (imports-for-expr expr)
+  ;; In the test suite we sometimes compile datums; don't load any
+  ;; imports in that case.
+  (match (if (syntax? expr)
+             (syntax->datum expr)
+             expr)
+    (('quote _) '((hoot syntax)))
+    ((? self-evaluating?) '())
+    (else (%imports))))
 
 (define cache (make-hash-table))
 (define (compile/cache expr . args)
   (cond
    ((hash-ref cache (cons expr args)))
    (else
-    (let ((result (apply compile expr #:imports (%imports) args)))
+    (let ((result (apply compile expr #:imports (imports-for-expr expr) args)))
       (hash-set! cache (cons expr args) result)
       result))))
 
