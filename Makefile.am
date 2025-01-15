@@ -128,6 +128,7 @@ EXTRA_DIST = 					\
   test/basic-types.wat				\
   test/basic-types.wasm				\
   test/utils.scm				\
+  test/hashtable-utils.scm			\
   test/fixtures/hello				\
   doc/build-html.scm				\
   doc/hoot.css					\
