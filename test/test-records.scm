@@ -53,80 +53,81 @@
                (define-record-type q (make-q b a) q? (b q-b set-q-b!) (a q-a set-q-a!))
                (list (lambda (a) (make-q #f a)) q-a set-q-a!))))
 
-(test-call "\"#<q>\"" (lambda ()
-                    (define-record-type q (make-q) q?)
-                    (define (call-with-output-string f)
-                      (let ((p (open-output-string)))
-                        (f p)
-                        (get-output-string p)))
-                    (call-with-output-string
-                     (lambda (port)
-                       (write (make-q) port)))))
-
-(test-call "\"#<q a: 42>\"" (lambda ()
-                    (define-record-type q (make-q a) q? (a q-a))
-                    (define (call-with-output-string f)
-                      (let ((p (open-output-string)))
-                        (f p)
-                        (get-output-string p)))
-                    (call-with-output-string
-                     (lambda (port)
-                       (write (make-q 42) port)))))
-
-(with-additional-imports ((prefix (hoot records) hoot:))
+(with-additional-imports ((scheme write))
   (test-call "\"#<q>\"" (lambda ()
-                          (hoot:define-record-type q
-                            #:opaque? #t
-                            (make-q a) q? (a q-a))
+                          (define-record-type q (make-q) q?)
                           (define (call-with-output-string f)
                             (let ((p (open-output-string)))
                               (f p)
                               (get-output-string p)))
                           (call-with-output-string
                            (lambda (port)
-                             (write (make-q 42) port))))))
+                             (write (make-q) port)))))
 
-(test-call "\"#<big a: 1 b: 2 c: 3 d: 4 e: 5 f: 6 g: 7 h: 8 i: 9 j: 10>\""
-           (lambda ()
-             (define-record-type big
-               (make-big a b c d e f g h i j)
-               big?
-               (a big-a)
-               (b big-b)
-               (c big-c)
-               (d big-d)
-               (e big-e)
-               (f big-f)
-               (g big-g)
-               (h big-h)
-               (i big-i)
-               (j big-j))
-             (define (call-with-output-string f)
-               (let ((p (open-output-string)))
-                 (f p)
-                 (get-output-string p)))
-             (call-with-output-string
-              (lambda (port)
-                (write (make-big 1 2 3 4 5 6 7 8 9 10) port)))))
+  (test-call "\"#<q a: 42>\"" (lambda ()
+                                (define-record-type q (make-q a) q? (a q-a))
+                                (define (call-with-output-string f)
+                                  (let ((p (open-output-string)))
+                                    (f p)
+                                    (get-output-string p)))
+                                (call-with-output-string
+                                 (lambda (port)
+                                   (write (make-q 42) port)))))
 
-(with-additional-imports ((prefix (hoot records) hoot:))
-  (test-call "\"#<marmot 42>\""
+  (with-additional-imports ((prefix (hoot records) hoot:))
+    (test-call "\"#<q>\"" (lambda ()
+                            (hoot:define-record-type q
+                              #:opaque? #t
+                              (make-q a) q? (a q-a))
+                            (define (call-with-output-string f)
+                              (let ((p (open-output-string)))
+                                (f p)
+                                (get-output-string p)))
+                            (call-with-output-string
+                             (lambda (port)
+                               (write (make-q 42) port))))))
+
+  (test-call "\"#<big a: 1 b: 2 c: 3 d: 4 e: 5 f: 6 g: 7 h: 8 i: 9 j: 10>\""
              (lambda ()
-               (hoot:define-record-type q
-                 #:printer (lambda (x port)
-                             (write-string "#<marmot " port)
-                             (write (q-a x) port)
-                             (write-string ">" port))
-                 (make-q a)
-                 q?
-                 (a q-a))
+               (define-record-type big
+                 (make-big a b c d e f g h i j)
+                 big?
+                 (a big-a)
+                 (b big-b)
+                 (c big-c)
+                 (d big-d)
+                 (e big-e)
+                 (f big-f)
+                 (g big-g)
+                 (h big-h)
+                 (i big-i)
+                 (j big-j))
                (define (call-with-output-string f)
                  (let ((p (open-output-string)))
                    (f p)
                    (get-output-string p)))
                (call-with-output-string
                 (lambda (port)
-                  (write (make-q 42) port))))))
+                  (write (make-big 1 2 3 4 5 6 7 8 9 10) port)))))
+
+  (with-additional-imports ((prefix (hoot records) hoot:))
+    (test-call "\"#<marmot 42>\""
+               (lambda ()
+                 (hoot:define-record-type q
+                   #:printer (lambda (x port)
+                               (write-string "#<marmot " port)
+                               (write (q-a x) port)
+                               (write-string ">" port))
+                   (make-q a)
+                   q?
+                   (a q-a))
+                 (define (call-with-output-string f)
+                   (let ((p (open-output-string)))
+                     (f p)
+                     (get-output-string p)))
+                 (call-with-output-string
+                  (lambda (port)
+                    (write (make-q 42) port)))))))
 
 (test-call "#t"
            (lambda ()

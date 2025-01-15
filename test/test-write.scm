@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -31,10 +31,12 @@
      )
     ((_ scheme-repr reflect-repr datum)
      (let ((output (string-append scheme-repr reflect-repr)))
-       (test-call output
-                  (lambda ()
-                    (write datum (current-output-port))
-                    (flush-output-port (current-output-port))
+       (with-additional-imports ((scheme write))
+         (test-call output
+                    (lambda (x)
+                      (write x (current-output-port))
+                      (flush-output-port (current-output-port))
+                      x)
                     datum))))))
 
 (test-write #f)

@@ -1,4 +1,4 @@
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -23,7 +23,8 @@
 
 (with-additional-imports
  ((fibers channels)
-  (fibers streams))
+  (fibers streams)
+  (scheme write))
  (test-fibers "hey! (42)"
               (current-output-port (standard-output-stream))
               (display "hey! ")

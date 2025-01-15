@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -74,6 +74,7 @@
 (test-read "#false")
 
 (with-additional-imports ((only (hoot read) read-syntax)
+                          (scheme write)
                           (only (guile)
                                 call-with-input-string
                                 call-with-output-string))

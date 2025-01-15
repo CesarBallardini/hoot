@@ -242,12 +242,13 @@ approach to bootstrap our knowledge.")))
               (file-exists? ,tmp)
               'deleted))))
 
-    (test-output-file
-     "HELLO"
-     (lambda ()
-       (call-with-output-file ,tmp
-         (lambda (port)
-           (write 'HELLO port)))
-       (call-with-input-file ,tmp read)))))
+    (with-additional-imports ((scheme write))
+      (test-output-file
+       "HELLO"
+       (lambda ()
+         (call-with-output-file ,tmp
+           (lambda (port)
+             (write 'HELLO port)))
+         (call-with-input-file ,tmp read))))))
 
 (test-end* "test-ports")

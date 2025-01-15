@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -25,10 +25,11 @@
     ((_ scheme-repr reflect-repr n)
      (let ((output (string-append scheme-repr reflect-repr)))
        (test-call output
-                  (lambda ()
-                    (write-string (number->string n) (current-output-port))
+                  (lambda (x)
+                    (write-string (number->string x) (current-output-port))
                     (flush-output-port (current-output-port))
-                    n))))))
+                    x)
+                  n)))))
 
 (test-number->string 42)
 
