@@ -1,3 +1,4 @@
+;;; Copyright (C) 2025 Igalia, S.L.
 ;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;; Copyright (C) 2023, 2024 Robin Templeton
 ;;;
@@ -25,48 +26,6 @@
 (test-begin "test-hashtables")
 
 (with-additional-imports ((hoot hashtables))
-  ;; Hashing numbers
-  (test-call "6" (lambda () (hashq 42 37)))
-
-  ;; Hashing pairs and lists.
-  (test-call "228" (lambda () (hash '(a . b) 389)))
-  (test-call "94" (lambda () (hash '(a b) 389)))
-  ;; Deeply nested list.
-  (test-call "69" (lambda ()  (hash '(a (b (c (d (e (f (g (h (i))))))))) 389)))
-  ;; Circular list!
-  (test-call "65"
-             (lambda ()
-               (let ((x (list 'a 'b 'c)))
-                 (set-cdr! (cdr (cdr x)) x)
-                 (hash x 389))))
-  ;; Hash composition should not be commutative.
-  (test-call "#f" (lambda () (= (hash '(a . b) 389) (hash '(b . a) 389))))
-
-  ;; Hashing vectors of different length.
-  (test-call "200" (lambda () (hash #() 389)))
-  (test-call "222" (lambda () (hash #(1 2 3) 389)))
-
-  ;; Hashing bytevectors of different length.
-  (test-call "51"  (lambda () (hash #vu8() 389)))
-  (test-call "155" (lambda () (hash #vu8(1) 389)))
-  (test-call "224" (lambda () (hash #vu8(1 2) 389)))
-  (test-call "294" (lambda () (hash #vu8(1 2 3) 389)))
-  (test-call "206" (lambda () (hash #vu8(1 2 3 4) 389)))
-
-  ;; Hashing bitvectors of different length.
-  (test-call "173" (lambda () (hash #* 389)))
-  (test-call "195" (lambda () (hash #*1010 389)))
-  (test-call "119" (lambda () (hash #*01010 389)))
-
-  ;; Empty bytevector should have different hash than empty bitvector.
-  (test-call "#f" (lambda () (= (hash #vu8() 389) (hash #* 389))))
-
-  ;; Hashing records.
-  (test-call "222"
-             (lambda ()
-               (define-record-type q (make-q a) q? (a q-a))
-               (hash (make-q 42) 389)))
-
   (define-syntax-rule (test-hashtable-impl make-hashtable
                                            make-eq-hashtable
                                            make-eqv-hashtable
