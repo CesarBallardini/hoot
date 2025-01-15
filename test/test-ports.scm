@@ -195,7 +195,8 @@ approach to bootstrap our knowledge.")))
 
 (parameterize ((use-d8? #f))
   (with-additional-imports ((ice-9 match)
-                            (scheme read))
+                            (scheme read)
+                            (scheme file))
     (test-call
      "(hello and welcome back to scheme)"
      (lambda ()
@@ -208,7 +209,8 @@ approach to bootstrap our knowledge.")))
 
   (with-additional-imports
       ((only (hoot ports) seek)
-       (scheme read))
+       (scheme read)
+       (scheme file))
     (test-call
      "welcome"
      (lambda ()
@@ -228,30 +230,31 @@ approach to bootstrap our knowledge.")))
          (false-if-exception
           (delete-file tmp)))))
 
-    (test-output-file
-     "#t"
-     (lambda ()
-       (call-with-output-file ,tmp (lambda (port) #t))
-       (file-exists? ,tmp)))
-
-    (test-output-file
-     "deleted"
-     (lambda ()
-       (call-with-output-file ,tmp (lambda (port) #t))
-       (and (file-exists? ,tmp)
-            (begin
-              (delete-file ,tmp)
-              (file-exists? ,tmp)
-              'deleted))))
-
-    (with-additional-imports ((scheme write)
-                              (scheme read))
+    (with-additional-imports ((scheme file))
       (test-output-file
-       "HELLO"
+       "#t"
        (lambda ()
-         (call-with-output-file ,tmp
-           (lambda (port)
-             (write 'HELLO port)))
-         (call-with-input-file ,tmp read))))))
+         (call-with-output-file ,tmp (lambda (port) #t))
+         (file-exists? ,tmp)))
+
+      (test-output-file
+       "deleted"
+       (lambda ()
+         (call-with-output-file ,tmp (lambda (port) #t))
+         (and (file-exists? ,tmp)
+              (begin
+                (delete-file ,tmp)
+                (file-exists? ,tmp)
+                'deleted))))
+
+      (with-additional-imports ((scheme write)
+                                (scheme read))
+        (test-output-file
+         "HELLO"
+         (lambda ()
+           (call-with-output-file ,tmp
+             (lambda (port)
+               (write 'HELLO port)))
+           (call-with-input-file ,tmp read)))))))
 
 (test-end* "test-ports")
