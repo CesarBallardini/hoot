@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -23,9 +23,10 @@
 
 (test-begin "test-promises")
 
-(test-call "#t" (lambda () (promise? (delay 42))))
-(test-call "#t" (lambda () (promise? (delay-force (make-promise 42)))))
-(test-call "42" (lambda () (force (delay 42))))
-(test-call "42" (lambda () (force (delay-force (delay 42)))))
+(with-additional-imports ((scheme lazy))
+  (test-call "#t" (lambda () (promise? (delay 42))))
+  (test-call "#t" (lambda () (promise? (delay-force (make-promise 42)))))
+  (test-call "42" (lambda () (force (delay 42))))
+  (test-call "42" (lambda () (force (delay-force (delay 42))))))
 
 (test-end* "test-promises")

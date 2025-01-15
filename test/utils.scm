@@ -174,7 +174,6 @@
      (scheme eval)
      (scheme file)
      (scheme inexact)
-     (scheme lazy)
      (only (hoot syntax) lambda* case-lambda* define* define-syntax-rule)
      (only (hoot numbers) 1+ 1-)
      (only (hoot pairs) cons*)
