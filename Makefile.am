@@ -66,6 +66,10 @@ TESTS = 					\
   test/test-fractions.scm			\
   test/test-hash.scm				\
   test/test-hashtables.scm			\
+  test/test-hashtables-doubly-weak.scm		\
+  test/test-hashtables-guile.scm		\
+  test/test-hashtables-weak-key.scm		\
+  test/test-hashtables-weak-value.scm		\
   test/test-inline-wasm.scm			\
   test/test-ints.scm				\
   test/test-keywords.scm			\
