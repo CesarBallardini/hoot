@@ -34,9 +34,10 @@
                          (string-append "#!r6rs " (syntax->datum #'input))
                          read)
                         p)))))
-         #`(test-call #,repr
-                      (lambda (str) (read (open-input-string str)))
-                      input))))))
+         #`(with-additional-imports ((scheme read))
+             (test-call #,repr
+                        (lambda (str) (read (open-input-string str)))
+                        input)))))))
 
 (define-syntax test-read-datum
   (lambda (stx)

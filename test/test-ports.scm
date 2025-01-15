@@ -194,7 +194,8 @@ approach to bootstrap our knowledge.")))
  (in-vicinity (getenv "HOOT_TEST_DATA_DIR") "fixtures/hello"))
 
 (parameterize ((use-d8? #f))
-  (with-additional-imports ((ice-9 match))
+  (with-additional-imports ((ice-9 match)
+                            (scheme read))
     (test-call
      "(hello and welcome back to scheme)"
      (lambda ()
@@ -206,7 +207,8 @@ approach to bootstrap our knowledge.")))
                (x (cons x (loop))))))))))
 
   (with-additional-imports
-      ((only (hoot ports) seek))
+      ((only (hoot ports) seek)
+       (scheme read))
     (test-call
      "welcome"
      (lambda ()
@@ -242,7 +244,8 @@ approach to bootstrap our knowledge.")))
               (file-exists? ,tmp)
               'deleted))))
 
-    (with-additional-imports ((scheme write))
+    (with-additional-imports ((scheme write)
+                              (scheme read))
       (test-output-file
        "HELLO"
        (lambda ()
