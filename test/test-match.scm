@@ -23,22 +23,23 @@
 
 (test-begin "test-match")
 
-(test-call "(2 3)" (match-lambda ((x . y) y)) '(1 2 3))
+(with-additional-imports ((ice-9 match))
+  (test-call "(2 3)" (match-lambda ((x . y) y)) '(1 2 3))
 
-(test-call "(2 3)" (match-lambda ((first rest ...) rest)) '(1 2 3))
+  (test-call "(2 3)" (match-lambda ((first rest ...) rest)) '(1 2 3))
 
-(test-call "2" (match-lambda (#(_ x _) x)) #(1 2 3))
+  (test-call "2" (match-lambda (#(_ x _) x)) #(1 2 3))
 
-(test-call "42" (match-lambda ((? exact-integer? x) x)) 42)
+  (test-call "42" (match-lambda ((? exact-integer? x) x)) 42)
 
-(test-call "42"
-           (lambda ()
-             (begin
-               (define-record-type <foo>
-                 (make-foo bar)
-                 foo?
-                 (bar foo-bar))
-               (match (make-foo 42)
-                 (($ <foo> bar) bar)))))
+  (test-call "42"
+             (lambda ()
+               (begin
+                 (define-record-type <foo>
+                   (make-foo bar)
+                   foo?
+                   (bar foo-bar))
+                 (match (make-foo 42)
+                   (($ <foo> bar) bar))))))
 
 (test-end* "test-match")

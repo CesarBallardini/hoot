@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025y Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -194,15 +194,16 @@ approach to bootstrap our knowledge.")))
  (in-vicinity (getenv "HOOT_TEST_DATA_DIR") "fixtures/hello"))
 
 (parameterize ((use-d8? #f))
-  (test-call
-   "(hello and welcome back to scheme)"
-   (lambda ()
-     (call-with-input-file ,input-fixture
-       (lambda (port)
-         (let loop ()
-           (match (read port)
-             ((? eof-object?) '())
-             (x (cons x (loop)))))))))
+  (with-additional-imports ((ice-9 match))
+    (test-call
+     "(hello and welcome back to scheme)"
+     (lambda ()
+       (call-with-input-file ,input-fixture
+         (lambda (port)
+           (let loop ()
+             (match (read port)
+               ((? eof-object?) '())
+               (x (cons x (loop))))))))))
 
   (with-additional-imports
       ((only (hoot ports) seek))

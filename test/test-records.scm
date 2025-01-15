@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -32,25 +32,26 @@
                   (set-q-a! x 42)
                   (q-a x)))
 
-(test-call "42" (lambda (args)
-                  (match args
-                    ((make-q q-a set-q-a!)
-                     (define x (make-q 10))
-                     (set-q-a! x 42)
-                     (q-a x))))
-           (let ()
-             (define-record-type q (make-q a) q? (a q-a set-q-a!))
-             (list make-q q-a set-q-a!)))
+(with-additional-imports ((ice-9 match))
+  (test-call "42" (lambda (args)
+                    (match args
+                      ((make-q q-a set-q-a!)
+                       (define x (make-q 10))
+                       (set-q-a! x 42)
+                       (q-a x))))
+             (let ()
+               (define-record-type q (make-q a) q? (a q-a set-q-a!))
+               (list make-q q-a set-q-a!)))
 
-(test-call "42" (lambda (args)
-                  (match args
-                    ((make-q q-a set-q-a!)
-                     (define x (make-q 10))
-                     (set-q-a! x 42)
-                     (q-a x))))
-           (let ()
-             (define-record-type q (make-q b a) q? (b q-b set-q-b!) (a q-a set-q-a!))
-             (list (lambda (a) (make-q #f a)) q-a set-q-a!)))
+  (test-call "42" (lambda (args)
+                    (match args
+                      ((make-q q-a set-q-a!)
+                       (define x (make-q 10))
+                       (set-q-a! x 42)
+                       (q-a x))))
+             (let ()
+               (define-record-type q (make-q b a) q? (b q-b set-q-b!) (a q-a set-q-a!))
+               (list (lambda (a) (make-q #f a)) q-a set-q-a!))))
 
 (test-call "\"#<q>\"" (lambda ()
                     (define-record-type q (make-q) q?)
