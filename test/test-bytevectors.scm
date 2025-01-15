@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -150,11 +150,12 @@
               (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
                 (abs (- f64 100.0))))
             #vu8(184 30 133 235 81 88 69 64))
- (test-call "6.5337584895678535"
-            (lambda (bv)
-              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-                (sqrt (abs f64))))
-            #vu8(184 30 133 235 81 88 69 64))
+ (with-additional-imports ((scheme inexact))
+   (test-call "6.5337584895678535"
+              (lambda (bv)
+                (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                  (sqrt (abs f64))))
+              #vu8(184 30 133 235 81 88 69 64)))
  (test-call "42.0"
             (lambda (bv)
               (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
@@ -166,22 +167,23 @@
                 (ceiling f64)))
             #vu8(184 30 133 235 81 88 69 64))
 
- (test-call "(-0.9614691168217643 0.2749129633138033 -3.497358237429792)"
-            (lambda (bv)
-              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-                (list (sin f64)
-                      (cos f64)
-                      (tan f64))))
-            #vu8(184 30 133 235 81 88 69 64))
+ (with-additional-imports ((scheme inexact))
+   (test-call "(-0.9614691168217643 0.2749129633138033 -3.497358237429792)"
+              (lambda (bv)
+                (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                  (list (sin f64)
+                        (cos f64)
+                        (tan f64))))
+              #vu8(184 30 133 235 81 88 69 64))
 
- ;; Not testing fasin, facos for now because apparently Guile doesn't emit those!
+   ;; Not testing fasin, facos for now because apparently Guile doesn't emit those!
 
- (test-call "(1.5473759202633208 0.7853981633974483)"
-            (lambda (bv)
-              (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
-                (list (atan f64)
-                      (atan f64 f64))))
-            #vu8(184 30 133 235 81 88 69 64)))
+   (test-call "(1.5473759202633208 0.7853981633974483)"
+              (lambda (bv)
+                (let ((f64 (bytevector-ieee-double-native-ref bv 0)))
+                  (list (atan f64)
+                        (atan f64 f64))))
+              #vu8(184 30 133 235 81 88 69 64))))
 
 (with-additional-imports ((only (hoot bytevectors)
                                 bytevector-uint-ref

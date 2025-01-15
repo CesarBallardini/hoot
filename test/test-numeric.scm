@@ -75,18 +75,19 @@
 (test-call "#t" (lambda (a b) (= a b)) 0.5 1/2)
 
 ;; exact
-(test-call "1" (lambda (a) (exact a)) 1)
-(test-call "1/2" (lambda (a) (exact a)) 1/2)
-(test-call "0" (lambda (a) (exact a)) 0.0)
-(test-call "0" (lambda (a) (exact a)) -0.0)
-(test-call "1/2" (lambda (a) (exact a)) 0.5)
-(test-call "-1/2" (lambda (a) (exact a)) -0.5)
-(test-call "9999" (lambda (a) (exact a)) 9999.0)
-(test-call "-9999" (lambda (a) (exact a)) -9999.0)
-;; subnormal conversion
-(test-call (format #f "~d/~d" #xcccccccccccd (ash 2 1072))
-           (lambda (a) (exact a))
-           2.2250738585072014e-309)
+(with-additional-imports ((scheme inexact))
+  (test-call "1" (lambda (a) (exact a)) 1)
+  (test-call "1/2" (lambda (a) (exact a)) 1/2)
+  (test-call "0" (lambda (a) (exact a)) 0.0)
+  (test-call "0" (lambda (a) (exact a)) -0.0)
+  (test-call "1/2" (lambda (a) (exact a)) 0.5)
+  (test-call "-1/2" (lambda (a) (exact a)) -0.5)
+  (test-call "9999" (lambda (a) (exact a)) 9999.0)
+  (test-call "-9999" (lambda (a) (exact a)) -9999.0)
+  ;; subnormal conversion
+  (test-call (format #f "~d/~d" #xcccccccccccd (ash 2 1072))
+             (lambda (a) (exact a))
+             2.2250738585072014e-309))
 
 ;; numeric equivalence
 (test-call "#t" (lambda (a b) (eqv? a b)) 1 1)
@@ -108,14 +109,16 @@
 (test-call "1" (lambda (a) (denominator a)) 42)
 (test-call "3" (lambda (a) (numerator a)) 6/4)
 (test-call "2" (lambda (a) (denominator a)) 6/4)
-(test-call "3.0" (lambda (a) (numerator (inexact a))) 6/4)
-(test-call "2.0" (lambda (a) (denominator (inexact a))) 6/4)
+(with-additional-imports ((scheme inexact))
+  (test-call "3.0" (lambda (a) (numerator (inexact a))) 6/4)
+  (test-call "2.0" (lambda (a) (denominator (inexact a))) 6/4))
 
 ;; log and exp
-(test-call "0.0" (lambda (a) (log a)) 1)
-(test-call "2.0" (lambda (a b) (log a b)) 100 10)
-(test-call "1.0" (lambda (a) (exp (log a))) 1)
-(test-call "0.5" (lambda (a) (exp (log a))) 1/2)
+(with-additional-imports ((scheme inexact))
+  (test-call "0.0" (lambda (a) (log a)) 1)
+  (test-call "2.0" (lambda (a b) (log a b)) 100 10)
+  (test-call "1.0" (lambda (a) (exp (log a))) 1)
+  (test-call "0.5" (lambda (a) (exp (log a))) 1/2))
 
 ;; expt
 (test-call "1" (lambda (a b) (expt a b)) 0 0)
