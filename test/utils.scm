@@ -157,7 +157,7 @@
     (unless (equal? hoot-result v8-result)
       (error "our result differs from v8" hoot-result v8-result))
     hoot-result)
-   ((use-d8?) v8-result)
+   ((or (use-node?) (use-d8?)) v8-result)
    (else hoot-result)))
 
 (define-syntax-rule (hoot&v8 hoot-expr v8-expr)
