@@ -1,5 +1,5 @@
 ;;; WebAssembly compiler
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025, 2025 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
@@ -88,28 +88,7 @@
                          wasm hoot hoot-1.0)))
     (cons (if import-abi? 'hoot-aux 'hoot-main) features)))
 
-(define %default-program-imports
-  '((scheme base)
-    (scheme case-lambda)
-    (scheme char)
-    (scheme complex)
-    (scheme cxr)
-    (scheme eval)
-    (scheme file)
-    (scheme inexact)
-    (scheme lazy)
-    (scheme load)
-    (scheme read)
-    (scheme repl)
-    (scheme process-context)
-    (scheme time)
-    (scheme write)
-    (ice-9 match)
-    (only (hoot syntax) lambda* case-lambda* define* define-syntax-rule)
-    (only (hoot primitives) %inline-wasm %wasm-export)
-    (only (hoot numbers) 1+ 1-)
-    (only (hoot pairs) cons*)
-    (only (hoot debug) pk)))
+(define %default-program-imports '((scheme base)))
 
 (define (features-module-loader import-abi?)
   (lambda* (name #:key (features '()))

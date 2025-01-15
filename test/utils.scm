@@ -164,7 +164,30 @@
   (compare-results (and (use-hoot-vm?) hoot-expr)
                    (and (or (use-node?) (use-d8?)) v8-expr)))
 
-(define %imports (make-parameter %default-program-imports))
+(define %imports
+  (make-parameter
+   '((scheme base)
+     (scheme case-lambda)
+     (scheme char)
+     (scheme complex)
+     (scheme cxr)
+     (scheme eval)
+     (scheme file)
+     (scheme inexact)
+     (scheme lazy)
+     (scheme load)
+     (scheme read)
+     (scheme repl)
+     (scheme process-context)
+     (scheme time)
+     (scheme write)
+     (ice-9 match)
+     (only (hoot syntax) lambda* case-lambda* define* define-syntax-rule)
+     (only (hoot primitives) %inline-wasm %wasm-export)
+     (only (hoot numbers) 1+ 1-)
+     (only (hoot pairs) cons*)
+     (only (hoot debug) pk))))
+
 (define (imports-for-expr expr)
   ;; In the test suite we sometimes compile datums; don't load any
   ;; imports in that case.
