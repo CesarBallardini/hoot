@@ -20,13 +20,14 @@
 
 (parameterize ((use-d8? #f)
                (use-node? #f))
-  (call-with-fake-clock
-   1000                                 ; jiffies-per-second
-   (lambda () 42)                       ; current-jiffy
-   (lambda () 69.0)                     ; current-second
-   (lambda ()
-     (test-call "1000" (lambda () (jiffies-per-second)))
-     (test-call "42" (lambda () (current-jiffy)))
-     (test-call "69.0" (lambda () (current-second))))))
+  (with-additional-imports ((scheme time))
+    (call-with-fake-clock
+     1000                                 ; jiffies-per-second
+     (lambda () 42)                       ; current-jiffy
+     (lambda () 69.0)                     ; current-second
+     (lambda ()
+       (test-call "1000" (lambda () (jiffies-per-second)))
+       (test-call "42" (lambda () (current-jiffy)))
+       (test-call "69.0" (lambda () (current-second)))))))
 
 (test-end* "test-time")
