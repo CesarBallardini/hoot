@@ -31,6 +31,7 @@ SOURCES = 					\
   hoot/errors.scm				\
   hoot/eval.scm					\
   hoot/exceptions.scm				\
+  hoot/expander.scm				\
   hoot/ffi.scm					\
   hoot/finalization.scm				\
   hoot/fluids.scm				\
