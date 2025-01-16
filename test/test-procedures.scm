@@ -35,22 +35,26 @@
 (test-call "(1 2 3 4 5 6 7 8 9)" (lambda args args) 1 2 3 4 5 6 7 8 9)
 (test-call "(1 2 3 4 5 6 7 8 9 10)" (lambda args args) 1 2 3 4 5 6 7 8 9 10)
 
-(test-call "(1 2)" (lambda (a . args) (cons* a args)) 1 2)
-(test-call "(1 2 3)" (lambda (a b . args) (cons* a b args)) 1 2 3)
-(test-call "(1 2 3 4)" (lambda (a b c . args) (cons* a b c args)) 1 2 3 4)
-(test-call "(1 2 3 4 5)" (lambda (a b c d . args) (cons* a b c d args)) 1 2 3 4 5)
-(test-call "(1 2 3 4 5 6 7 8 9 10 11 12)"
-           (lambda (a b c d e f g h i j . args)
-             (cons* a b c d e f g h i j args))
-           1 2 3 4 5 6 7 8 9 10 11 12)
+(with-additional-imports ((only (hoot pairs) cons*))
+  (test-call "(1 2)" (lambda (a . args) (cons* a args)) 1 2)
+  (test-call "(1 2 3)" (lambda (a b . args) (cons* a b args)) 1 2 3)
+  (test-call "(1 2 3 4)" (lambda (a b c . args) (cons* a b c args)) 1 2 3 4)
+  (test-call "(1 2 3 4 5)" (lambda (a b c d . args) (cons* a b c d args)) 1 2 3 4 5)
+  (test-call "(1 2 3 4 5 6 7 8 9 10 11 12)"
+             (lambda (a b c d e f g h i j . args)
+               (cons* a b c d e f g h i j args))
+             1 2 3 4 5 6 7 8 9 10 11 12))
+
 ;; inner call that grows argv
 (test-call "36"
            (lambda (f) (f 1 2 3 4 5 6 7 8))
            (lambda (a b c d e f g h) (+ a b c d e f g h)))
-;; inner apply that grows argv
-(test-call "(1 2 3 4 5 6 7 8 9 10 11 12 13 14)"
-           (lambda (args) (apply cons* args))
-           (list 1 2 3 4 5 6 7 8 9 10 11 12 13 14 '()))
+
+(with-additional-imports ((only (hoot pairs) cons*))
+  ;; inner apply that grows argv
+  (test-call "(1 2 3 4 5 6 7 8 9 10 11 12 13 14)"
+             (lambda (args) (apply cons* args))
+             (list 1 2 3 4 5 6 7 8 9 10 11 12 13 14 '())))
 
 (test-call "#f" (lambda* (#:optional a) a))
 (test-call "(42 69)" (lambda* (#:optional (a 42) (b 69)) (list a b)))
@@ -58,15 +62,16 @@
 
 (test-call "(1 #f ())" (lambda* (a #:optional b . rest) (list a b rest)) 1)
 
-(test-call "(1 2 3 4 5 6 7 8 9 10 11 12)"
-           (lambda* (a b c d #:optional e f g h i j . args)
-             (cons* a b c d e f g h i j args))
-           1 2 3 4 5 6 7 8 9 10 11 12)
+(with-additional-imports ((only (hoot pairs) cons*))
+  (test-call "(1 2 3 4 5 6 7 8 9 10 11 12)"
+             (lambda* (a b c d #:optional e f g h i j . args)
+               (cons* a b c d e f g h i j args))
+             1 2 3 4 5 6 7 8 9 10 11 12)
 
-(test-call "(1 2 3 4 5 6 #f #f #f #f)"
-           (lambda* (a b c d #:optional e f g h i j . args)
-             (cons* a b c d e f g h i j args))
-           1 2 3 4 5 6)
+  (test-call "(1 2 3 4 5 6 #f #f #f #f)"
+             (lambda* (a b c d #:optional e f g h i j . args)
+               (cons* a b c d e f g h i j args))
+             1 2 3 4 5 6))
 
 (test-call "20" (lambda (f . args) (apply f args)) (lambda (x y) (+ x y)) 12 8)
 (test-call "12\n8" (lambda (f . args) (apply f args)) values 12 8)
