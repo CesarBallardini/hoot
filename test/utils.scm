@@ -167,8 +167,7 @@
 (define %imports
   (make-parameter
    '((scheme base)
-     (only (hoot syntax) lambda* define* define-syntax-rule)
-     (only (hoot debug) pk))))
+     (only (hoot syntax) lambda* define* define-syntax-rule))))
 
 (define (imports-for-expr expr)
   ;; In the test suite we sometimes compile datums; don't load any
