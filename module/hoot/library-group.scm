@@ -755,32 +755,40 @@ program."
   (hashq-ref (@@ (language tree-il primitives) *interesting-primitive-vars*)
              box))
 
-(define (expand-library call-with-target mod form)
+(define* (expand-library call-with-target mod form
+                         #:key (residualize-syntax-transformers? #f))
   "Expand the syntax object @var{form} in the module @var{mod}.
 
 The term will be expanded twice: once to create the expand-time module,
 which will then be evaluated directly, and once to residualize a Tree-IL
 term for the compilation unit.
 
-Syntax transformers (macros) will be evaluated at expansion-time, and
-not residualized into the compilation unit."
+Syntax transformers (macros) will be evaluated at expansion-time.  By
+default, they are not residualized into the compilation unit."
   (save-module-excursion
    (lambda ()
      (set-current-module mod)
      (primitive-eval (macroexpand form 'e '(compile eval)))
      (call-with-target
-      (lambda () (macroexpand form 'c '()))))))
+      (lambda ()
+        (macroexpand form 'c (if residualize-syntax-transformers?
+                                 '(load)
+                                 '())))))))
 
-(define (expand-program call-with-target mod form)
+(define* (expand-program call-with-target mod form
+                         #:key (residualize-syntax-transformers? #f))
   "Expand the syntax object @var{form} in the module @var{mod}.
 
-Syntax transformers (macros) will be evaluated at expansion-time, and
-not residualized into the compilation unit."
+Syntax transformers (macros) will be evaluated at expansion-time.  By
+default, they are not residualized into the compilation unit."
   (save-module-excursion
    (lambda ()
      (set-current-module mod)
      (call-with-target
-      (lambda () (macroexpand form 'c '(compile)))))))
+      (lambda ()
+        (macroexpand form 'c (if residualize-syntax-transformers?
+                                 '(load compile)
+                                 '(compile))))))))
 
 (define* (expand-library-group group #:key
                                (call-with-target (lambda (f) (f)))
@@ -790,7 +798,8 @@ not residualized into the compilation unit."
                                 (lambda (exp make-module-ref)
                                   (error "unknown host reference" exp)))
                                (missing-library (lambda (modname) #f))
-                               (primitives #f))
+                               (primitives #f)
+                               (residualize-syntax-transformers? #f))
   "Take a @code{<library-group>} record and expand it to a big
 @code{letrec*}.
 The libraries in the group are expanded one-by-one.  Expanding a library
@@ -1188,7 +1197,9 @@ expressions from the module to @var{bindings}, as in
          (make-expand-time-module modname filename version imports exports
                                   duplicate-handler))
        (define expanded
-         (expand-library call-with-target ctmod #`(begin . #,body)))
+         (expand-library call-with-target ctmod #`(begin . #,body)
+                         #:residualize-syntax-transformers?
+                         residualize-syntax-transformers?))
        (tree-il->reversed-bindings expanded modname imports exports
                                    bindings duplicate-handler))))
 
@@ -1206,7 +1217,9 @@ module with a fresh name will be defined for the purposes of expanding "
          (make-expand-time-module modname filename '() imports '()
                                   duplicate-handler))
        (define expanded
-         (expand-program call-with-target ctmod #`(begin . #,body)))
+         (expand-program call-with-target ctmod #`(begin . #,body)
+                         #:residualize-syntax-transformers?
+                         residualize-syntax-transformers?))
        (tree-il->reversed-bindings expanded modname imports '() bindings
                                    duplicate-handler))))
 

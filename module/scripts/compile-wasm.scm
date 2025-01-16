@@ -1,6 +1,6 @@
 ;;; Compile --- Command-line Guile Scheme compiler  -*- coding: iso-8859-1 -*-
 
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;; Copyright 2005,2008-2011,2013-2015,2017-2020 Free Software Foundation, Inc.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -101,6 +101,9 @@
         (option '("emit-names") #f #f
                 (lambda (opt name arg result)
 		  (alist-cons 'emit-names? #t result)))
+        (option '("hackable") #f #f
+                (lambda (opt name arg result)
+		  (alist-cons 'hackable? #t result)))
         (option '("r7rs") #f #f
 		(lambda (opt name arg result)
 		  (alist-cons 'install-r7rs? #t result)))
@@ -287,7 +290,9 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
          (dump-wasm?      (assoc-ref options 'dump-wasm?))
          (dump-cps?       (assoc-ref options 'dump-cps?))
          (dump-tree-il?   (assoc-ref options 'dump-tree-il?))
-         (emit-names?     (assoc-ref options 'emit-names?))
+         (hackable?       (assoc-ref options 'hackable?))
+         (emit-names?     (or (assoc-ref options 'emit-names?)
+                              hackable?))
          (compile-opts    `(#:warnings
                             ,(assoc-ref options 'warnings)
                             ,@(append-map
@@ -347,6 +352,8 @@ Compile the Guile source file FILE into a WebAssembly module file.
                        CPS code, before generating WebAssembly
   --dump-wasm          print a debugging representation of the generated
                        WebAssembly code
+  --hackable           optimize output for interactive REPL-driven development
+                       instead of minimal code size
   --emit-names         emit WebAssembly name section for debugging
 
 Report bugs to <~A>.~%"
@@ -380,6 +387,7 @@ Report bugs to <~A>.~%"
                                    #:dump-tree-il? dump-tree-il?
                                    #:dump-cps? dump-cps?
                                    #:dump-wasm? dump-wasm?
+                                   #:hackable? hackable?
                                    #:emit-names? emit-names?
                                    #:opts compile-opts))))
          (call-with-output-file-as-needed

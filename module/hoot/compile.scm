@@ -204,7 +204,8 @@
                                  (extend-load-library (lambda (f) f))
                                  (load-library
                                   (extend-load-library
-                                   (builtin-module-loader import-abi?))))
+                                   (builtin-module-loader import-abi?)))
+                                 (hackable? #f))
   (define group
     (match expr
       ((? library-group?) expr)
@@ -222,7 +223,8 @@
                         #:rewrite-primitive rewrite-expander-primitives
                         #:rewrite-host-reference rewrite-expander-host-reference
                         #:call-with-target (lambda (f)
-                                             (with-hoot-target (f)))))
+                                             (with-hoot-target (f)))
+                        #:residualize-syntax-transformers? hackable?))
 
 (define* (compile expr #:key
                   (imports %default-program-imports)
@@ -240,13 +242,15 @@
                   (dump-cps? #f)
                   (dump-wasm? #f)
                   (emit-names? #f)
+                  (hackable? #f)
                   (opts '()))
   (define tree-il
     (scheme->sealed-tree-il expr #:imports imports
                             #:import-abi? import-abi?
                             #:features features
                             #:include-file include-file
-                            #:load-library load-library))
+                            #:load-library load-library
+                            #:hackable? hackable?))
   (with-hoot-target
    (define cps
      ;; Prevent CPS conversion from capturing the current module, as we
@@ -284,6 +288,7 @@
                            (dump-cps? #f)
                            (dump-wasm? #f)
                            (emit-names? #f)
+                           (hackable? #f)
                            (opts '()))
   (define (name-matches? stx sym)
     (eq? (syntax->datum stx) sym))
@@ -324,6 +329,7 @@
            #:dump-cps? dump-cps?
            #:dump-wasm? dump-wasm?
            #:emit-names? emit-names?
+           #:hackable? hackable?
            #:opts opts))
 
 (define* (compile-file input-file #:key
@@ -341,6 +347,7 @@
                        (dump-cps? #f)
                        (dump-wasm? #f)
                        (emit-names? #f)
+                       (hackable? #f)
                        (opts '()))
   (call-with-input-file input-file
     (lambda (in)
@@ -357,6 +364,7 @@
                                     #:dump-cps? dump-cps?
                                     #:dump-wasm? dump-wasm?
                                     #:emit-names? emit-names?
+                                    #:hackable? hackable?
                                     #:opts opts)))
         (when output-file
           (let ((bytes (assemble-wasm wasm)))
