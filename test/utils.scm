@@ -167,8 +167,7 @@
 (define %imports
   (make-parameter
    '((scheme base)
-     (scheme case-lambda)
-     (only (hoot syntax) lambda* case-lambda* define* define-syntax-rule)
+     (only (hoot syntax) lambda* define* define-syntax-rule)
      (only (hoot numbers) 1+ 1-)
      (only (hoot pairs) cons*)
      (only (hoot debug) pk))))

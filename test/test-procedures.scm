@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -83,14 +83,16 @@
                          (* n (fac (1- n))))))
            5)
 
-(test-call "42" (case-lambda ((a) a) ((a b) (+ a b))) 42)
-(test-call "52" (case-lambda ((a) a) ((a b) (+ a b))) 42 10)
+(with-additional-imports ((scheme case-lambda))
+  (test-call "42" (case-lambda ((a) a) ((a b) (+ a b))) 42)
+  (test-call "52" (case-lambda ((a) a) ((a b) (+ a b))) 42 10))
 
-(test-call "42" (case-lambda* ((a) a) ((a b) (+ a b))) 42)
-(test-call "52" (case-lambda* ((a) a) ((a b) (+ a b))) 42 10)
-(test-call "69" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))))
-(test-call "42" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))) 42)
-(test-call "52" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))) 42 10)
+(with-additional-imports ((only (hoot syntax) case-lambda*))
+  (test-call "42" (case-lambda* ((a) a) ((a b) (+ a b))) 42)
+  (test-call "52" (case-lambda* ((a) a) ((a b) (+ a b))) 42 10)
+  (test-call "69" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))))
+  (test-call "42" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))) 42)
+  (test-call "52" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))) 42 10))
 
 (test-call "69" (lambda* (#:key (a 69)) a))
 (test-call "42" (lambda* (#:key (a 69)) a) #:a 42)
@@ -120,22 +122,23 @@
 (test-call "(1 42 100 (#:c 69 #:c 100))"
            (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42 #:c 69 #:c 100)
 
-(test-call "(second 3)"
-           (case-lambda* ((a #:key (b 2)) (list 'first a b))
-                         ((#:key (c 3)) (list 'second c))))
-;; FIXME: this test passes with v8 but fails on the hoot VM.
-;;(test-call "(second 42)"
-;;           (case-lambda* ((a #:key (b 2)) (list 'first a b))
-;;                         ((#:key (c 3)) (list 'second c)))
-;;           #:c 42)
-(test-call "(first 10 2)"
-           (case-lambda* ((a #:key (b 2)) (list 'first a b))
-                         ((#:key (c 3)) (list 'second c)))
-           10)
-(test-call "(first 10 20)"
-           (case-lambda* ((a #:key (b 2)) (list 'first a b))
-                         ((#:key (c 3)) (list 'second c)))
-           10 #:b 20)
+(with-additional-imports ((only (hoot syntax) case-lambda*))
+  (test-call "(second 3)"
+             (case-lambda* ((a #:key (b 2)) (list 'first a b))
+                           ((#:key (c 3)) (list 'second c))))
+  ;; FIXME: this test passes with v8 but fails on the hoot VM.
+  ;;(test-call "(second 42)"
+  ;;           (case-lambda* ((a #:key (b 2)) (list 'first a b))
+  ;;                         ((#:key (c 3)) (list 'second c)))
+  ;;           #:c 42)
+  (test-call "(first 10 2)"
+             (case-lambda* ((a #:key (b 2)) (list 'first a b))
+                           ((#:key (c 3)) (list 'second c)))
+             10)
+  (test-call "(first 10 20)"
+             (case-lambda* ((a #:key (b 2)) (list 'first a b))
+                           ((#:key (c 3)) (list 'second c)))
+             10 #:b 20))
 
 (with-additional-imports ((hoot exceptions))
   (test-call "not-a-procedure"

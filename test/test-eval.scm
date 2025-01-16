@@ -1,4 +1,4 @@
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -54,8 +54,9 @@
               x))
  (test-eval ((lambda (x y) x) 42 69))
  (test-eval ((lambda (x y) y) 42 69))
- (test-eval ((case-lambda ((x) x) ((x y) y)) 42))
- (test-eval ((case-lambda ((x) x) ((x y) y)) 42 69))
+ (with-additional-imports ((scheme case-lambda))
+   (test-eval ((case-lambda ((x) x) ((x y) y)) 42))
+   (test-eval ((case-lambda ((x) x) ((x y) y)) 42 69)))
  (test-eval (if #t 42 69))
  (test-eval (if #f 42 69))
  (test-eval (let ((x 42))
