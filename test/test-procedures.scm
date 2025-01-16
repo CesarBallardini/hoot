@@ -56,13 +56,14 @@
              (lambda (args) (apply cons* args))
              (list 1 2 3 4 5 6 7 8 9 10 11 12 13 14 '())))
 
-(test-call "#f" (lambda* (#:optional a) a))
-(test-call "(42 69)" (lambda* (#:optional (a 42) (b 69)) (list a b)))
-(test-call "(10 20)" (lambda* (#:optional (a 42) (b 69)) (list a b)) 10 20)
+(with-additional-imports ((only (hoot syntax) lambda*)
+                          (only (hoot pairs) cons*))
+  (test-call "#f" (lambda* (#:optional a) a))
+  (test-call "(42 69)" (lambda* (#:optional (a 42) (b 69)) (list a b)))
+  (test-call "(10 20)" (lambda* (#:optional (a 42) (b 69)) (list a b)) 10 20)
 
-(test-call "(1 #f ())" (lambda* (a #:optional b . rest) (list a b rest)) 1)
+  (test-call "(1 #f ())" (lambda* (a #:optional b . rest) (list a b rest)) 1)
 
-(with-additional-imports ((only (hoot pairs) cons*))
   (test-call "(1 2 3 4 5 6 7 8 9 10 11 12)"
              (lambda* (a b c d #:optional e f g h i j . args)
                (cons* a b c d e f g h i j args))
@@ -100,33 +101,34 @@
   (test-call "42" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))) 42)
   (test-call "52" (case-lambda* ((#:optional (a 69)) a) ((a b) (+ a b))) 42 10))
 
-(test-call "69" (lambda* (#:key (a 69)) a))
-(test-call "42" (lambda* (#:key (a 69)) a) #:a 42)
-(test-call "10" (lambda* (#:key (a 69)) a) #:a 42 #:a 10)
+(with-additional-imports ((only (hoot syntax) lambda*))
+  (test-call "69" (lambda* (#:key (a 69)) a))
+  (test-call "42" (lambda* (#:key (a 69)) a) #:a 42)
+  (test-call "10" (lambda* (#:key (a 69)) a) #:a 42 #:a 10)
 
-(test-call "(69 69)" (lambda* (#:key (a 69) (b a)) (list a b)))
-(test-call "(42 42)" (lambda* (#:key (a 69) (b a)) (list a b)) #:a 42)
-(test-call "(10 10)" (lambda* (#:key (a 69) (b a)) (list a b)) #:a 42 #:a 10)
+  (test-call "(69 69)" (lambda* (#:key (a 69) (b a)) (list a b)))
+  (test-call "(42 42)" (lambda* (#:key (a 69) (b a)) (list a b)) #:a 42)
+  (test-call "(10 10)" (lambda* (#:key (a 69) (b a)) (list a b)) #:a 42 #:a 10)
 
-(test-call "(69 42)" (lambda* (#:key (a 69) (b a)) (list a b)) #:b 42)
-(test-call "(42 69)" (lambda* (#:key (a 69) (b a)) (list a b)) #:a 42 #:b 69)
-(test-call "(10 42)" (lambda* (#:key (a 69) (b a)) (list a b)) #:b 42 #:a 10)
+  (test-call "(69 42)" (lambda* (#:key (a 69) (b a)) (list a b)) #:b 42)
+  (test-call "(42 69)" (lambda* (#:key (a 69) (b a)) (list a b)) #:a 42 #:b 69)
+  (test-call "(10 42)" (lambda* (#:key (a 69) (b a)) (list a b)) #:b 42 #:a 10)
 
-(test-call "(1 2 3)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1)
-(test-call "(1 42 3)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1 42)
-(test-call "(1 2 42)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1 #:c 42)
-(test-call "(1 42 69)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1 42 #:c 69)
+  (test-call "(1 2 3)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1)
+  (test-call "(1 42 3)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1 42)
+  (test-call "(1 2 42)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1 #:c 42)
+  (test-call "(1 42 69)" (lambda* (a #:optional (b 2) #:key (c 3)) (list a b c)) 1 42 #:c 69)
 
-(test-call "(1 2 3 ())"
-           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1)
-(test-call "(1 42 3 ())"
-           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42)
-(test-call "(1 2 42 (#:c 42))"
-           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 #:c 42)
-(test-call "(1 42 69 (#:c 69))"
-           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42 #:c 69)
-(test-call "(1 42 100 (#:c 69 #:c 100))"
-           (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42 #:c 69 #:c 100)
+  (test-call "(1 2 3 ())"
+             (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1)
+  (test-call "(1 42 3 ())"
+             (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42)
+  (test-call "(1 2 42 (#:c 42))"
+             (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 #:c 42)
+  (test-call "(1 42 69 (#:c 69))"
+             (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42 #:c 69)
+  (test-call "(1 42 100 (#:c 69 #:c 100))"
+             (lambda* (a #:optional (b 2) #:key (c 3) #:rest d) (list a b c d)) 1 42 #:c 69 #:c 100))
 
 (with-additional-imports ((only (hoot syntax) case-lambda*))
   (test-call "(second 3)"
