@@ -1,4 +1,4 @@
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -25,11 +25,12 @@
 
 (test-begin "test-expander")
 
-(test-compilation (begin
-                    (define-syntax-rule (define-42 x) (define x 42))
-                    (define-42 y)
-                    y)
-                  "42")
+(with-additional-imports ((only (hoot syntax) define-syntax-rule))
+  (test-compilation (begin
+                      (define-syntax-rule (define-42 x) (define x 42))
+                      (define-42 y)
+                      y)
+                    "42"))
 
 (test-compilation (begin
                     (define-record-type <samp>

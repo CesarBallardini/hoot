@@ -164,10 +164,7 @@
   (compare-results (and (use-hoot-vm?) hoot-expr)
                    (and (or (use-node?) (use-d8?)) v8-expr)))
 
-(define %imports
-  (make-parameter
-   '((scheme base)
-     (only (hoot syntax) define-syntax-rule))))
+(define %imports (make-parameter '((scheme base))))
 
 (define (imports-for-expr expr)
   ;; In the test suite we sometimes compile datums; don't load any
