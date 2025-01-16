@@ -21,6 +21,7 @@
 
 (library (hoot assoc)
   (export assq assv assoc
+          assq-ref assv-ref assoc-ref
           memq memv member)
   (import (hoot eq)
           (hoot equal)
@@ -29,7 +30,8 @@
           (hoot pairs)
           (hoot syntax))
 
-  (define-syntax-rule (define-member+assoc member assoc compare optarg ...)
+  (define-syntax-rule (define-member+assoc member assoc assoc-ref compare
+                        optarg ...)
     (begin
       (define* (member v l optarg ...)
         (let lp ((l l))
@@ -43,8 +45,13 @@
                (let ((head (car l)))
                  (if (compare v (car head))
                      head
-                     (lp (cdr l)))))))))
+                     (lp (cdr l)))))))
+      (define (assoc-ref l k)
+        (cond
+         ((assoc k l) => cdr)
+         (else #f)))))
 
-  (define-member+assoc memq assq eq?)
-  (define-member+assoc memv assv eqv?)
-  (define-member+assoc member assoc compare #:optional (compare equal?)))
+  (define-member+assoc memq assq assq-ref eq?)
+  (define-member+assoc memv assv assv-ref eqv?)
+  (define-member+assoc member assoc assoc-ref compare
+    #:optional (compare equal?)))

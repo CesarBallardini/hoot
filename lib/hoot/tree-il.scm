@@ -21,31 +21,31 @@
 
 (library (hoot tree-il)
   (export tree-il? tree-il-src
-          <void> void? make-void void-src
-          <const> const? make-const const-src const-exp
-          <primitive-ref> primitive-ref? make-primitive-ref primitive-ref-src primitive-ref-name
-          <lexical-ref> lexical-ref? make-lexical-ref lexical-ref-src lexical-ref-name lexical-ref-gensym
-          <lexical-set> lexical-set? make-lexical-set lexical-set-src lexical-set-name lexical-set-gensym lexical-set-exp
-          <module-ref> module-ref? make-module-ref module-ref-src module-ref-mod module-ref-name module-ref-public?
-          <module-set> module-set? make-module-set module-set-src module-set-mod module-set-name module-set-public? module-set-exp
-          <toplevel-ref> toplevel-ref? make-toplevel-ref toplevel-ref-src toplevel-ref-mod toplevel-ref-name
-          <toplevel-set> toplevel-set? make-toplevel-set toplevel-set-src toplevel-set-mod toplevel-set-name toplevel-set-exp
-          <toplevel-define> toplevel-define? make-toplevel-define toplevel-define-src toplevel-define-mod toplevel-define-name toplevel-define-exp
-          <conditional> conditional? make-conditional conditional-src conditional-test conditional-consequent conditional-alternate
-          <call> call? make-call call-src call-proc call-args
-          <primcall> primcall? make-primcall primcall-src primcall-name primcall-args
-          <seq> seq? make-seq seq-src seq-head seq-tail
-          <lambda> lambda? make-lambda lambda-src lambda-meta lambda-body
-          <lambda-case> lambda-case? make-lambda-case lambda-case-src
+          <void> void? make-void
+          <const> const? make-const const-exp
+          <primitive-ref> primitive-ref? make-primitive-ref primitive-ref-name
+          <lexical-ref> lexical-ref? make-lexical-ref lexical-ref-name lexical-ref-gensym
+          <lexical-set> lexical-set? make-lexical-set lexical-set-name lexical-set-gensym lexical-set-exp
+          <module-ref> module-ref? make-module-ref module-ref-mod module-ref-name module-ref-public?
+          <module-set> module-set? make-module-set module-set-mod module-set-name module-set-public? module-set-exp
+          <toplevel-ref> toplevel-ref? make-toplevel-ref toplevel-ref-mod toplevel-ref-name
+          <toplevel-set> toplevel-set? make-toplevel-set toplevel-set-mod toplevel-set-name toplevel-set-exp
+          <toplevel-define> toplevel-define? make-toplevel-define toplevel-define-mod toplevel-define-name toplevel-define-exp
+          <conditional> conditional? make-conditional conditional-test conditional-consequent conditional-alternate
+          <call> call? make-call call-proc call-args
+          <primcall> primcall? make-primcall primcall-name primcall-args
+          <seq> seq? make-seq seq-head seq-tail
+          <lambda> lambda? make-lambda lambda-meta lambda-body
+          <lambda-case> lambda-case? make-lambda-case
                         lambda-case-req lambda-case-opt lambda-case-rest lambda-case-kw
                         lambda-case-inits lambda-case-gensyms
                         lambda-case-body lambda-case-alternate
-          <let> let? make-let let-src let-names let-gensyms let-vals let-body
-          <letrec> letrec? make-letrec letrec-src letrec-in-order? letrec-names letrec-gensyms letrec-vals letrec-body
-          <fix> fix? make-fix fix-src fix-names fix-gensyms fix-vals fix-body
-          <let-values> let-values? make-let-values let-values-src let-values-exp let-values-body
-          <prompt> prompt? make-prompt prompt-src prompt-escape-only? prompt-tag prompt-body prompt-handler
-          <abort> abort? make-abort abort-src abort-tag abort-args abort-tail)
+          <let> let? make-let let-names let-gensyms let-vals let-body
+          <letrec> letrec? make-letrec letrec-in-order? letrec-names letrec-gensyms letrec-vals letrec-body
+          <fix> fix? make-fix fix-names fix-gensyms fix-vals fix-body
+          <let-values> let-values? make-let-values let-values-exp let-values-body
+          <prompt> prompt? make-prompt prompt-escape-only? prompt-tag prompt-body prompt-handler
+          <abort> abort? make-abort abort-tag abort-args abort-tail)
   (import (hoot syntax)
     (hoot errors)
     (hoot records))

@@ -119,4 +119,4 @@
                        #f)
                    (if (and (vector? source) (eq? 3 (vector-length source)))
                        source
-                       (syntax-sourcev source)))))))
+                       (and source (syntax-sourcev source))))))))

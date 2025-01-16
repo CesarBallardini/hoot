@@ -25,12 +25,14 @@ SOURCES = 					\
   hoot/debug.scm				\
   hoot/dynamic-states.scm			\
   hoot/dynamic-wind.scm				\
+  hoot/environments.scm				\
   hoot/eq.scm					\
   hoot/equal.scm				\
   hoot/error-handling.scm			\
   hoot/errors.scm				\
   hoot/eval.scm					\
   hoot/exceptions.scm				\
+  hoot/expander.scm				\
   hoot/ffi.scm					\
   hoot/finalization.scm				\
   hoot/fluids.scm				\
@@ -47,6 +49,8 @@ SOURCES = 					\
   hoot/pairs.scm				\
   hoot/parameters.scm				\
   hoot/ports.scm				\
+  hoot/primitive-eval.scm			\
+  hoot/primitives-module.scm			\
   hoot/procedures.scm				\
   hoot/read.scm					\
   hoot/records.scm				\

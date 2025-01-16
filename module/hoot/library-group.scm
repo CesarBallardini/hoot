@@ -1,5 +1,5 @@
 ;;; Library-group expander
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -784,6 +784,12 @@ not residualized into the compilation unit."
 
 (define* (expand-library-group group #:key
                                (call-with-target (lambda (f) (f)))
+                               (rewrite-primitive
+                                (lambda (exp make-module-ref) exp))
+                               (rewrite-host-reference
+                                (lambda (exp make-module-ref)
+                                  (error "unknown host reference" exp)))
+                               (missing-library (lambda (modname) #f))
                                (primitives #f))
   "Take a @code{<library-group>} record and expand it to a big
 @code{letrec*}.
@@ -813,7 +819,9 @@ tail position."
     defs)
   (define (lookup-module-definitions modname)
     (or (hash-ref module-definitions modname)
-        (error "unknown module" modname)))
+        (begin
+          (missing-library modname)
+          (error "unknown module modname"))))
 
   (define (add-definition! defs name public? duplicate-handler value)
     (match defs
@@ -895,16 +903,15 @@ tail position."
 
   (define (host-modname? modname)
     (match modname
-      (() #f)
-      ((head . tail)
-       (not (eq? namespace head)))))
+      (('% (? (lambda (ns) (eq? ns namespace))) . tail) #f)
+      (_ #t)))
   (define (annotate-modname modname)
     (if (equal? modname primitives)
         modname
-        (cons namespace modname)))
+        (cons* '% namespace modname)))
   (define (strip-modname modname)
     (match modname
-      (((? (lambda (x) (eq? x namespace))) . modname) modname)
+      (('% (? (lambda (x) (eq? x namespace))) . modname) modname)
       (_
        (unless (equal? modname primitives)
          (error "unexpected modname" modname))
@@ -1084,13 +1091,6 @@ procedure is called to resolve issues of duplicate definitions."
               (($ <expand-time-value>)
                (error "reference to expansion-time value in generated code"
                       src modname name))))
-           (($ <module-ref> src (? host-modname? mod) name #f)
-            ;; A primitive reference introduced by a primitive syntax
-            ;; expander.
-            (match (primitive-for-variable
-                    (module-variable (resolve-module mod) name))
-              (#f (error "can't find name for primitive reference" mod name))
-              (name (make-primitive-ref src name))))
            (($ <module-ref> src mod name public?)
             (let ((defs (lookup-module-definitions (strip-modname mod))))
               (match (lookup-definition defs name public?)
@@ -1129,7 +1129,44 @@ procedure is called to resolve issues of duplicate definitions."
         ;; Could fold in let and letrec* bindings.  Dunno.
         (_ (cons (make-statement (visit-expr exp)) bindings))))
 
-    (visit-top-level exp bindings))
+    (define (patch-primitives exp)
+      ;; Fix up two kinds of anamolies in expanded code:
+      ;;
+      ;;   1. Primcalls introduced by the expander, but which might not
+      ;;      correspond to primitives for the target.  For example,
+      ;;      list->vector as emitted by #'#(foo).
+      ;;
+      ;;   2. Reference to top-level host bindings in the expander
+      ;;      itself, as in #'(list->vector foo).  This happens a lot in
+      ;;      Guile's expander.
+      (define (make-namespaced-module-ref src mod name public?)
+        (make-module-ref src (annotate-modname mod) name public?))
+      (define (patch exp)
+        (match exp
+          (($ <primitive-ref> src name)
+           (match (rewrite-primitive exp make-namespaced-module-ref)
+             (#f (error "bad rewrite-primitive return"))
+             ((and exp ($ <primitive-ref>)) exp)
+             (exp (patch exp))))
+          (($ <primcall> src name args)
+           (match (patch (make-primitive-ref src name))
+             (($ <primitive-ref> src name)
+              (make-primcall src name args))
+             (exp (make-call src exp args))))
+          (($ <module-ref> src (? host-modname? mod) name #f)
+           ;; A primitive reference introduced by a primitive syntax
+           ;; expander.
+           (match (rewrite-host-reference exp make-namespaced-module-ref)
+             (#f (error "bad rewrite-host-reference return"))
+             (($ <module-ref> src (? host-modname? mod) name #f)
+              (error "residual host reference after rewrite" src mod name))
+             (exp (patch exp))))
+          (($ <call> src ($ <primitive-ref> _ name) args)
+           (make-primcall src name args))
+          (_ exp)))
+      (post-order patch exp))
+
+    (visit-top-level (patch-primitives exp) bindings))
 
   (define (srcv-filename srcv)
     (match srcv
@@ -1186,6 +1223,9 @@ module with a fresh name will be defined for the purposes of expanding "
         (program->reversed-bindings
          program
          (fold library->reversed-bindings '() libraries))))))
+
+  ;; Remove the modules we just expanded from the global module tree.
+  (hashq-remove! (module-submodules (resolve-module '(%))) namespace)
 
   (match reversed-bindings
     ((($ <statement> tail) . bindings)

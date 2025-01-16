@@ -25,6 +25,7 @@
           module-name
           module-export!
           module-import!
+          module-exported-names
           module-variable
           module-local-variable
           module-bound?
@@ -50,6 +51,7 @@
           (hoot syntax)
           (hoot syntax-objects)
           (hoot values)
+          (hoot vectors)
           (ice-9 match)
           (only (hoot primitives)
                 guile:syntax-module-bindings
@@ -69,15 +71,13 @@
     make-immutable-import-error immutable-import-error?)
 
   (define-record-type <module>
-    (%make-module name exports imports defs submodules state root)
+    (%make-module name exports defs submodules state root)
     module?
     ;; list of name-component
     (name module-name)
     ;; public-name -> private-name | var
     (exports module-exports)
-    ;; name -> var
-    (imports module-imports)
-    ;; name -> var
+    ;; name -> #(var original-mod original-name)
     (defs module-defs)
     ;; name-component -> module
     (submodules module-submodules)
@@ -103,12 +103,11 @@
   (define* (make-module #:key
                         (name '())
                         (exports (make-eq-hashtable))
-                        (imports (make-eq-hashtable))
                         (defs (make-eq-hashtable))
                         (submodules (make-eq-hashtable))
                         (state 'detached)
                         (root #f))
-    (%make-module name exports imports defs submodules state root))
+    (%make-module name exports defs submodules state root))
 
   (define (name-component? x)
     (or (symbol? x)
@@ -123,24 +122,31 @@
     (when root (check-type root module? 'make-empty-module))
     (make-module #:name name #:root root))
 
-  (define (module-imported-variable mod name)
-    (check-type mod module? 'module-local-variable)
-    (check-type name symbol? 'module-local-variable)
-    (hashtable-ref (module-imports mod) name))
+  (define (module-exported-names mod)
+    (check-type mod module? 'module-exported-names)
+    (hashtable-keys (module-exports mod)))
 
   (define (module-local-variable mod name)
     (check-type mod module? 'module-local-variable)
     (check-type name symbol? 'module-local-variable)
-    (hashtable-ref (module-defs mod) name))
+    (match (hashtable-ref (module-defs mod) name)
+      (#(var original-module original-name)
+       (and (eq? mod original-module)
+            var))
+      (#f #f)))
 
-  (define* (module-variable mod name #:key require-bound?)
-    (or (module-local-variable mod name)
-        (module-imported-variable mod name)
-        (and require-bound?
-             (raise (make-undefined-variable-error mod name)))))
+  (define* (module-variable mod name kt #:optional
+                            (kf (lambda ()
+                                  (raise
+                                   (make-undefined-variable-error mod name)))))
+    (match (hashtable-ref (module-defs mod) name)
+      (#(var original-module original-name)
+       (kt var original-module original-name))
+      (#f
+       (kf))))
 
   (define (module-bound? mod name)
-    (and (module-variable mod name) #t))
+    (module-variable mod name (lambda (var mod name) #t) (lambda () #f)))
 
   (define (module-attached? mod)
     (match (module-state mod)
@@ -165,22 +171,15 @@
     (values))
 
   (define (resolve-export mod name)
-    (define (wrap-local-variable mod private-name)
-      (let ((var (module-local-variable mod private-name)))
-        (unless var
-          (raise (make-undefined-variable-error mod private-name)))
-        (case-lambda
-         (() (var))
-         ((new-val)
-          (raise (make-immutable-import-error mod name))))))
     (match (hashtable-ref (module-exports mod) name)
       (#f (raise (make-undefined-variable-error mod name)))
       ((? symbol? private-name)
-       (let ((var (or (module-imported-variable mod private-name)
-                      (wrap-local-variable mod private-name))))
-         (hashtable-set! (module-exports mod) name var)
-         var))
-      (var var)))
+       (let ((v (hashtable-ref (module-defs mod) private-name)))
+         (unless v
+           (raise (make-undefined-variable-error mod name)))
+         (hashtable-set! (module-exports mod) name v)
+         v))
+      (v v)))
 
   (define* (module-import! dst src name #:optional (src-name name))
     ;; Does not check that the module graph is acyclic.
@@ -191,33 +190,41 @@
     (check-type src-name symbol? 'module-import!)
     (when (module-bound? dst name)
       (raise (make-duplicate-definition-error dst name)))
-    (let ((var (resolve-export src src-name)))
-      (hashtable-set! (module-imports dst) name var)
-      var))
+    (match (resolve-export src src-name)
+      ((and v #(var original-mod original-name))
+       (hashtable-set! (module-defs dst) name v)
+       var)))
 
-  (define* (module-define! mod name value)
+  (define* (module-define! mod name value #:key (allow-redefinition? #f)
+                           (mutable? #t))
     (check-type mod module? 'module-define!)
     (check-type mod module-accepts-definitions? 'module-define!)
     (check-type name symbol? 'module-define!)
-    (when (module-bound? mod name)
-      (raise (make-duplicate-definition-error mod name)))
-    (let ((var (case-lambda
-                (() value)
-                ((new-value) (set! value new-value)))))
-      (hashtable-set! (module-defs mod) name var)
+    (unless allow-redefinition?
+      (when (module-bound? mod name)
+        (raise (make-duplicate-definition-error mod name))))
+    (let ((var (if mutable?
+                   (case-lambda
+                    (() value)
+                    ((new-value) (set! value new-value)))
+                   (case-lambda
+                    (() value)
+                    ((new-value)
+                     (raise (make-immutable-import-error mod name)))))))
+      (hashtable-set! (module-defs mod) name (vector var mod name))
       var))
 
   (define (module-ref mod name)
-    ((or (module-variable mod name)
-         (raise (make-undefined-variable-error mod name)))))
+    (module-variable mod name (lambda (var mod name) (var))))
 
-  (define (module-set! mod name value)
+  (define* (module-set! mod name value #:key (mutable-imports? #f))
     (check-type mod module? 'module-set!)
     (check-type name symbol? 'module-set!)
-    (let ((var (module-variable mod name)))
-      (unless var
-        (raise (make-undefined-variable-error mod name)))
-      (var value)))
+    (module-variable mod name
+                     (lambda (var original-mod original-name)
+                       (unless (or (eq? mod original-mod) mutable-imports?)
+                         (raise (make-immutable-import-error mod name)))
+                       (var value))))
 
   (define (submodule-ref mod name)
     (match name
@@ -291,16 +298,21 @@
                            ((_ modname ...) (datum->syntax
                                              #'id
                                              (guile:syntax-module #'id))))
-               #`(let ((bindings (make-eq-hashtable)))
+               #`(let* ((bindings (make-eq-hashtable))
+                        (m (make-module #:name '(modname ...)
+                                        #:defs bindings)))
                    (hashtable-set! bindings 'lname
-                                   (case-lambda
-                                    (() lname)
-                                    ((v) (set! lname v))))
+                                   (vector (case-lambda
+                                            (() lname)
+                                            ((v) (set! lname v)))
+                                           m
+                                           'lname))
                    ...
                    (hashtable-set! bindings 'iname
-                                   (case-lambda
-                                    (() iname)
-                                    ((v) (raise (make-immutable-import-error #f 'iname)))))
+                                   (vector (case-lambda
+                                            (() iname)
+                                            ((v) (raise (make-immutable-import-error #f 'iname))))
+                                           m
+                                           'iname))
                    ...
-                   (make-module #:name '(modname ...)
-                                #:defs bindings))))))))))
+                   m)))))))))

@@ -19,7 +19,7 @@
 
 (with-imports
  ((hoot tree-il)
-  (hoot eval)
+  (hoot primitive-eval)
   (hoot modules)
   (hoot interaction-environment)
   ;; FIXME: error-handling and exceptions needed to
@@ -32,7 +32,18 @@
  ;; another, because of record generativity.
  (test-call "42"
             (lambda ()
-              (eval (make-const #f 42) (make-empty-module))))
+              (primitive-eval (make-const #f 42) (make-empty-module)))))
+
+(with-imports
+ ((hoot tree-il)
+  (hoot eval)
+  (hoot modules)
+  (hoot interaction-environment)
+  ;; FIXME: error-handling and exceptions needed to
+  ;; initialize $make-match-error, $raise-exception et al.
+  (hoot error-handling)
+  (hoot exceptions)
+  (hoot syntax))
 
  (define-syntax test-eval
    (lambda (stx)

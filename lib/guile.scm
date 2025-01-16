@@ -2079,10 +2079,6 @@
         '()
         (cons (car lst) (list-head (cdr lst) (1- k)))))
 
-  (define (assq-ref alist x) (and=> (assq x alist) cdr))
-  (define (assv-ref alist x) (and=> (assv x alist) cdr))
-  (define (assoc-ref alist x) (and=> (assoc x alist) cdr))
-
   ;; Guile's manual says that append! is not required to modify the
   ;; list, so let's not!
   (define append! append)

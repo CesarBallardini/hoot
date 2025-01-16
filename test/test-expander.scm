@@ -12,32 +12,24 @@
 ;;; See the License for the specific language governing permissions and
 ;;; limitations under the License.
 
-;;; Commentary:
-;;;
-;;; Tests for the expander.
-;;;
-;;; Code:
-
-(use-modules (hoot compile)
-             (hoot reflect)
-             (srfi srfi-64)
+(use-modules (srfi srfi-64)
              (test utils))
 
 (test-begin "test-expander")
 
-(with-additional-imports ((only (hoot syntax) define-syntax-rule))
-  (test-compilation (begin
-                      (define-syntax-rule (define-42 x) (define x 42))
-                      (define-42 y)
-                      y)
-                    "42"))
+(with-imports ((hoot tree-il)
+               (hoot modules)
+               (hoot expander)
+               ;; FIXME: error-handling and exceptions needed to
+               ;; initialize $make-match-error, $raise-exception et al.
+               (hoot error-handling)
+               (hoot exceptions)
+               (hoot syntax))
 
-(test-compilation (begin
-                    (define-record-type <samp>
-                      (make-samp x)
-                      samp?
-                      (x samp-x))
-                    (samp-x (make-samp 42)))
-                  "42")
+ (test-call "42"
+            (lambda (x)
+              (let ((m (make-empty-module)))
+                (const-exp (expand-syntax x m))))
+            #'42))
 
 (test-end* "test-expander")

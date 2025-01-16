@@ -113,7 +113,19 @@
            (match l2
              (() '())
              ((y . l2)
-              (cons (f x y) (lp l1 l2))))))))))
+              (cons (f x y) (lp l1 l2))))))))
+     ((f l1 . rest)
+      (let lp ((l1 l1) (rest rest))
+        (match l1
+          (()
+           ;; Assert the other lists are empty.
+           (let lp ((rest rest))
+             (match rest
+               (() '())
+               ((() . rest) (lp rest)))))
+          ((x . l1)
+           (cons (apply f x (map car rest))
+                 (lp l1 (map cdr rest)))))))))
 
   (define for-each
     (case-lambda
@@ -131,7 +143,19 @@
              (() (values))
              ((y . l2)
               (f x y)
-              (lp l1 l2)))))))))
+              (lp l1 l2)))))))
+     ((f l1 . rest)
+      (let lp ((l1 l1) (rest rest))
+        (match l1
+          (()
+           ;; Assert the other lists are empty.
+           (let lp ((rest rest))
+             (match rest
+               (() (values))
+               ((() . rest) (lp rest)))))
+          ((x . l1)
+           (apply f x (map car rest))
+           (lp l1 (map cdr rest))))))))
 
   (define (acons x y z) (cons (cons x y) z))
 

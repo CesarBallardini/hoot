@@ -1,5 +1,5 @@
 ;;; Procedures on procedures
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,18 +21,23 @@
 ;;; Code:
 
 (library (hoot procedures)
-  (export procedure? procedure-name)
-  (import (only (hoot primitives)
-                %eq?
-                %procedure?
-                %struct?
-                %struct-vtable
-                %vector-length
-                %vector-ref)
+  (export procedure?
+          procedure-name
+          procedure-property
+          set-procedure-property!)
+  (import (rename (only (hoot primitives)
+                        %procedure?
+                        procedure-property
+                        %struct?
+                        %struct-vtable
+                        %vector-length
+                        %vector-ref)
+                  (procedure-property guile:procedure-property))
           (hoot cond-expand)
           (hoot errors)
           (hoot inline-wasm)
-          (hoot syntax))
+          (hoot syntax)
+          (hoot symbols))
 
   (define (applicable-record? x)
     (and (%struct? x)
@@ -47,11 +52,11 @@
 
   (cond-expand
    (guile-vm
-    (define (procedure-name proc)
-      (check-type proc procedure? 'procedure-name)
-      #f))
+    (define (procedure-property proc prop)
+      (check-type proc procedure? 'procedure-property)
+      (guile:procedure-property proc prop)))
    (hoot
-    (define (procedure-name proc)
+    (define (%procedure-name proc)
       (cond
        ((%procedure? proc)
         (%inline-wasm
@@ -76,4 +81,19 @@
                              (local.get $struct)))
           proc)))
        (else
-        (raise (make-type-error proc 'procedure-name 'procedure?))))))))
+        (raise (make-type-error proc 'procedure-name 'procedure?)))))
+    (define (procedure-property proc prop)
+      (check-type proc procedure? 'procedure-property)
+      ;; FIXME: Wire up to (call $code-properties).
+      (case prop
+        ((name) (%procedure-name proc))
+        (else #f)))))
+
+  (define (procedure-name proc)
+    (check-type proc procedure? 'procedure-name)
+    (procedure-property proc 'name))
+
+  (define (set-procedure-property! proc name val)
+    (check-type proc procedure? 'set-procedure-property!)
+    (check-type name symbol? 'set-procedure-property!)
+    (raise (make-unimplemented-error 'set-procedure-property!))))

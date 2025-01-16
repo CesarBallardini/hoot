@@ -48,7 +48,9 @@ TESTS = 					\
   test/test-constants.scm			\
   test/test-disassemble.scm			\
   test/test-division.scm			\
+  test/test-environments.scm			\
   test/test-eval.scm				\
+  test/test-expander.scm			\
   test/test-exceptions.scm			\
   test/test-expander.scm			\
   test/test-ffi.scm				\
