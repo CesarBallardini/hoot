@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -142,9 +142,10 @@
                             (string-fill! a #\! 1 5)
                             a)))
 
-(test-equal "passing big strings to the host"
-  (string-append "\"" (make-string 200001 #\W) "\"")
-  (call-wasm (compile-main '(lambda (str) (string-upcase str)))
-             (compile-aux (make-string 200001 #\w))))
+(with-additional-imports ((scheme char))
+  (test-equal "passing big strings to the host"
+              (string-append "\"" (make-string 200001 #\W) "\"")
+              (call-wasm (compile-main '(lambda (str) (string-upcase str)))
+                         (compile-aux (make-string 200001 #\w)))))
 
 (test-end* "test-strings")
