@@ -1,3 +1,4 @@
+;;; Copyright (C) 2025 Igalia, S.L.
 ;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -23,13 +24,14 @@
 
 (test-begin "test-complex")
 
-(test-call "42" (lambda (x y) (make-rectangular x y)) 42 0)
-(test-call "1.0+2.0i" (lambda (x y) (make-rectangular x y)) 1 2)
+(with-additional-imports ((scheme complex))
+  (test-call "42" (lambda (x y) (make-rectangular x y)) 42 0)
+  (test-call "1.0+2.0i" (lambda (x y) (make-rectangular x y)) 1 2)
 
-(test-call "0" (lambda (x y) (make-polar x y)) 0 3)
-(test-call "42" (lambda (x y) (make-polar x y)) 42 0)
-(test-call "+nan.0+nan.0i" (lambda (x y) (make-polar x y)) +inf.0 +inf.0)
-(test-call "4.322418446945118+6.731767878463172i" (lambda (x y) (make-polar x y)) 8.0 1.0)
+  (test-call "0" (lambda (x y) (make-polar x y)) 0 3)
+  (test-call "42" (lambda (x y) (make-polar x y)) 42 0)
+  (test-call "+nan.0+nan.0i" (lambda (x y) (make-polar x y)) +inf.0 +inf.0)
+  (test-call "4.322418446945118+6.731767878463172i" (lambda (x y) (make-polar x y)) 8.0 1.0))
 
 ;; Addition
 (test-call "4.0+2.0i" (lambda (x y) (+ x y)) 1+2i 3)
@@ -74,7 +76,8 @@
 (test-call "1.5+2.0i" (lambda (x y) (/ x y)) 3+4i 2)
 (test-call "0.24-0.32i" (lambda (x y) (/ x y)) 2 3+4i)
 (with-additional-imports
- ((hoot bitwise))
+ ((hoot bitwise)
+  (scheme complex))
  (test-call "1.0+1.0i"
             (lambda (x y) (/ x y))
             (make-rectangular (ash 1 29) (ash 1 29))
