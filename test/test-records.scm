@@ -191,6 +191,7 @@
                   (list (foo-x foo) (foo-y foo))))
 
 (with-additional-imports ((only (hoot procedures) procedure-name)
+                          (only (hoot numbers) 1+)
                           (prefix (hoot records) hoot:))
   (test-call "#t"
              (lambda ()

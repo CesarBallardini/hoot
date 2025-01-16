@@ -76,12 +76,13 @@
 
 (test-call "52" (lambda (f) ((f 42))) (lambda (n) (lambda () (+ n 10))))
 
-(test-call "120" (lambda (n)
-                   (let fac ((n n))
-                     (if (eq? n 0)
-                         1
-                         (* n (fac (1- n))))))
-           5)
+(with-additional-imports ((only (hoot numbers) 1-))
+  (test-call "120" (lambda (n)
+                     (let fac ((n n))
+                       (if (eq? n 0)
+                           1
+                           (* n (fac (1- n))))))
+             5))
 
 (with-additional-imports ((scheme case-lambda))
   (test-call "42" (case-lambda ((a) a) ((a b) (+ a b))) 42)

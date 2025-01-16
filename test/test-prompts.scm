@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2025, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -23,8 +23,10 @@
 
 (test-begin "test-prompts")
 
-(with-additional-imports
- ((except (hoot control) call-with-current-continuation call/cc))
+(with-additional-imports ((except (hoot control)
+                                  call-with-current-continuation
+                                  call/cc)
+                          (only (hoot numbers) 1+))
  (test-call "42" (lambda (f tag)
                    (call-with-prompt tag
                                      (lambda () (f))

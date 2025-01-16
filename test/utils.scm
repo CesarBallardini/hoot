@@ -168,7 +168,6 @@
   (make-parameter
    '((scheme base)
      (only (hoot syntax) lambda* define* define-syntax-rule)
-     (only (hoot numbers) 1+ 1-)
      (only (hoot pairs) cons*)
      (only (hoot debug) pk))))
 

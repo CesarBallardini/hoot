@@ -94,9 +94,10 @@
               (define (z q) q)
               (y)))
 
- (test-call "(2 3 4)"
-            (lambda (exp)
-              (eval exp (interaction-environment)))
-            '(map 1+ '(1 2 3))))
+ (with-additional-imports ((only (hoot numbers) 1+))
+   (test-call "(2 3 4)"
+              (lambda (exp)
+                (eval exp (interaction-environment)))
+              '(map 1+ '(1 2 3)))))
 
 (test-end* "test-eval")

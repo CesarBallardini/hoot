@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -28,8 +28,9 @@
 (test-call "536870912" (lambda (a b) (+ a b)) 536870911 1)
 (test-call "-536870913" (lambda (a b) (- a b)) -536870912 1)
 ;; add/immediate and sub/immediate
-(test-call "536870912" (lambda (a) (1+ a)) 536870911)
-(test-call "-536870913" (lambda (a) (1- a)) -536870912)
+(with-additional-imports ((only (hoot numbers) 1+ 1-))
+  (test-call "536870912" (lambda (a) (1+ a)) 536870911)
+  (test-call "-536870913" (lambda (a) (1- a)) -536870912))
 (test-call "536870953" (lambda (a) (+ a 42)) 536870911)
 (test-call "-536870954" (lambda (a) (- a 42)) -536870912)
 ;; mul
@@ -51,7 +52,8 @@
 (test-call "288230376151711744" (lambda (a b) (* (+ a b) (+ a b))) 536870911 1)
 
 ;; Bignum literals
-(test-call "288230376151711745" 1+ 288230376151711744)
+(with-additional-imports ((only (hoot numbers) 1+))
+  (test-call "288230376151711745" 1+ 288230376151711744))
 
 ;; Integer division
 ;; Quotient

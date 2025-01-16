@@ -1,4 +1,4 @@
-;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
+;;; Copyright (C) 2024, 2025 David Thompson <dave@spritely.institute>
 ;;; Copyright (C) 2023, 2024 Robin Templeton
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -167,16 +167,17 @@
                                    '()
                                    ht))))
     ;; Grow/shrink
-    (test-call "100"
-               (lambda ()
-                 (let ((ht (make-eq-hashtable)))
-                   (do ((i 0 (1+ i)))
-                       ((= i 100))
-                     (hashtable-set! ht i i))
-                   (do ((i 0 (1+ i)))
-                       ((= i 100))
-                     (hashtable-delete! ht i))
-                   (do ((i 0 (1+ i)))
-                       ((= i 100))
-                     (hashtable-set! ht i i))
-                   (hashtable-size ht))))))
+    (with-additional-imports ((only (hoot numbers) 1+))
+      (test-call "100"
+                 (lambda ()
+                   (let ((ht (make-eq-hashtable)))
+                     (do ((i 0 (1+ i)))
+                         ((= i 100))
+                       (hashtable-set! ht i i))
+                     (do ((i 0 (1+ i)))
+                         ((= i 100))
+                       (hashtable-delete! ht i))
+                     (do ((i 0 (1+ i)))
+                         ((= i 100))
+                       (hashtable-set! ht i i))
+                     (hashtable-size ht)))))))
