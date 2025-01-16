@@ -1,5 +1,5 @@
 ;;; Library-group expander
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -1223,6 +1223,9 @@ module with a fresh name will be defined for the purposes of expanding "
         (program->reversed-bindings
          program
          (fold library->reversed-bindings '() libraries))))))
+
+  ;; Remove the modules we just expanded from the global module tree.
+  (hashq-remove! (module-submodules (resolve-module '(%))) namespace)
 
   (match reversed-bindings
     ((($ <statement> tail) . bindings)
