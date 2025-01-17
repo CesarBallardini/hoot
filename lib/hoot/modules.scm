@@ -55,8 +55,7 @@
           (hoot vectors)
           (ice-9 match)
           (only (hoot primitives)
-                guile:syntax-module-bindings
-                guile:syntax-module))
+                guile:syntax-module-bindings))
 
   (define-exception-type &binding-error &violation
     make-binding-error binding-error?
@@ -312,7 +311,7 @@
                            ((iname ...) imported)
                            ((_ modname ...) (datum->syntax
                                              #'id
-                                             (guile:syntax-module #'id))))
+                                             (syntax-module #'id))))
                #`(let* ((bindings (make-eq-hashtable))
                         (m (make-module #:name '(modname ...)
                                         #:defs bindings)))

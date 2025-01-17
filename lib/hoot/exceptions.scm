@@ -1,5 +1,5 @@
 ;;; Exception definitions
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -89,11 +89,11 @@
           (hoot eq)
           (hoot inline-wasm)
           (hoot pairs)
+          (hoot procedures)
           (hoot lists)
           (hoot values)
           (hoot records)
           (hoot syntax-objects)
-          (only (hoot primitives) procedure-property)
           (hoot match))
 
   (define-record-type &exception
