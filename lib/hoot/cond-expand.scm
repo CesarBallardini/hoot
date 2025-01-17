@@ -1,5 +1,5 @@
 ;;; R7RS cond-expand library
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -57,7 +57,7 @@
                        (lp (%cdr features)))))))))
       (syntax-case x (else)
         ((_)
-         (guile:syntax-violation 'cond-expand "Unfulfilled cond-expand" x))
+         (syntax-violation 'cond-expand "Unfulfilled cond-expand" x))
         ((_ (else body ...))
          #'(begin body ...))
         ((_ (req body ...) more-clauses ...)
