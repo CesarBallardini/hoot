@@ -26,12 +26,19 @@
   #:use-module ((srfi srfi-1) #:select (append-map partition fold fold-right))
   #:use-module (srfi srfi-9)
   #:use-module ((system syntax internal) #:select (syntax? syntax-sourcev))
-  #:export (library-group?
+  #:export (import?
+            import-modname
+            import-exported-name
+            import-imported-name
+            library-group?
             parse-library
             parse-library-group
             concatenate-library-groups
             link-library-group
-            expand-library-group))
+            expand-library-group
+            make-statement statement?
+            make-definition
+            trivial-residualize-handlers))
 
 (define-record-type <iset-library>
   (make-iset-library name version)
@@ -720,8 +727,8 @@ program."
   (make-import modname exported-name imported-name)
   import?
   (modname import-modname)
-  (exported-name exported-name)
-  (imported-name imported-name))
+  (exported-name import-exported-name)
+  (imported-name import-imported-name))
 
 (define-record-type <lexical>
   (make-lexical sym)
@@ -811,6 +818,17 @@ default, they are not residualized into the compilation unit."
                                  '(load compile)
                                  '(compile))))))))
 
+(define (trivial-residualize-handlers)
+  (define (lift state)
+    state)
+  (define (add-definition name sym val state)
+    (cons (make-definition name sym val) state))
+  (define (add-statement exp state)
+    (cons (make-statement exp) state))
+  (define (lower state)
+    state)
+  (values lift add-definition add-statement lower))
+
 (define* (expand-library-group group #:key
                                (call-with-target (lambda (f) (f)))
                                (rewrite-primitive
@@ -823,6 +841,8 @@ default, they are not residualized into the compilation unit."
                                   (error
                                    "reference to host primitive in generated code"
                                    src name)))
+                               (residualize-handlers
+                                (lambda _ (trivial-residualize-handlers)))
                                (missing-library (lambda (modname) #f))
                                (primitives #f)
                                (residualize-syntax-transformers? #f))
@@ -923,7 +943,7 @@ tail position."
            (define (id<? a b)
              (string<? (symbol->string a) (symbol->string b)))
            (define (import<? a b)
-             (id<? (exported-name a) (exported-name b)))
+             (id<? (import-exported-name a) (import-exported-name b)))
            (sort (hash-map->list (lambda (name binding)
                                    (make-import modname name name))
                                  exports)
@@ -954,6 +974,8 @@ tail position."
 
   (define (make-namespaced-module-ref src mod name public?)
     (make-module-ref src (annotate-modname mod) name public?))
+  (define (make-namespaced-module-set src mod name public? val)
+    (make-module-set src (annotate-modname mod) name public? val))
 
   (define (make-expand-time-module modname filename version imports exports
                                    duplicate-handler)
@@ -1013,8 +1035,10 @@ definitions.  The module may import other host libraries."
     (define fold (make-tree-il-folder))
     (fold exp (lambda (exp) (values)) f))
 
-  (define (tree-il->reversed-bindings exp modname imports exports bindings
-                                      duplicate-handler)
+  (define (tree-il->reversed-bindings exp modname imports exports
+                                      duplicate-handler
+                                      add-definition add-statement
+                                      bindings)
     "Given the expanded library @var{exp}, as a Tree-IL node, transform it to
 a sequence of definitions and expressions, as @code{<binding>} nodes.
 Rewrite references to other top-level bindings to refer to primitive
@@ -1130,14 +1154,14 @@ procedure is called to resolve issues of duplicate definitions."
         (($ <toplevel-define> src mod name val)
          (match (lookup-definition defs name #f)
            (($ <lexical> sym)
-            (cons (make-definition name sym (rewrite-toplevels val))
-                  bindings))))
+            (add-definition name sym (rewrite-toplevels val)
+                            bindings))))
 
         (($ <seq> src head tail)
          (visit-top-level tail (visit-top-level head bindings)))
 
         ;; Could fold in let and letrec* bindings.  Dunno.
-        (_ (cons (make-statement (rewrite-toplevels exp)) bindings))))
+        (_ (add-statement (rewrite-toplevels exp) bindings))))
 
     (define (patch-primitives exp)
       ;; Fix up two kinds of anamolies in expanded code:
@@ -1181,45 +1205,53 @@ procedure is called to resolve issues of duplicate definitions."
       (#f #f)
       (#(filename line column) filename)))
 
+  (define (module->reversed-bindings src modname version imports exports
+                                     duplicate-handler body expand)
+    (define filename (srcv-filename src))
+    (define ctmod
+      (make-expand-time-module modname filename version imports exports
+                               duplicate-handler))
+    (define expanded
+      (expand call-with-target ctmod #`(begin . #,body)
+                      #:residualize-syntax-transformers?
+                      residualize-syntax-transformers?))
+    (define-values (lift add-statement add-definition lower)
+      (residualize-handlers src modname version
+                            imports exports duplicate-handler
+                            make-namespaced-module-ref
+                            make-namespaced-module-set))
+    (lower
+     (tree-il->reversed-bindings expanded modname imports exports
+                                 duplicate-handler
+                                 add-statement add-definition
+                                 (lift '()))))
+
   (define (library->reversed-bindings library bindings)
     "Given the R6RS library @var{form}, as a syntax object, parse out the
 imports and exports, create a compile-time module, and expand the body
-of the library within that module.  Add the residual definitions and
-expressions from the module to @var{bindings}, as in
-@code{tree-il->reversed-bindings}."
+of the library within that module.  Collect residual definitions and
+statements into a reversed list."
     (match library
       (($ <library> src modname version trusted? duplicate-handler exports
-                    isets body)
-       (define filename (srcv-filename src))
+          isets body)
        (define imports (parse-isets isets trusted?))
-       (define ctmod
-         (make-expand-time-module modname filename version imports exports
-                                  duplicate-handler))
-       (define expanded
-         (expand-library call-with-target ctmod #`(begin . #,body)
-                         #:residualize-syntax-transformers?
-                         residualize-syntax-transformers?))
-       (tree-il->reversed-bindings expanded modname imports exports
-                                   bindings duplicate-handler))))
+       (append (module->reversed-bindings src modname version imports exports
+                                          duplicate-handler body
+                                          expand-library)
+               bindings))))
 
   (define (program->reversed-bindings program bindings)
-    "Same as @code{r6rs-library->reversed-bindings}, but for a program.
+    "Same as @code{library->reversed-bindings}, but for a program.
 @var{imports} is already parsed, as a list of @code{<import>}.  A new
-module with a fresh name will be defined for the purposes of expanding "
+module with a fresh name will be defined for the purposes of expanding"
     (match program
       (($ <program> src trusted? duplicate-handler isets body)
        (define modname (list (gensym "library-group-program")))
-       (define filename (srcv-filename src))
        (define imports (parse-isets isets trusted?))
-       (define ctmod
-         (make-expand-time-module modname filename '() imports '()
-                                  duplicate-handler))
-       (define expanded
-         (expand-program call-with-target ctmod #`(begin . #,body)
-                         #:residualize-syntax-transformers?
-                         residualize-syntax-transformers?))
-       (tree-il->reversed-bindings expanded modname imports '() bindings
-                                   duplicate-handler))))
+       (append (module->reversed-bindings src modname '() imports '()
+                                          duplicate-handler body
+                                          expand-program)
+               bindings))))
 
   (define (resolve-references bindings)
     (define (resolve exp)

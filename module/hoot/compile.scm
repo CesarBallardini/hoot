@@ -171,48 +171,60 @@
 (define* (library-load-path-extension load-path #:key (features '()))
   (%library-load-path-extension load-path))
 
-(define (rewrite-expander-primitives exp make-module-ref)
-  (match exp
-    (($ <primitive-ref> src name)
-     (case name
-       ((list->vector)
-        (make-module-ref src '(hoot vectors) name #t))
-       ((list cons)
-        (make-module-ref src '(hoot pairs) name #t))
-       ((map)
-        (make-module-ref src '(hoot lists) name #t))
-       ((syntax-violation)
-        (make-module-ref src '(hoot core-syntax-helpers) name #t))
-       ((make-syntax-transformer)
-        (make-module-ref src '(hoot syntax-transformers) name #t))
-       (($sc-dispatch)
-        (make-module-ref src '(hoot expander) name #f))
-       (else
-        exp)))))
+(define* (expand-hoot-library-group group #:key hackable?)
+  (define (rewrite-primitive exp make-module-ref)
+    (match exp
+      (($ <primitive-ref> src name)
+       (case name
+         ((list->vector)
+          (make-module-ref src '(hoot vectors) name #t))
+         ((list cons)
+          (make-module-ref src '(hoot pairs) name #t))
+         ((map)
+          (make-module-ref src '(hoot lists) name #t))
+         ((syntax-violation)
+          (make-module-ref src '(hoot core-syntax-helpers) name #t))
+         ((make-syntax-transformer)
+          (make-module-ref src '(hoot syntax-transformers) name #t))
+         (($sc-dispatch)
+          (make-module-ref src '(hoot expander) name #f))
+         (else
+          exp)))))
 
-(define (rewrite-expander-host-reference exp make-module-ref)
-  (match exp
-    (($ <module-ref> src ('guile) name #f)
-     (case name
-       ((memv not list cons list->vector map vector)
-        (make-primitive-ref src name))
-       ((identifier? syntax-violation)
-        (make-module-ref src '(hoot core-syntax-helpers) name #t))
-       (else (error "unhandled expander host reference" src name))))
-    (exp
-     (error "unexpected host module reference!" exp))))
+  (define (rewrite-host-reference exp make-module-ref)
+    (match exp
+      (($ <module-ref> src ('guile) name #f)
+       (case name
+         ((memv not list cons list->vector map vector)
+          (make-primitive-ref src name))
+         ((identifier? syntax-violation)
+          (make-module-ref src '(hoot core-syntax-helpers) name #t))
+         (else (error "unhandled expander host reference" src name))))
+      (exp
+       (error "unexpected host module reference!" exp))))
 
-(define (rewrite-expander-host-primitive src name make-module-ref)
-  (match name
-    ('target-runtime
-     (make-lambda src '()
-                  (make-lambda-case src '() #f #f #f '() '()
-                                    (make-const src 'hoot)
-                                    #f)))
-    ('%syntax->datum
-     (make-module-ref src '(hoot syntax-objects) 'syntax->datum #t))
-    (_
-     (error "unexpected host primitive reference!" src name))))
+  (define (rewrite-host-primitive src name make-module-ref)
+    (match name
+      ('target-runtime
+       (make-lambda src '()
+                    (make-lambda-case src '() #f #f #f '() '()
+                                      (make-const src 'hoot)
+                                      #f)))
+      ('%syntax->datum
+       (make-module-ref src '(hoot syntax-objects) 'syntax->datum #t))
+      (_
+       (error "unexpected host primitive reference!" src name))))
+
+  (define module-lexicals (make-hash-table))
+
+  (expand-library-group group
+                        #:primitives '(hoot primitives)
+                        #:rewrite-primitive rewrite-primitive
+                        #:rewrite-host-reference rewrite-host-reference
+                        #:rewrite-host-primitive rewrite-host-primitive
+                        #:call-with-target (lambda (f)
+                                             (with-hoot-target (f)))
+                        #:residualize-syntax-transformers? hackable?))
 
 (define* (scheme->sealed-tree-il expr #:key
                                  (imports %default-program-imports)
@@ -237,14 +249,8 @@
                         #:allow-dangling-import?
                         (lambda (name)
                           (equal? name '(hoot primitives)))))
-  (expand-library-group linked
-                        #:primitives '(hoot primitives)
-                        #:rewrite-primitive rewrite-expander-primitives
-                        #:rewrite-host-reference rewrite-expander-host-reference
-                        #:rewrite-host-primitive rewrite-expander-host-primitive
-                        #:call-with-target (lambda (f)
-                                             (with-hoot-target (f)))
-                        #:residualize-syntax-transformers? hackable?))
+
+  (expand-hoot-library-group linked #:hackable? hackable?))
 
 (define* (compile expr #:key
                   (imports %default-program-imports)
