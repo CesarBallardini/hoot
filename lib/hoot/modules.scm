@@ -1,5 +1,5 @@
 ;;; Modules
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 
 (library (hoot modules)
   (export module?
+          the-root-module
           make-empty-module
           module-name
           module-export!
@@ -31,12 +32,11 @@
           module-bound?
           module-ref
           module-set!
+          module-add!
           module-define!
           submodule-ref
           submodule-define!
-          module-public-interface
           resolve-module
-          resolve-interface
           current-module)
   (import (hoot eq)
           (hoot errors)
@@ -46,6 +46,7 @@
           (only (hoot numbers) exact-integer? negative?)
           (hoot not)
           (hoot pairs)
+          (hoot parameters)
           (hoot records)
           (hoot symbols)
           (hoot syntax)
@@ -100,6 +101,8 @@
     ;; #f | module
     (root module-root))
 
+  (define the-root-module (make-parameter #f))
+
   (define* (make-module #:key
                         (name '())
                         (exports (make-eq-hashtable))
@@ -135,18 +138,31 @@
             var))
       (#f #f)))
 
-  (define* (module-variable mod name kt #:optional
-                            (kf (lambda ()
-                                  (raise
-                                   (make-undefined-variable-error mod name)))))
-    (match (hashtable-ref (module-defs mod) name)
-      (#(var original-module original-name)
-       (kt var original-module original-name))
-      (#f
-       (kf))))
+  (define* (module-variable mod name #:key
+                            (private? #f)
+                            (found values)
+                            (not-found
+                             (lambda ()
+                               (raise
+                                (make-undefined-variable-error mod name)))))
+    (if private?
+        (match (hashtable-ref (module-defs mod) name)
+          (#(var original-module original-name)
+           (found var original-module original-name))
+          (#f
+           (not-found)))
+        (match (hashtable-ref (module-exports mod) name)
+          (#f (not-found))
+          (private (module-variable mod private
+                                    #:private? #t
+                                    #:found found
+                                    #:not-found not-found)))))
 
-  (define (module-bound? mod name)
-    (module-variable mod name (lambda (var mod name) #t) (lambda () #f)))
+  (define* (module-bound? mod name #:key (private? #f))
+    (module-variable mod name
+                     #:private? private?
+                     #:found (lambda (var mod name) #t)
+                     #:not-found (lambda () #f)))
 
   (define (module-attached? mod)
     (match (module-state mod)
@@ -214,17 +230,26 @@
       (hashtable-set! (module-defs mod) name (vector var mod name))
       var))
 
-  (define (module-ref mod name)
-    (module-variable mod name (lambda (var mod name) (var))))
+  (define* (module-ref mod name #:key (private? #f))
+    (module-variable mod name
+                     #:found (lambda (var mod name) (var))
+                     #:private? private?))
 
-  (define* (module-set! mod name value #:key (mutable-imports? #f))
+  (define* (module-set! mod name value #:key (mutable-imports? #f)
+                        (private? #f))
     (check-type mod module? 'module-set!)
     (check-type name symbol? 'module-set!)
     (module-variable mod name
+                     #:private? private?
+                     #:found
                      (lambda (var original-mod original-name)
                        (unless (or (eq? mod original-mod) mutable-imports?)
                          (raise (make-immutable-import-error mod name)))
                        (var value))))
+
+  (define (module-add! mod name var)
+    ;; For use by compiler-emitted code in hackable mode.
+    (hashtable-set! (module-defs mod) name (vector var mod name)))
 
   (define (submodule-ref mod name)
     (match name
@@ -257,14 +282,6 @@
               sub))
         name*))))
 
-  (define (module-public-interface mod)
-    (let ((iface (make-empty-module #:name (module-name mod)
-                                    #:root (module-root mod))))
-      (hashtable-for-each (lambda (name export)
-                            (module-import! iface mod name))
-                          (module-exports mod))
-      iface))
-
   (define (resolve-module mod name)
     (check-type name valid-module-name? 'resolve-module)
     (define (find-relative-tail a b)
@@ -281,17 +298,15 @@
           (let ((root (module-root mod)))
             (and root (submodule-ref root name))))))
 
-  (define (resolve-interface mod name)
-    (let ((mod (resolve-module mod name)))
-      (and mod (module-public-interface mod))))
-
   (define-syntax current-module
     (lambda (stx)
       (syntax-case stx ()
         ((current-module)
          #'(current-module current-module))
         ((_ id)
-         (call-with-values (lambda () (guile:syntax-module-bindings #'id))
+         (call-with-values (lambda ()
+                             #;(guile:syntax-module-bindings #'id)
+                             (values '() '()))
            (lambda (local imported)
              (with-syntax (((lname ...) local)
                            ((iname ...) imported)

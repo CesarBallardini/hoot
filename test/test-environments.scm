@@ -28,6 +28,7 @@
   (test-call "#t"
              (lambda ()
                (syntax-transformer?
-                (module-ref (environment '(hoot core-syntax)) 'if)))))
+                (module-ref (environment '(hoot core-syntax)) 'if
+                            #:private? #t)))))
 
 (test-end* "test-environments")

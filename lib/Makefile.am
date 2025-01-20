@@ -37,6 +37,7 @@ SOURCES = 					\
   hoot/finalization.scm				\
   hoot/fluids.scm				\
   hoot/gensym.scm				\
+  hoot/hackable.scm				\
   hoot/hashtables.scm				\
   hoot/inline-wasm.scm				\
   hoot/interaction-environment.scm		\

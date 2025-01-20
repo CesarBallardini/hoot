@@ -122,7 +122,8 @@
   (define (resolve-variable mod var kt kf)
     (match (resolve-module* mod)
       (#f (kf))
-      (mod (module-variable mod var kt kf))))
+      (mod (module-variable mod var #:private? #t
+                            #:found kt #:not-found kf))))
 
   (define (top-level-eval x mod)
     (primitive-eval x (or (resolve-module* mod)

@@ -1,5 +1,5 @@
 ;;; Eval
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -60,7 +60,8 @@
       ;; Unlike Guile, we don't have a state where a identifier can be
       ;; defined but unbound.
       (let ((mod (resolve-module toplevel-env mod)))
-        (module-variable mod name (lambda (var mod name) var))))
+        (module-variable mod name #:private? #t
+                         #:found (lambda (var mod name) var))))
 
     (define (toplevel-define! mod name)
       (let ((mod (resolve-module toplevel-env mod)))
