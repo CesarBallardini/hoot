@@ -27,6 +27,8 @@
           exit)
   (import (scheme base)
           (only (hoot errors) make-unimplemented-error)
+          (hoot inline-wasm)
+          (hoot match)
           (only (hoot syntax) define*))
 
   (define (command-line) '())
@@ -35,4 +37,13 @@
   (define* (emergency-exit #:optional status)
     (raise (make-unimplemented-error 'emergency-exit)))
   (define* (exit #:optional status)
-    (raise (make-unimplemented-error 'exit))))
+    ;; TODO: Spec says to run all dynamic-wind after procedures.
+    (%inline-wasm
+     '(func (param $status i32)
+            (call $quit (local.get $status))
+            (unreachable))
+     (match status
+      (#t 0)
+      (#f 1)
+      ((? exact-integer?) status)
+      (_ 1)))))

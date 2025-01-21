@@ -102,9 +102,9 @@
           (let ((result (await (stream:read reader))))
             (set! done? (not (zero? (stream:result-done? result))))
             (set! did-read (+ did-read chunk-len))
-            (set! chunk (stream:result-chunk result))
+            (set! chunk (if done? #f (stream:result-chunk result)))
             (set! pos 0)
-            (set! chunk-len (stream:chunk-length chunk))
+            (set! chunk-len (if done? 0 (stream:chunk-length chunk)))
             (read dst start count))))
      (else
       (let ((to-copy (min count (- chunk-len pos))))
