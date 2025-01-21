@@ -24,7 +24,8 @@
           finalization-registry?
           finalization-registry-register!
           finalization-registry-unregister!)
-  (import (hoot eq)
+  (import (hoot cond-expand)
+          (hoot eq)
           (hoot ffi)
           (hoot primitives))
 
@@ -46,22 +47,31 @@
     wrap-finalization-registry
     unwrap-finalization-registry)
 
+  ;; Registries created at expansion time do absolutely nothing, but
+  ;; this allows for creating them at the module top-level.
   (define (make-finalization-registry cleanup)
     (wrap-finalization-registry
-     (%make-finalization-registry (procedure->external cleanup))))
+     (cond-expand
+      (guile-vm #f)
+      (hoot
+       (%make-finalization-registry
+        (procedure->external cleanup))))))
 
   (define* (finalization-registry-register! registry target held-value
                                             #:optional unregister-token)
-    (if unregister-token
-        (%finalization-registry-register/token (unwrap-finalization-registry registry)
-                                               target
-                                               held-value
-                                               unregister-token)
-        (%finalization-registry-register (unwrap-finalization-registry registry)
-                                         target
-                                         held-value)))
+    (cond-expand
+     (guile-vm (values))
+     (hoot
+      (let ((%registry (unwrap-finalization-registry registry)))
+        (if unregister-token
+            (%finalization-registry-register/token %registry target
+                                                   held-value unregister-token)
+            (%finalization-registry-register %registry target held-value))))))
 
   (define (finalization-registry-unregister! registry unregister-token)
-    (eq? (%finalization-registry-unregister (unwrap-finalization-registry registry)
-                                            unregister-token)
-         1)))
+    (cond-expand
+     (guile #f)
+     (hoot
+      (let ((%registry (unwrap-finalization-registry registry)))
+        (eq? (%finalization-registry-unregister %registry unregister-token)
+             1))))))
