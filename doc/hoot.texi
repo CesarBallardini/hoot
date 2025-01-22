@@ -35,8 +35,9 @@ See @ref{License} for more information.
 
 @menu
 * Introduction::                  What's the deal with Wasm, anyway?
-* Compiling to Wasm::             Using the compiler and development tools.
-* Web deployment::                Scheme in the browser!
+* Compilation::                   Using the compiler and development tools.
+* Reflection::                    Using Hoot modules from the host environment.
+* Deployment::                    Deploy Hoot binaries.
 * Scheme reference::              Hoot-specific Scheme extensions.
 * Toolchain reference::           General purpose Wasm tools.
 * Contributing::                  Lend a hand!
@@ -454,17 +455,8 @@ printed in the developer console.
 We hope this tutorial has helped you get started with Hoot!  Read on
 for full API documentation.
 
-@node Compiling to Wasm
-@chapter Compiling to Wasm
-
-@menu
-* Invoking the compiler::         Compiling Scheme to Wasm.
-* Reflection::                    Using Hoot modules from the host environment.
-* REPL commands::                 Compile and run Scheme from the REPL.
-@end menu
-
-@node Invoking the compiler
-@section Invoking the compiler
+@node Compilation
+@chapter Compilation
 
 In Guile's compiler tower, Scheme code goes through several
 transformations before being compiled to VM bytecode.  Scheme is
@@ -490,8 +482,14 @@ code is unused in a program.  Making a small change to a program and
 recompiling will recompile @emph{the entire program}.  Expect longer
 compilation times than you are used to with Guile.
 
+@menu
+* Compiling from the command line::       Compiling from the shell.
+* Compiling from Guile::                  Compiling from Scheme.
+* Compilation REPL commands::             REPL shorthands.
+@end menu
+
 @node Compiling from the command line
-@subsection Compiling from the command line
+@section Compiling from the command line
 
 Hoot extends Guile's @command{guild} tool with a new subcommand:
 @command{compile-wasm}.
@@ -666,7 +664,7 @@ and type names.
 @end table
 
 @node Compiling from Guile
-@subsection Compiling from Guile
+@section Compiling from Guile
 
 Like Guile's built-in compiler, the Hoot compiler can also be invoked
 from Scheme.  The @code{(hoot compile)} module provides the interface
@@ -775,8 +773,265 @@ Like @code{read-and-compile}, but read the Scheme expression from
 @var{input-file}.
 @end deffn
 
+@node Compilation REPL commands
+@section Compilation REPL commands
+
+The @code{(hoot repl)} module provides some REPL meta commands to make
+it easy to compile Scheme programs and run them in Hoot's Wasm
+interpreter.
+
+@deffn {REPL Command} hoot-compile exp [opts ...]
+Compile @var{exp} and return a Wasm module.
+
+@var{opts} may specify the keyword arguments to pass to the
+@code{compile} procedure (@pxref{Compiling from Guile}).
+@end deffn
+
+@deffn {REPL Command} hoot-compile-file file [opts ...]
+Compile the source code in @var{file} and return a Wasm module.
+
+@var{opts} may specify the keyword arguments to pass to the
+@code{compile-file} procedure (@pxref{Compiling from Guile}).
+@end deffn
+
+@deffn {REPL Command} hoot-run exp [opts ...]
+Compile and run @var{exp} and return the results.
+@end deffn
+
+@deffn {REPL Command} hoot-run-file file [opts ...]
+Compile and run the source code in @var{file} and return the results.
+@end deffn
+
 @node Reflection
-@section Reflection
+@chapter Reflection
+
+Hoot programs are guests that run inside some host system.  Currently,
+Hoot can be used from JavaScript runtimes (like web browsers and
+NodeJS) and the Guile virtual machine (Scheme in your Scheme).  In
+order to boot up a Hoot binary and inspect Scheme values within, we
+must reflect.  Hoot provides both JavaScript and Scheme reflection
+interfaces.
+
+@menu
+* JavaScript reflection::         Interacting with Hoot from JavaScript.
+* Guile reflection::              Interacting with Hoot from Guile.
+@end menu
+
+@node JavaScript reflection
+@section JavaScript reflection
+
+The @code{Scheme} class is used to load a Hoot binary, start the
+program, and initialize reflection.
+
+@deftp {Class} Scheme
+A Scheme runtime environment.
+@end deftp
+
+@defop {Static method} Scheme load_main path [abi] [reflect_wasm_dir "."] [user_imports @{@}]
+Fetch and execute the Hoot Wasm binary at the URL @var{path} and
+return an array of Scheme values produced by the program.
+
+The reflection library requires the assistance of some Wasm helper
+modules, which are looked up in @var{reflect_wasm_dir}.
+
+The @var{abi} parameter is for more advanced usage where multiple Hoot
+binaries share a single application binary interface (ABI).  This
+should be set to @code{@{@}} when loading the first Scheme binary.  It
+is better to use the @code{load_extension} method for subsequent
+binaries, though.
+
+The @var{user_imports} parameter is for providing concrete
+implementations of functions declared using the @ref{Foreign function
+interface}.  It uses a two-tier nested object structure to map import
+names to the functions that implement them.
+
+For example, this Scheme code:
+
+@lisp
+(define-foreign make-text-node
+  "document" "createTextNode"
+  (ref string) -> (ref null extern))
+@end lisp
+
+Could be instantiated like so:
+
+@example
+@verbatim
+Scheme.load_main("hello.wasm", {
+  user_imports: {
+    document: {
+      createTextNode: Document.prototype.createTextNode.bind(document)
+    }
+  }
+});
+@end verbatim
+@end example
+
+@end defop
+
+@defmethod Scheme load_extension path [user_imports @code{@{@}}]
+Fetch and load an additional Hoot binary at the URL @var{path} that
+shares the ABI of @code{this}.  Optionally, a set of user-defined
+imported functions can be specified with the @var{user_imports}
+parameter.
+@end defmethod
+
+All of the fundamental Scheme types have an associated JavaScript
+class that can reflect their values.  Calling the @code{repr} function
+on an instance of a reflected Scheme object will return a Scheme-like
+printing of the object.
+
+@example
+repr(pair) // => "(1 . 2)"
+@end example
+
+@deftp {Class} Char
+A Unicode character.
+@end deftp
+
+@deftp {Class} Eof
+End-of-file object.
+@end deftp
+
+@deftp {Class} Null
+The empty list.
+@end deftp
+
+@deftp {Class} Unspecified
+The unspecified value.
+@end deftp
+
+@deftp {Class} Complex real imag
+Complex number with real part @var{real} and imaginary part
+@var{imag}.
+@end deftp
+
+@deftp {Class} Fraction num denom
+An exact fraction with numerator @var{num} and denominator
+@var{denom}.
+@end deftp
+
+The @code{HeapObject} class is the parent class of all of the
+remaining Scheme types.
+
+@deftp {Class} HeapObject
+A Scheme heap object.
+@end deftp
+
+@defivar HeapObject reflector
+The reflector for @code{this}, an instance of the @code{Scheme} class.
+@end defivar
+
+The @code{reflector} property can be used in conjuction with the
+@code{load_extension} method to load additional Hoot binaries that
+share the same ABI.
+
+@example
+heapObject.reflector.load_extension("/helper.wasm")
+@end example
+
+@deftp {Class} Procedure
+A Scheme procedure.
+@end deftp
+
+Procedure instances can be invoked with the @code{call} method to
+perform a Javascript to Scheme function call.
+
+@defmethod Procedure call args@dots{}
+Call procedure with @var{args} and return an array of result values.
+@end defmethod
+
+@defmethod Procedure call_async args@dots{}
+Call procedure with @var{args} in an async context and return a
+promise to an array of result values.  Before the procedure is called,
+@var{args} is prepended with two additional arguments: a function that
+resolves the promise, and a function that rejects the promise.  It is
+up to the underlying Scheme procedure to use these values
+appropriately to settle the promise.
+@end defmethod
+
+@deftp {Class} Pair
+An immutable cons cell.
+@end deftp
+
+@deftp {Class} MutablePair
+A mutable cons cell.
+@end deftp
+
+@deftp {Class} Vector
+An immutable vector.
+@end deftp
+
+@deftp {Class} MutableVector
+A mutable vector.
+@end deftp
+
+@deftp {Class} Bytevector
+An immutable bytevector.
+@end deftp
+
+@deftp {Class} MutableBytevector
+A mutable bytevector.
+@end deftp
+
+@deftp {Class} Bitvector
+An immutable bitvector.
+@end deftp
+
+@deftp {Class} MutableBitvector
+A mutable bitvector.
+@end deftp
+
+@deftp {Class} MutableString
+A mutable string.
+@end deftp
+
+@deftp {Class} Sym
+A symbol.
+@end deftp
+
+@deftp {Class} Keyword
+A keyword.
+@end deftp
+
+@deftp {Class} Variable
+A mutable variable.
+@end deftp
+
+@deftp {Class} AtomicBox
+A mutable box with atomic updates.
+@end deftp
+
+@deftp {Class} HashTable
+A hash table.
+@end deftp
+
+@deftp {Class} WeakTable
+A weak key hash table.
+@end deftp
+
+@deftp {Class} Fluid
+A dynamic variable.
+@end deftp
+
+@deftp {Class} DynamicState
+A set of fluids.
+@end deftp
+
+@deftp {Class} Syntax
+A syntax object.
+@end deftp
+
+@deftp {Class} Port
+An I/O port.
+@end deftp
+
+@deftp {Class} Struct
+A user-defined structure.
+@end deftp
+
+@node Guile reflection
+@section Guile reflection
 
 The @code{(hoot reflect)} module provides an interface for inspecting
 and manipulating Scheme values that live within Wasm modules.  This is
@@ -1038,54 +1293,44 @@ Return @code{#t} if @var{obj} is a Hoot port.
 Return @code{#t} if @var{obj} is a Hoot struct.
 @end deffn
 
-@node REPL commands
-@section REPL commands
+@node Deployment
+@chapter Deployment
 
-The @code{(hoot repl)} module provides some REPL meta commands to make
-it easy to compile Scheme programs and run them in Hoot's Wasm
-interpreter.
+Hoot's primary deployment targets are JavaScript runtimes, web
+browsers in particular.  Hoot binaries are compatible with all major
+web browsers:
 
-@deffn {REPL Command} hoot-compile exp [opts ...]
-Compile @var{exp} and return a Wasm module.
+@itemize
+@item Mozilla Firefox as of version 121
+@item Google Chrome as of version 119
+@item Safari as of version 18.2
+@end itemize
 
-@var{opts} may specify the keyword arguments to pass to the
-@code{compile} procedure (@pxref{Invoking the compiler}).
-@end deffn
+Additionally, Hoot binaries can also run in server-side JavaScript
+runtimes that are derived from the JavaScript engines within web
+browsers, such as NodeJS which is based on Google's V8 runtime.
 
-@deffn {REPL Command} hoot-compile-file file [opts ...]
-Compile the source code in @var{file} and return a Wasm module.
+At this time, it is @emph{not possible} to run Hoot binaries on
+non-JavaScript Wasm runtimes such as Wasmtime.  If you're feeling
+adventurous and manage to figure out how to deploy to Wasmtime or a
+similar runtime, please let us know!
 
-@var{opts} may specify the keyword arguments to pass to the
-@code{compile-file} procedure (@pxref{Invoking the compiler}).
-@end deffn
-
-@deffn {REPL Command} hoot-run exp [opts ...]
-Compile and run @var{exp} and return the results.
-@end deffn
-
-@deffn {REPL Command} hoot-run-file file [opts ...]
-Compile and run the source code in @var{file} and return the results.
-@end deffn
+@menu
+* Web deployment::                Deploy to web browsers.
+* NodeJS deployment::             Deploy to NodeJS.
+@end menu
 
 @node Web deployment
-@chapter Web deployment
+@section Web deployment
 
 On the client-side web, JavaScript is the host environment for Wasm
 modules and the
 @url{https://developer.mozilla.org/en-US/docs/WebAssembly,WebAssembly}
 API is used to load and run them.  Hoot includes a JavaScript library,
-@file{reflect.js} that wraps the @code{WebAssembly} API and
-furthermore can inspect Scheme values and call Scheme procedures.
-This chapter documents deploying Hoot artifacts and using the
-reflection API to run Scheme in the browser.
-
-@menu
-* Web server setup::            Prepare a server to run Hoot programs.
-* JavaScript API reference::    JavaScript reflection interface.
-@end menu
-
-@node Web server setup
-@section Web server setup
+@file{reflect.js} (@pxref{JavaScript reflection}) that wraps the
+@code{WebAssembly} API and furthermore can inspect Scheme values and
+call Scheme procedures.  This chapter documents deploying Hoot
+artifacts and using the reflection API to run Scheme in the browser.
 
 In order to run Hoot binaries in the browser, a web server needs to
 host a copy of the Hoot JavaScript runtime.
@@ -1096,12 +1341,20 @@ installed on your system.  This is typically @file{/usr} or
 @file{/usr/local} on Linux distributions such as Debian, Ubuntu,
 Fedora, etc.
 
+The runtime files can be copied to the current directory like this:
+
+@example
+cp $prefix/share/guile-hoot/$version/reflect-js/reflect.js .
+cp $prefix/share/guile-hoot/$version/reflect-wasm/*.wasm .
+@end example
+
 Don't forget to upload the Wasm files for the Scheme programs, too!
 
 A bit of JavaScript code is needed to bootstrap a Scheme program using
-the @file{reflect-js/reflect.js} library.  For example, here's an
-example @file{boot.js} file that runs the Scheme program
-@file{hello.wasm} and prints the return values:
+the @file{reflect-js/reflect.js} library (@pxref{JavaScript
+reflection}).  For example, here's an example @file{boot.js} file that
+runs the Scheme program @file{hello.wasm} and prints the return
+values:
 
 @example
 @verbatim
@@ -1113,7 +1366,7 @@ window.addEventListener("load", async () => {
 @end example
 
 The @code{Scheme} namespace is defined in @file{reflect.js}.
-@xref{JavaScript API reference} for more information.
+@xref{JavaScript reflection} for more information.
 
 To run @file{boot.js} on a web page, add @code{<script>} tags for it
 and @file{reflect.js}:
@@ -1131,218 +1384,52 @@ and @file{reflect.js}:
 </html>
 @end example
 
-@node JavaScript API reference
-@section JavaScript API reference
+@node NodeJS deployment
+@section NodeJS deployment
 
-The @code{Scheme} class is used to load a Hoot binary, start the
-program, and initialize reflection.
+Deploying to @url{https://nodejs.org,NodeJS} is similar to web
+deployment but without all the web server setup.  A small boot script
+is needed to import the @file{reflect.js} library (@pxref{JavaScript
+reflection}) and then load the Wasm binary.
 
-@deftp {Class} Scheme
-A Scheme runtime environment.
-@end deftp
-
-@defop {Static method} Scheme load_main path [abi] [reflect_wasm_dir "."] [user_imports @{@}]
-Fetch and execute the Hoot Wasm binary at the URL @var{path} and
-return an array of Scheme values produced by the program.
-
-The reflection library requires the assistance of some Wasm helper
-modules, which are looked up in @var{reflect_wasm_dir}.
-
-The @var{abi} parameter is for more advanced usage where multiple Hoot
-binaries share a single application binary interface (ABI).  This
-should be set to @code{@{@}} when loading the first Scheme binary.  It
-is better to use the @code{load_extension} method for subsequent
-binaries, though.
-
-The @var{user_imports} parameter is for providing concrete
-implementations of functions declared using the @ref{Foreign function
-interface}.  It uses a two-tier nested object structure to map import
-names to the functions that implement them.
-
-For example, this Scheme code:
-
-@lisp
-(define-foreign make-text-node
-  "document" "createTextNode"
-  (ref string) -> (ref null extern))
-@end lisp
-
-Could be instantiated like so:
+For example, here's a small boot script that imports
+@file{reflect.js}, calls @code{Scheme.load_main} to load the Wasm
+binary, imports the @code{document.findElementById} method, and prints
+the program output:
 
 @example
 @verbatim
-Scheme.load_main("hello.wasm", {
+let hoot = await import("reflect.js");
+let results = hoot.Scheme.load_main("example.wasm", {
+  reflect_wasm_dir: ".",
   user_imports: {
     document: {
-      createTextNode: Document.prototype.createTextNode.bind(document)
+      findElementById: (id) => document.findElementById(id)
     }
   }
 });
+console.log(results);
 @end verbatim
 @end example
 
-@end defop
+The necessary runtime files can be found in the
+@file{$prefix/share/guile-hoot/} directory, where @code{$prefix} is
+the directory where Hoot was installed on your system.  This is
+typically @file{/usr} or @file{/usr/local} on Linux distributions such
+as Debian, Ubuntu, Fedora, etc.
 
-@defmethod Scheme load_extension path [user_imports @code{@{@}}]
-Fetch and load an additional Hoot binary at the URL @var{path} that
-shares the ABI of @code{this}.  Optionally, a set of user-defined
-imported functions can be specified with the @var{user_imports}
-parameter.
-@end defmethod
-
-All of the fundamental Scheme types have an associated JavaScript
-class that can reflect their values.  Calling the @code{repr} function
-on an instance of a reflected Scheme object will return a Scheme-like
-printing of the object.
+The runtime files can be copied to the current directory like this:
 
 @example
-repr(pair) // => "(1 . 2)"
+cp $prefix/share/guile-hoot/$version/reflect-js/reflect.js .
+cp $prefix/share/guile-hoot/$version/reflect-wasm/*.wasm .
 @end example
 
-@deftp {Class} Char
-A Unicode character.
-@end deftp
-
-@deftp {Class} Eof
-End-of-file object.
-@end deftp
-
-@deftp {Class} Null
-The empty list.
-@end deftp
-
-@deftp {Class} Unspecified
-The unspecified value.
-@end deftp
-
-@deftp {Class} Complex real imag
-Complex number with real part @var{real} and imaginary part
-@var{imag}.
-@end deftp
-
-@deftp {Class} Fraction num denom
-An exact fraction with numerator @var{num} and denominator
-@var{denom}.
-@end deftp
-
-The @code{HeapObject} class is the parent class of all of the
-remaining Scheme types.
-
-@deftp {Class} HeapObject
-A Scheme heap object.
-@end deftp
-
-@defivar HeapObject reflector
-The reflector for @code{this}, an instance of the @code{Scheme} class.
-@end defivar
-
-The @code{reflector} property can be used in conjuction with the
-@code{load_extension} method to load additional Hoot binaries that
-share the same ABI.
+Once the necessary files are in place, running the program is simple:
 
 @example
-heapObject.reflector.load_extension("/helper.wasm")
+node boot.js
 @end example
-
-@deftp {Class} Procedure
-A Scheme procedure.
-@end deftp
-
-Procedure instances can be invoked with the @code{call} method to
-perform a Javascript to Scheme function call.
-
-@defmethod Procedure call args@dots{}
-Call procedure with @var{args} and return an array of result values.
-@end defmethod
-
-@defmethod Procedure call_async args@dots{}
-Call procedure with @var{args} in an async context and return a
-promise to an array of result values.  Before the procedure is called,
-@var{args} is prepended with two additional arguments: a function that
-resolves the promise, and a function that rejects the promise.  It is
-up to the underlying Scheme procedure to use these values
-appropriately to settle the promise.
-@end defmethod
-
-@deftp {Class} Pair
-An immutable cons cell.
-@end deftp
-
-@deftp {Class} MutablePair
-A mutable cons cell.
-@end deftp
-
-@deftp {Class} Vector
-An immutable vector.
-@end deftp
-
-@deftp {Class} MutableVector
-A mutable vector.
-@end deftp
-
-@deftp {Class} Bytevector
-An immutable bytevector.
-@end deftp
-
-@deftp {Class} MutableBytevector
-A mutable bytevector.
-@end deftp
-
-@deftp {Class} Bitvector
-An immutable bitvector.
-@end deftp
-
-@deftp {Class} MutableBitvector
-A mutable bitvector.
-@end deftp
-
-@deftp {Class} MutableString
-A mutable string.
-@end deftp
-
-@deftp {Class} Sym
-A symbol.
-@end deftp
-
-@deftp {Class} Keyword
-A keyword.
-@end deftp
-
-@deftp {Class} Variable
-A mutable variable.
-@end deftp
-
-@deftp {Class} AtomicBox
-A mutable box with atomic updates.
-@end deftp
-
-@deftp {Class} HashTable
-A hash table.
-@end deftp
-
-@deftp {Class} WeakTable
-A weak key hash table.
-@end deftp
-
-@deftp {Class} Fluid
-A dynamic variable.
-@end deftp
-
-@deftp {Class} DynamicState
-A set of fluids.
-@end deftp
-
-@deftp {Class} Syntax
-A syntax object.
-@end deftp
-
-@deftp {Class} Port
-An I/O port.
-@end deftp
-
-@deftp {Class} Struct
-A user-defined structure.
-@end deftp
 
 @node Scheme reference
 @chapter Scheme reference
@@ -2586,8 +2673,8 @@ with @var{rejected} and the exception.
 
 @var{resolved} and @var{rejected} are external host values that are
 obtained by calling a Scheme procedure asynchronously from the host.
-See the @code{Procedure.call_async} method in @ref{JavaScript API
-reference} and the @code{hoot-apply-async} procedure in
+See the @code{Procedure.call_async} method in @ref{JavaScript
+reflection} and the @code{hoot-apply-async} procedure in
 @ref{Reflection} for more information on asynchronous procedure calls.
 @end deffn
 
@@ -2681,7 +2768,7 @@ way!
 * Binary Parser::                 Parse Wasm binaries.
 * Printer::                       Print the contents of a Wasm module.
 * Interpreter::                   Execute Wasm within Guile.
-* REPL commands::                 Run and debug Wasm at the REPL.
+* Wasm REPL commands::            Run and debug Wasm at the REPL.
 @end menu
 
 @node Data types
@@ -3842,7 +3929,7 @@ Return the values on @var{stack} as a list.
 @end deffn
 
 @node Wasm REPL commands
-@section REPL commands
+@section Wasm REPL commands
 
 The @code{(hoot repl)} module provides a set of REPL commands to
 assist with inspecting and debugging Wasm modules.  As a matter of
