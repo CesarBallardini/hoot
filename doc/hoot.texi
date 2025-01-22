@@ -2320,22 +2320,13 @@ Evaluate @code{exp} in the context of the environment
 @var{toplevel-env}.
 @end deffn
 
-@deffn {Syntax} current-environment
-Expands to code that creates an evaluation environment containing all
-of the available top-level bindings at the location where
-@code{(current-environment)} is used.
-@end deffn
-
-@deffn {Procedure} make-empty-environment
-Return an empty evaluation environment.
-@end deffn
-
-The @code{(hoot interaction-environment)} module provides a simple
-environment containing all of Guile's default bindings.
+The @code{(hoot interaction-environment)} module provides a way to
+capture the compile-time environment as an environment that can be
+used by @code{eval}.
 
 @deffn {Procedure} interaction-environment
-Return a basic evaluation environment with all of Guile's default
-top-level bindings.
+Return an evaluation environment containing all of the bindings in the
+current module.
 @end deffn
 
 @node Fibers
