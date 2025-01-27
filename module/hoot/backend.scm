@@ -2302,7 +2302,7 @@
               (#f (emit-cont label ctx))
               (y  `((block #f ,void-block-type
                            ,(node-within label ys (push-block y ctx)))
-                    ,@(do-tree y ctx)))))))
+                    . ,(do-tree y ctx)))))))
       (define (emit-term label term ctx)
         ;; could change to bind names at continuation?
         (match term
@@ -2313,7 +2313,7 @@
              (($ $kargs _ vars)
               `(,@(compile-values src exp)
                 ,@(reverse (map local.set vars))
-                ,@(do-branch label k ctx)))
+                . ,(do-branch label k ctx)))
              (($ $kreceive ($ $arity req () rest () #f) kargs)
               (error "kreceive should be tailified away"))))
           (($ $branch kf kt src op param args)
@@ -2347,7 +2347,7 @@
                           `((local.get ,idx)
                             ,(local.set var)))
                         vars (iota (length vars)))
-          ,@(do-tree label ctx)))
+          . ,(do-tree label ctx)))
       (define (emit-clause label arity kbody kalt ctx)
         (match arity
           (($ $arity req opt rest kw allow-other-keys?)
@@ -2411,11 +2411,11 @@
                     (if (zero? nreq)
                         checks
                         `(,@(check-nargs nreq 'i32.lt_u)
-                          ,@(if (null? checks)
-                                '()
-                                `((if #f ,i32-block-type
-                                      ((i32.const 1))
-                                      ,checks))))))
+                          . ,(if (null? checks)
+                                 '()
+                                 `((if #f ,i32-block-type
+                                       ((i32.const 1))
+                                       ,checks))))))
                   (maybe-branch-on-arity-mismatch
                    (prepend-nreq-check
                     (cond
@@ -2616,7 +2616,7 @@
                      ,@init-rest
                      ,@init-kw
                      ,@parse-kw
-                     ,@(do-branch label kbody ctx)))))))))
+                     . ,(do-branch label kbody ctx)))))))))
       (define (emit-cont label ctx)
         (match (intmap-ref cps label)
           (($ $kargs names vars term)
@@ -2822,7 +2822,7 @@
               ,(intset-fold
                 (lambda (kfun out)
                   `((block ,(func-label kfun) ,void-block-type ,out)
-                    ,@(handler kfun)))
+                    . ,(handler kfun)))
                 funcs-needing-metadata
                 `((local.get $i)
                   (br_table ,(intset-map func-label funcs-needing-metadata)
