@@ -44,20 +44,39 @@
 
 (define (make-type-lookup types)
   (define table (make-hash-table))
+  (define (add! name type)
+    (when (lookup-type name)
+      (error "already registered" name type))
+    (hashq-set! table name type))
   (define (add-type! type)
     (match type
       (($ <type> id _)
-       (hashq-set! table id type))
+       (add! id type))
       (($ <rec-group> (($ <type> id) ...))
-       (for-each (lambda (id)
-                   (hashq-set! table id type))
-                 id))))
+       (for-each (lambda (id) (add! id type)) id))))
   (define (lookup-type name)
     ;; Return the whole type block, so we can revisit any
     ;; references within it.
     (hashq-ref table name))
   (for-each add-type! types)
   (values lookup-type add-type!))
+
+(define (make-lookup elts get-name)
+  (define table (make-hash-table))
+  (define (add! name elt)
+    (when (lookup name)
+      (error "already registered" name elt))
+    (hashq-set! table name elt))
+  (define (add-elt! elt) (add! (get-name elt) elt))
+  (define (lookup name) (hashq-ref table name))
+  (for-each add-elt! elts)
+  (values lookup add-elt!))
+
+(define (make-function-lookup funcs) (make-lookup funcs func-id))
+(define (make-global-lookup globals) (make-lookup globals global-id))
+(define (make-table-lookup tables) (make-lookup tables table-id))
+(define (make-memory-lookup memories) (make-lookup memories memory-id))
+(define (make-tag-lookup tags) (make-lookup tags tag-id))
 
 (define (sort-types types)
   (define visited (make-hash-table))
@@ -137,13 +156,6 @@
            (visit* body seed))
           (_ seed))))
     (visit* body seed))
-  (define-syntax-rule (simple-lookup candidates (pat test) ...)
-    (let lp ((candidates candidates))
-      (match candidates
-        (() #f)
-        (((and candidate pat) . candidates)
-         (if test candidate (lp candidates)))
-        ...)))
   (define (compute-types types imports funcs tables globals elems tags)
     (define-values (lookup-type add-type!)
       (make-type-lookup types))
@@ -310,32 +322,29 @@
 
   (define (compute-imports imports funcs tables memories globals exports
                            elems tags)
-    (define (function-locally-bound? label)
-      (or-map (match-lambda (($ <func> id) (eqv? label id)))
-              funcs))
-    (define (global-locally-bound? label)
-      (or-map (match-lambda (($ <global> id type init) (eq? id label)))
-              globals))
-    (define (table-locally-bound? label)
-      (or-map (match-lambda (($ <table> id type init) (eq? id label)))
-              tables))
-    (define (memory-locally-bound? label)
-      (or-map (match-lambda (($ <memory> id type) (eq? id label)))
-              memories))
-    (define (tag-locally-bound? label)
-      (or-map (match-lambda (($ <tag> id type) (eq? id label)))
-              tags))
-    (define (add-import import kind imports)
-      (define (lookup name imports)
-        (simple-lookup
-         imports
-         (($ <import> mod' name' kind' id')
-          (and (eq? kind' kind) (eqv? id' name)))))
-      (match (lookup import imports)
-        (#f (cons (or (link-import import kind)
-                      (error "unknown import" import kind))
-                  imports))
-        (_ imports)))
+    (define function-locally-bound? (make-function-lookup funcs))
+    (define global-locally-bound? (make-global-lookup globals))
+    (define table-locally-bound? (make-table-lookup tables))
+    (define memory-locally-bound? (make-memory-lookup memories))
+    (define tag-locally-bound? (make-tag-lookup tags))
+    (define imports-by-kind (make-hash-table))
+    (for-each (lambda (kind)
+                (hashq-set! imports-by-kind kind (make-hash-table)))
+              '(func table global memory tag))
+    (define (visit-import! import)
+      (match import
+        (($ <import> mod name kind id)
+         (let ((table (hashq-ref imports-by-kind kind)))
+           (when (hashq-ref table id) (error "unreachable"))
+           (hashq-set! table id import)))))
+    (for-each visit-import! imports)
+    (define (add-import id kind imports)
+      (if (hashq-ref (hashq-ref imports-by-kind kind) id)
+          imports
+          (let ((import (or (link-import id kind)
+                            (error "unknown import" id kind))))
+            (visit-import! import)
+            (cons import imports))))
     (define (add-imported-func label imports)
       (if (function-locally-bound? label)
           imports
@@ -430,15 +439,26 @@
                                  (fold1 visit-elem elems
                                         (reverse imports))))))))
 
+  (define* (make-linker elts elt-id link-elt
+                        #:optional (process-elt (lambda (elt elts) elts)))
+    (define table (make-hash-table))
+    (define (visit! elt)
+      (let ((id (elt-id elt)))
+        (when (hashq-ref table id) (error "unexpected!"))
+        (hashq-set! table id elt)))
+    (for-each visit! elts)
+    (define (link id elts)
+      (if (hashq-ref table id)
+          elts
+          (match (link-elt id)
+            (#f elts)
+            (elt
+             (unless (eq? id (elt-id elt)) (error "what"))
+             (visit! elt)
+             (process-elt elt (cons elt elts))))))
+    link)
   (define (compute-funcs funcs tables globals exports elems)
-    (define (add-func name funcs)
-      (define (lookup name funcs)
-        (simple-lookup funcs (($ <func> id) (eqv? id name))))
-      (match (lookup name funcs)
-        (#f (match (link-func name)
-              (#f funcs)
-              (func (visit-func func (cons func funcs)))))
-        (_ funcs)))
+    (define add-func (make-linker funcs func-id link-func visit-func))
     (define (visit-body body funcs)
       (fold-instructions
        (lambda (inst funcs)
@@ -483,16 +503,7 @@
                                         (reverse funcs))))))))
 
   (define (compute-tables funcs tables exports)
-    (define (add-table table tables)
-      (define (lookup name tables)
-        (simple-lookup
-         tables
-         (($ <table> id) (eqv? id name))))
-      (match (lookup table tables)
-        (#f (match (link-table table)
-              (#f tables)
-              (table (cons table tables))))
-        (_ tables)))
+    (define add-table (make-linker tables table-id link-table))
     (define (visit-func func tables)
       (match func
         (($ <func> id type locals body)
@@ -521,16 +532,7 @@
                     (fold1 visit-export exports (reverse tables)))))
 
   (define (compute-memories funcs memories exports datas)
-    (define (add-memory memory memories)
-      (define (lookup name memories)
-        (simple-lookup
-         memories
-         (($ <memory> id) (eqv? id name))))
-      (match (lookup memory memories)
-        (#f (match (link-memory memory)
-              (#f memories)
-              (memory (cons memory memories))))
-        (_ memories)))
+    (define add-memory (make-linker memories memory-id link-memory))
     (define (visit-body body memories)
       (fold-instructions
        (lambda (inst memories)
@@ -573,16 +575,7 @@
                           (reverse memories))))))
 
   (define (compute-globals funcs tables globals exports elems)
-    (define (add-global global globals)
-      (define (lookup name globals)
-        (simple-lookup
-         globals
-         (($ <global> id) (eqv? id name))))
-      (match (lookup global globals)
-        (#f (match (link-global global)
-              (#f globals)
-              (global (visit-global global (cons global globals)))))
-        (_ globals)))
+    (define add-global (make-linker globals global-id link-global visit-global))
     (define (visit-body body globals)
       (fold-instructions
        (lambda (inst globals)
@@ -627,16 +620,7 @@
                                         (reverse globals))))))))
 
   (define (compute-datas funcs tables globals datas)
-    (define (add-data data datas)
-      (define (lookup name datas)
-        (simple-lookup
-         datas
-         (($ <data> id) (eqv? id name))))
-      (match (lookup data datas)
-        (#f (match (link-data data)
-              (#f datas)
-              (data (cons data datas))))
-        (_ datas)))
+    (define add-data (make-linker datas data-id link-data))
     (define (visit-body body datas)
       (fold-instructions
        (lambda (inst datas)
@@ -666,16 +650,7 @@
                           (reverse datas))))))
 
   (define (compute-tags funcs exports tags)
-    (define (add-tag tag tags)
-      (define (lookup name tags)
-        (simple-lookup
-         tags
-         (($ <tag> id) (eqv? id name))))
-      (match (lookup tag tags)
-        (#f (match (link-tag tag)
-              (#f tags)
-              (tag (cons tag tags))))
-        (_ tags)))
+    (define add-tag (make-linker tags tag-id link-tag))
     (define (visit-body body tags)
       (fold-instructions
        (lambda (inst tags)
