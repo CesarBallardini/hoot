@@ -42,20 +42,28 @@
           ...
           (_ . default)))))))
 
+(define (make-type-lookup types)
+  (define table (make-hash-table))
+  (define (add-type! type)
+    (match type
+      (($ <type> id _)
+       (hashq-set! table id type))
+      (($ <rec-group> (($ <type> id) ...))
+       (for-each (lambda (id)
+                   (hashq-set! table id type))
+                 id))))
+  (define (lookup-type name)
+    ;; Return the whole type block, so we can revisit any
+    ;; references within it.
+    (hashq-ref table name))
+  (for-each add-type! types)
+  (values lookup-type add-type!))
+
 (define (sort-types types)
   (define visited (make-hash-table))
   (define (visited? type) (hashq-ref visited type))
   (define (mark-visited! type) (hashq-set! visited type #t))
-  (define (lookup-type name)
-    ;; Return the whole type block, so we can revisit any
-    ;; references within it.
-    (or-map (lambda (type)
-              (match type
-                (($ <type> id _) (and (eq? id name) type))
-                (($ <rec-group> (($ <type> id) ...))
-                 (and (or-map (lambda (id) (eq? id name)) id)
-                      type))))
-            types))
+  (define lookup-type (make-type-lookup types))
   (define (visit-heap-type type order)
     (match (lookup-type type)
       (#f order)
@@ -137,16 +145,8 @@
          (if test candidate (lp candidates)))
         ...)))
   (define (compute-types types imports funcs tables globals elems tags)
-    (define (lookup-type name types)
-      ;; Return the whole type block, so we can revisit any
-      ;; references within it.
-      (or-map (lambda (type)
-                (match type
-                  (($ <type> id _) (and (eq? id name) type))
-                  (($ <rec-group> (($ <type> id) ...))
-                   (and (or-map (lambda (id) (eq? id name)) id)
-                        type))))
-              types))
+    (define-values (lookup-type add-type!)
+      (make-type-lookup types))
     (define (visit-val-type type types)
       (match type
         ((or 'i32 'i64 'f32 'f64 'v128
@@ -200,9 +200,10 @@
              'string 'stringview_wtf8 'stringview_wtf16 'stringview_iter)
          types)
         (_
-         (match (lookup-type type types)
+         (match (lookup-type type)
            (#f (let ((type (or (link-type type)
                                (error "unknown heap type" type))))
+                 (add-type! type)
                  (visit-type type (cons type types))))
            (type types)))))
     (define (visit-ref-type type types)
