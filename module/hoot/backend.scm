@@ -1,5 +1,5 @@
 ;;; WebAssembly compiler
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
@@ -223,11 +223,12 @@
   (define funcs-needing-metadata empty-intset)
   (define (record-func-as-needing-metadata! kfun)
     (set! funcs-needing-metadata (intset-add! funcs-needing-metadata kfun)))
+  (define (make-symbol stem count)
+    (string->symbol (string-append stem (number->string count))))
   (define datas '())
   (define data-count 0)
   (define (intern-data! bv)
-    (let ((name (string->symbol
-                 (format #f "$data~a" data-count))))
+    (let ((name (make-symbol "$data" data-count)))
       (set! data-count (1+ data-count))
       (set! datas (cons (make-data name 'passive #f #f bv) datas))
       name))
@@ -236,8 +237,7 @@
   (define heap-constant-names (make-hash-table))
   (define (intern-heap-constant! x)
     (define* (intern! type init-expr #:optional make-reloc)
-      (let ((name (string->symbol
-                   (format #f "$constant~a" heap-constant-count))))
+      (let ((name (make-symbol "$constant" heap-constant-count)))
         (set! heap-constant-count (1+ heap-constant-count))
         (hash-set! heap-constant-names x name)
         (define entry (vector name type init-expr make-reloc))
@@ -384,7 +384,7 @@
     (if (zero? nfree)
         '$proc
         (or (intmap-ref closure-types nfree (lambda (_) #f))
-            (let ((name (string->symbol (format #f "$closure~a" nfree))))
+            (let ((name (make-symbol "$closure" nfree)))
               (set! closure-types (intmap-add closure-types nfree name))
               name))))
   (define (make-closure-type nfree name)
@@ -402,7 +402,7 @@
      (else
       (when (< max-struct-nfields nfields)
         (set! max-struct-nfields nfields))
-      (string->symbol (format #f "$struct/~a" nfields)))))
+      (make-symbol "$struct/" nfields))))
   (define (make-struct-types)
     ;; The first few struct types are part of the rec block, because
     ;; vtables are structs.  See vtable-fields in stdlib.scm.
@@ -421,7 +421,7 @@
               (make-sub-type #f (list parent) struct-type))
             (cons (make-type name sub-type) (lp (1+ n))))
           '())))
-  (define (func-label k) (string->symbol (format #f "$f~a" k)))
+  (define (func-label k) (make-symbol "$f" k))
   (define (known-arity k)
     (match (intmap-ref cps k)
       (($ $kfun src meta self ktail kentry)
@@ -476,17 +476,16 @@
       (define (loop-cont? label)
         (or-map (lambda (pred) (<= label pred))
                 (intmap-ref preds label)))
-      (define (loop-label label)
-        (string->symbol (format #f "$l~a" label)))
+      (define (loop-label label) (make-symbol "$l" label))
       (define (wrap-loop expr label)
         (if (loop-cont? label)
             `(loop ,(loop-label label) ,void-block-type ,expr)
             expr))
-      (define (var-label var) (string->symbol (format #f "$v~a" var)))
+      (define (var-label var) (make-symbol "$v" var))
       (define (local.get var) `(local.get ,(var-label var)))
       (define (local.set var) `(local.set ,(var-label var)))
-      (define (local-arg-label idx) (string->symbol (format #f "$arg~a" idx)))
-      (define (global-arg-label idx) (string->symbol (format #f "$arg~a" idx)))
+      (define (local-arg-label idx) (make-symbol "$arg" idx))
+      (define (global-arg-label idx) (make-symbol "$arg" idx))
       (define (arg-ref idx)
         (cond
          ((< idx 3) `((local.get ,(local-arg-label idx))))
