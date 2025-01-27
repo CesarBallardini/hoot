@@ -493,7 +493,7 @@
          ((< idx 8) `((global.get ,(global-arg-label idx))))
          (else `((i32.const ,(- idx 8))
                  (table.get $argv)
-                 ref.as_non_null))))
+                 (ref.as_non_null)))))
 
       (define (compile-tail src exp)
         (define (pass-abi-arguments args)
