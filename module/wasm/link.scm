@@ -1,5 +1,5 @@
 ;;; WebAssembly linker
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -31,6 +31,16 @@
     (match l
       (() s0)
       ((elt . l) (lp l (f elt s0))))))
+
+(define-syntax match-inst
+  (syntax-rules (_)
+    ((match-inst inst ((head . tail) . body) ... (_ . default))
+     (match inst
+       ((op . args)
+        (match op
+          (head (match args (tail . body)))
+          ...
+          (_ . default)))))))
 
 (define (sort-types types)
   (define visited (make-hash-table))
@@ -107,14 +117,14 @@
       (fold1 visit1 body seed))
     (define (visit1 inst seed)
       (let ((seed (f inst seed)))
-        (match inst
+        (match-inst inst
           (((or 'block 'loop) label type insts)
            (visit* insts seed))
           (('if label type consequent alternate)
            (visit* alternate (visit* consequent seed)))
-          (('try label type body catches catch-all)
+          (('try label type body ((tag . catch) ...) catch-all)
            (let ((seed (if catch-all (visit* catch-all seed) seed)))
-             (fold1 visit* catches (visit* body seed))))
+             (fold1 visit* catch (visit* body seed))))
           (('try_delegate label type body handler)
            (visit* body seed))
           (_ seed))))
@@ -212,15 +222,15 @@
     (define (visit-body body types)
       (fold-instructions
        (lambda (inst types)
-         (match inst
+         (match-inst inst
            (((or 'block 'loop 'if 'try 'try_delegate) label type . _)
             (if type
                 (visit-type-use type types)
                 types))
            (((or 'call_indirect 'return_call_indirect) table type)
             (visit-type-use type types))
-           (((or 'call_ref 'return_call_ref) table type)
-            (visit-type-use type types))
+           (((or 'call_ref 'return_call_ref) type)
+            (visit-heap-type type types))
            (('select type ...)
             (fold1 visit-val-type type types))
            (('ref.null type)
@@ -348,7 +358,7 @@
     (define (visit-body body imports)
       (fold-instructions
        (lambda (inst imports)
-         (match inst
+         (match-inst inst
            (((or 'call 'return_call 'ref.func) label)
             (add-imported-func label imports))
            (((or 'table.get 'table.set
@@ -431,7 +441,7 @@
     (define (visit-body body funcs)
       (fold-instructions
        (lambda (inst funcs)
-         (match inst
+         (match-inst inst
            (((or 'call 'return_call 'ref.func) f)
             (add-func f funcs))
            (_ funcs)))
@@ -487,7 +497,7 @@
         (($ <func> id type locals body)
          (fold-instructions
           (lambda (inst tables)
-            (match inst
+            (match-inst inst
               (((or 'table.get 'table.set
                     'table.grow 'table.size 'table.fill)
                 table)
@@ -523,7 +533,7 @@
     (define (visit-body body memories)
       (fold-instructions
        (lambda (inst memories)
-         (match inst
+         (match-inst inst
            (((or 'i32.load 'i64.load 'f32.load 'f64.load
                  'i32.load8_s 'i32.load8_u 'i32.load16_s 'i32.load16_u
                  'i64.load8_s 'i64.load8_u 'i64.load16_s 'i64.load16_u
@@ -575,7 +585,7 @@
     (define (visit-body body globals)
       (fold-instructions
        (lambda (inst globals)
-         (match inst
+         (match-inst inst
            (((or 'global.get 'global.set) global)
             (add-global global globals))
            (_ globals)))
@@ -629,7 +639,7 @@
     (define (visit-body body datas)
       (fold-instructions
        (lambda (inst datas)
-         (match inst
+         (match-inst inst
            (((or 'array.new_data 'array.init_data) type data)
             (add-data data datas))
            (_ datas)))
@@ -668,7 +678,7 @@
     (define (visit-body body tags)
       (fold-instructions
        (lambda (inst tags)
-         (match inst
+         (match-inst inst
            (('try _ _ _ ((tags* . _) ...) _)
             (fold1 add-tag tags* tags))
            (('throw tag)

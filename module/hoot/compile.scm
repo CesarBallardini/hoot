@@ -249,12 +249,16 @@
                             #:load-library load-library))
   (with-hoot-target
    (define cps
-     (%compile tree-il #:env #f #:from 'tree-il #:to 'cps
-               #:optimization-level optimization-level
-               #:warning-level warning-level
-               #:opts (if dump-tree-il?
-                          (cons* #:dump-optimized-tree-il? #t opts)
-                          opts)))
+     ;; Prevent CPS conversion from capturing the current module, as we
+     ;; include no top-level references.
+     (parameterize (((@@ (language tree-il compile-cps) current-topbox-scope) #t))
+       (%compile tree-il #:env #f #:from 'tree-il #:to 'cps
+                 #:optimization-level optimization-level
+                 #:warning-level warning-level
+                 #:opts (cons* #:cps? #t
+                               (if dump-tree-il?
+                                   (cons* #:dump-optimized-tree-il? #t opts)
+                                   opts)))))
    (high-level-cps->wasm cps
                          #:import-abi? import-abi?
                          #:export-abi? export-abi?
