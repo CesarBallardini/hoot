@@ -1,5 +1,5 @@
 ;;; Vectors
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -76,16 +76,16 @@
      '(func (param $src (ref $vector)) (param $start i32) (param $end i32)
             (result (ref eq))
             (local $i0 i32)
-            (local $v0 (ref $raw-scmvector))
+            (local $vec0 (ref $raw-scmvector))
             (local.set $i0 (i32.sub (local.get $end)
                                     (local.get $start)))
-            (local.set $v0 (array.new $raw-scmvector (ref.i31 (i32.const 0))
+            (local.set $vec0 (array.new $raw-scmvector (ref.i31 (i32.const 0))
                                       (local.get $i0)))
             (array.copy $raw-scmvector $raw-scmvector
-                        (local.get $v0) (i32.const 0)
+                        (local.get $vec0) (i32.const 0)
                         (struct.get $vector $vals (local.get $src))
                         (local.get $start) (local.get $i0))
-            (struct.new $mutable-vector (i32.const 0) (local.get $v0)))
+            (struct.new $mutable-vector (i32.const 0) (local.get $vec0)))
      v start end))
 
   (define* (vector-copy! to at from #:optional (start 0) (end (vector-length from)))
