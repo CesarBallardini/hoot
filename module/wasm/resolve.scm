@@ -24,7 +24,6 @@
 
 (define-module (wasm resolve)
   #:use-module (ice-9 match)
-  #:use-module ((srfi srfi-1) #:select (list-index))
   #:use-module (srfi srfi-11)
   #:use-module (wasm types)
   #:export (resolve-wasm))
@@ -380,58 +379,75 @@
             (make-type-use #f (make-func-sig '() (list ret)))))
          (_ (resolve-type-use-as-idx x))))
 
-     (define (resolve-instructions insts locals labels)
-       (define (resolve-i32 x)
-         (if (< x (ash 1 31)) x (- x (ash 1 32))))
-       (define (resolve-i64 x)
-         (if (< x (ash 1 63)) x (- x (ash 1 64))))
-       (define (resolve-label label)
-         (match label
-           ((? exact-integer?) label)
-           (_
-            (or (list-index (lambda (x) (eqv? x label)) labels)
-                (error "unbound label" label labels)))))
+     (define (enumerate-locals params locals)
+       (define table (make-hash-table))
+       (define (visit-params)
+         (let lp ((params params) (idx 0))
+           (match params
+             (() (visit-locals idx))
+             ((($ <param> id _) . params)
+              (when id (hashq-set! table id idx))
+              (lp params (1+ idx))))))
+       (define (visit-locals first-local)
+         (let lp ((locals locals) (idx first-local))
+           (match locals
+             (() resolve-local)
+             ((($ <local> id _) . locals)
+              (when id (hashq-set! table id idx))
+              (lp locals (1+ idx))))))
        (define (resolve-local id)
          (match id
            ((? exact-integer?) id)
            (_
-            (let ((local (list-index
-                          (lambda (local)
-                            (match local
-                              (($ <local> id* _) (eqv? id id*))
-                              (($ <param> id* _) (eqv? id id*))
-                              (_ #f)))
-                          locals)))
-              (unless local
-                (error "unbound local" id locals))
-              local))))
-       (define (resolve1 inst)
+            (or (hashq-ref table id)
+                (error "unbound local" id locals)))))
+       (visit-params))
+
+     (define (resolve-instructions insts resolve-local)
+       (define (resolve-i32 x)
+         (if (< x (ash 1 31)) x (- x (ash 1 32))))
+       (define (resolve-i64 x)
+         (if (< x (ash 1 63)) x (- x (ash 1 64))))
+       (define (resolve* insts labels)
+         (map (lambda (inst) (resolve1 inst labels)) insts))
+       (define (resolve1 inst labels)
+         (define (resolve-label label)
+           (match label
+             ((? exact-integer?) label)
+             (_
+              (let lp ((ls labels) (idx 0))
+                (match ls
+                  (() (error "unbound label" label labels))
+                  ((l . ls)
+                   (if (eq? l label)
+                       idx
+                       (lp ls (1+ idx)))))))))
          (match inst
            ((op . args)
             (match-inst inst
               (((or 'block 'loop) label type body)
                (let ((labels (cons label labels)))
                  `(,op ,label ,(resolve-block-type type)
-                       ,(resolve-instructions body locals labels))))
+                       ,(resolve* body labels))))
               (('if label type consequent alternate)
                (let ((labels (cons label labels)))
                  `(if ,label ,(resolve-block-type type)
-                      ,(resolve-instructions consequent locals labels)
-                      ,(resolve-instructions alternate locals labels))))
+                      ,(resolve* consequent labels)
+                      ,(resolve* alternate labels))))
               (('try label type body catches catch-all)
                (let ((labels (cons label labels)))
                  `(try ,label ,(resolve-block-type type)
-                       ,(resolve-instructions body locals labels)
+                       ,(resolve* body labels)
                        ,(map (match-lambda
                                ((tag . body)
                                 (cons (resolve-tag tag)
-                                      (resolve-instructions body locals labels))))
+                                      (resolve* body labels))))
                              catches)
-                       ,(resolve-instructions catch-all locals labels))))
+                       ,(resolve* catch-all labels))))
               (('try_delegate label type body handler)
                (let ((labels (cons label labels)))
                  `(try_delegate ,label ,(resolve-block-type type)
-                                ,(resolve-instructions body locals labels)
+                                ,(resolve* body labels)
                                 ,(resolve-label handler))))
               (('throw tag) `(,op ,(resolve-tag tag)))
               (((or 'br 'br_if 'rethrow) label)
@@ -444,7 +460,10 @@
                `(call_indirect ,(resolve-table table) ,(resolve-type-use-as-idx type)))
               (((or 'call_ref 'return_call_ref) type)
                `(,op ,(resolve-type type)))
-              (('select types) `(select ,(map resolve-val-type types)))
+              (('select . _)
+               (match args
+                 (() inst)
+                 ((types) `(select ,(map resolve-val-type types)))))
               (((or 'local.get 'local.set 'local.tee) local)
                `(,op ,(resolve-local local)))
               (((or 'global.get 'global.set) global)
@@ -529,7 +548,12 @@
               ;; Not yet implemented: simd mem ops, atomic mem ops.
               (_ inst)))
            ((? symbol? op) (list op))))
-       (map resolve1 insts))
+       (resolve* insts '()))
+
+     (define (resolve-expression insts)
+       (define (no-locals id)
+         (error "no locals in expression" id))
+       (resolve-instructions insts no-locals))
 
      (define (visit-type type)
        (define (resolve-field field)
@@ -609,16 +633,16 @@
          (($ <elem> id mode table type offset init)
           (make-elem id mode (and table (resolve-table table))
                      (resolve-val-type type)
-                     (and offset (resolve-instructions offset '() '()))
+                     (and offset (resolve-expression offset))
                      (map (lambda (init)
-                            (resolve-instructions init '() '()))
+                            (resolve-expression init))
                           init)))))
 
      (define (visit-data data)
        (match data
          (($ <data> id mode mem offset init)
           (make-data id mode (and mem (resolve-memory mem))
-                     (and offset (resolve-instructions offset '() '()))
+                     (and offset (resolve-expression offset))
                      init))))
 
      (define (visit-start start)
@@ -633,17 +657,16 @@
          (($ <func> id type locals body)
           (match (resolve-type-use type)
             ((and type ($ <type-use> idx ($ <func-sig> params _)))
-             (make-func id type (map visit-local locals)
-                        (resolve-instructions body
-                                              (append params locals)
-                                              '())))))))
+             (let ((resolve-locals (enumerate-locals params locals)))
+               (make-func id type (map visit-local locals)
+                          (resolve-instructions body resolve-locals))))))))
 
      (define (visit-table table)
        (match table
          (($ <table> id ($ <table-type> limits type) init)
           (make-table id
                       (make-table-type limits (resolve-val-type type))
-                      (and init (resolve-instructions init '() '()))))))
+                      (and init (resolve-expression init))))))
 
      (define (visit-memory mem) mem)
 
@@ -652,7 +675,7 @@
          (($ <global> id ($ <global-type> mutable? type) init)
           (make-global id
                        (make-global-type mutable? (resolve-val-type type))
-                       (resolve-instructions init '() '())))))
+                       (resolve-expression init)))))
 
      (define (visit-tag tag)
        (match tag
