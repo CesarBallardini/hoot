@@ -205,8 +205,8 @@
             (adjoin-type-uses-from-body
              alternate
              (adjoin-type-use-for-block-type type types))))
-          (('try label type body catches catch-all)
-           (fold1 adjoin-type-uses-from-body (append body catches)
+          (('try label type body ((tag . catches) ...) catch-all)
+           (fold1 adjoin-type-uses-from-body (cons body catches)
                   (adjoin-type-use-for-block-type
                    type
                    (if catch-all
