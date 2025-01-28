@@ -457,6 +457,16 @@
         (match (intmap-ref cps kfun)
           (($ $kfun src meta self ktail kentry)
            src)))
+      (define reprs
+        (compute-var-representations cps #:primcall-raw-representations
+                                     hoot-primcall-raw-representations))
+      (define var-labels
+        (persistent-intmap
+         (intmap-fold (lambda (var repr labels idx)
+                        (values
+                         (intmap-add! labels var (make-symbol "$v" idx))
+                         (1+ idx)))
+                      reprs empty-intmap 0)))
       (define used-vars (compute-used-vars cps))
       (define (var-used? var) (intset-ref used-vars var))
       (define preds (compute-predecessors cps kfun))
@@ -481,7 +491,7 @@
         (if (loop-cont? label)
             `(loop ,(loop-label label) ,void-block-type ,expr)
             expr))
-      (define (var-label var) (make-symbol "$v" var))
+      (define (var-label var) (intmap-ref var-labels var))
       (define (local.get var) `(local.get ,(var-label var)))
       (define (local.set var) `(local.set ,(var-label var)))
       (define (local-arg-label idx) (make-symbol "$arg" idx))
@@ -2654,7 +2664,7 @@
           ('$maybe-string (make-ref-type #t 'string))
           ('$s0 scm-type)
           ('$vu0 (make-ref-type #f '$raw-bytevector))
-          ('$v0 (make-ref-type #f '$raw-scmvector))
+          ('$vec0 (make-ref-type #f '$raw-scmvector))
           (_ #f)))
       (define (add-locals-from-code code)
         (define locals (make-hash-table))
@@ -2687,9 +2697,6 @@
               (lambda (a b)
                 (string<? (match a (($ <local> id) (symbol->string id)))
                           (match b (($ <local> id) (symbol->string id)))))))
-      (define reprs
-        (compute-var-representations cps #:primcall-raw-representations
-                                     hoot-primcall-raw-representations))
       (define locals
         (append
          (add-locals-from-code code)
