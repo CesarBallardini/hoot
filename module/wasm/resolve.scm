@@ -1,5 +1,5 @@
 ;;; WebAssembly resolver
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2025 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
@@ -89,6 +89,16 @@
                       result))
                 '()
                 table))))))
+
+(define-syntax match-inst
+  (syntax-rules (_)
+    ((match-inst inst ((head . tail) . body) ... (_ . default))
+     (match inst
+       ((op . args)
+        (match op
+          (head (match args (tail . body)))
+          ...
+          (_ . default)))))))
 
 (define* (resolve-wasm mod #:key emit-names?)
   (define-values (add-type-id! resolve-type type-name-map) (make-name-store))
@@ -195,7 +205,7 @@
            types)
           (_ (adjoin-type-use x types))))
       (define (adjoin-type-uses-for-inst inst types)
-        (match inst
+        (match-inst inst
           (((or 'block 'loop) label type body)
            (fold1 adjoin-type-uses-for-inst body
                   (adjoin-type-use-for-block-type type types)))
@@ -395,130 +405,131 @@
               (unless local
                 (error "unbound local" id locals))
               local))))
-       (map
-        (match-lambda
-         (((and inst (or 'block 'loop)) label type body)
-          (let ((labels (cons label labels)))
-            `(,inst ,label ,(resolve-block-type type)
-                    ,(resolve-instructions body locals labels))))
-         (('if label type consequent alternate)
-          (let ((labels (cons label labels)))
-            `(if ,label ,(resolve-block-type type)
-                 ,(resolve-instructions consequent locals labels)
-                 ,(resolve-instructions alternate locals labels))))
-         (('try label type body catches catch-all)
-          (let ((labels (cons label labels)))
-            `(try ,label ,(resolve-block-type type)
-                  ,(resolve-instructions body locals labels)
-                  ,(map (match-lambda
-                          ((tag . body)
-                           (cons (resolve-tag tag)
-                                 (resolve-instructions body locals labels))))
-                        catches)
-                  ,(resolve-instructions catch-all locals labels))))
-         (('try_delegate label type body handler)
-          (let ((labels (cons label labels)))
-            `(try_delegate ,label ,(resolve-block-type type)
-                           ,(resolve-instructions body locals labels)
-                           ,(resolve-label handler))))
-         (((and inst 'throw) tag) `(,inst ,(resolve-tag tag)))
-         (((and inst (or 'br 'br_if 'rethrow)) label)
-          `(,inst ,(resolve-label label)))
-         (('br_table targets default)
-          `(br_table ,(map resolve-label targets) ,(resolve-label default)))
-         (((and inst (or 'call 'return_call)) label)
-          `(,inst ,(resolve-func label)))
-         (('call_indirect table type)
-          `(call_indirect ,(resolve-table table) ,(resolve-type-use-as-idx type)))
-         (((and inst (or 'call_ref 'return_call_ref)) type)
-          `(,inst ,(resolve-type type)))
-         (('select types) `(select ,(map resolve-val-type types)))
-         (((and inst (or 'local.get 'local.set 'local.tee)) local)
-          `(,inst ,(resolve-local local)))
-         (((and inst (or 'global.get 'global.set)) global)
-          `(,inst ,(resolve-global global)))
-         (((and inst (or 'table.get 'table.set)) table)
-          `(,inst ,(resolve-table table)))
-         (((and inst (or 'memory.size 'memory.grow)) mem)
-          `(,inst ,(resolve-memory mem)))
-         (((and inst (or 'i32.load 'i64.load 'f32.load 'f64.load
-                         'i32.load8_s 'i32.load8_u 'i32.load16_s 'i32.load16_u
-                         'i64.load8_s 'i64.load8_u 'i64.load16_s 'i64.load16_u
-                         'i64.load32_s 'i64.load32_u
-                         'i32.store 'i64.store 'f32.store 'f64.store
-                         'i32.store8 'i32.store16
-                         'i64.store8 'i64.store16 'i64.store32))
-           mem)
-          `(,inst ,(resolve-memarg mem)))
-         (('i32.const x) `(i32.const ,(resolve-i32 x)))
-         (('i64.const x) `(i64.const ,(resolve-i64 x)))
-         (('ref.null ht) `(ref.null ,(resolve-heap-type ht)))
-         (('ref.func f) `(ref.func ,(record-function-used-as-value
-                                     (resolve-func f))))
+       (define (resolve1 inst)
+         (match inst
+           ((op . args)
+            (match-inst inst
+              (((or 'block 'loop) label type body)
+               (let ((labels (cons label labels)))
+                 `(,op ,label ,(resolve-block-type type)
+                       ,(resolve-instructions body locals labels))))
+              (('if label type consequent alternate)
+               (let ((labels (cons label labels)))
+                 `(if ,label ,(resolve-block-type type)
+                      ,(resolve-instructions consequent locals labels)
+                      ,(resolve-instructions alternate locals labels))))
+              (('try label type body catches catch-all)
+               (let ((labels (cons label labels)))
+                 `(try ,label ,(resolve-block-type type)
+                       ,(resolve-instructions body locals labels)
+                       ,(map (match-lambda
+                               ((tag . body)
+                                (cons (resolve-tag tag)
+                                      (resolve-instructions body locals labels))))
+                             catches)
+                       ,(resolve-instructions catch-all locals labels))))
+              (('try_delegate label type body handler)
+               (let ((labels (cons label labels)))
+                 `(try_delegate ,label ,(resolve-block-type type)
+                                ,(resolve-instructions body locals labels)
+                                ,(resolve-label handler))))
+              (('throw tag) `(,op ,(resolve-tag tag)))
+              (((or 'br 'br_if 'rethrow) label)
+               `(,op ,(resolve-label label)))
+              (('br_table targets default)
+               `(br_table ,(map resolve-label targets) ,(resolve-label default)))
+              (((or 'call 'return_call) label)
+               `(,op ,(resolve-func label)))
+              (('call_indirect table type)
+               `(call_indirect ,(resolve-table table) ,(resolve-type-use-as-idx type)))
+              (((or 'call_ref 'return_call_ref) type)
+               `(,op ,(resolve-type type)))
+              (('select types) `(select ,(map resolve-val-type types)))
+              (((or 'local.get 'local.set 'local.tee) local)
+               `(,op ,(resolve-local local)))
+              (((or 'global.get 'global.set) global)
+               `(,op ,(resolve-global global)))
+              (((or 'table.get 'table.set) table)
+               `(,op ,(resolve-table table)))
+              (((or 'memory.size 'memory.grow) mem)
+               `(,op ,(resolve-memory mem)))
+              (((or 'i32.load 'i64.load 'f32.load 'f64.load
+                    'i32.load8_s 'i32.load8_u 'i32.load16_s 'i32.load16_u
+                    'i64.load8_s 'i64.load8_u 'i64.load16_s 'i64.load16_u
+                    'i64.load32_s 'i64.load32_u
+                    'i32.store 'i64.store 'f32.store 'f64.store
+                    'i32.store8 'i32.store16
+                    'i64.store8 'i64.store16 'i64.store32)
+                mem)
+               `(,op ,(resolve-memarg mem)))
+              (('i32.const x) `(i32.const ,(resolve-i32 x)))
+              (('i64.const x) `(i64.const ,(resolve-i64 x)))
+              (('ref.null ht) `(ref.null ,(resolve-heap-type ht)))
+              (('ref.func f) `(ref.func ,(record-function-used-as-value
+                                          (resolve-func f))))
 
-         ;; GC instructions.
-         (((and inst (or 'ref.test 'ref.cast)) rt)
-          `(,inst ,(resolve-ref-type rt)))
-         (((and inst (or 'br_on_cast 'br_on_cast_fail)) label rt1 rt2)
-          `(,inst ,(resolve-label label)
-                  ,(resolve-ref-type rt1) ,(resolve-ref-type rt2)))
-         (((and inst (or 'struct.get 'struct.get_s 'struct.get_u 'struct.set))
-           type field)
-          `(,inst ,(resolve-type type) ,(resolve-struct-field type field)))
-         (((and inst (or 'struct.new 'struct.new_default)) type)
-          `(,inst ,(resolve-type type)))
-         (((and inst (or 'array.get 'array.get_s 'array.get_u 'array.set)) type)
-          `(,inst ,(resolve-type type)))
-         (('array.new_fixed type len)
-          `(array.new_fixed ,(resolve-type type) ,len))
-         (((and inst (or 'array.new 'array.new_default)) type)
-          `(,inst ,(resolve-type type)))
-         (((and inst (or 'array.new_data 'array.init_data)) type data)
-          `(,inst ,(resolve-type type) ,(resolve-data data)))
-         (((and inst (or 'array.new_elem 'array.init_elem)) type elem)
-          `(,inst ,(resolve-type type) ,(resolve-elem elem)))
-         (('array.fill type)
-          `(array.fill ,(resolve-type type)))
-         (('array.copy dst src)
-          `(array.copy ,(resolve-type dst) ,(resolve-type src)))
+              ;; GC instructions.
+              (((or 'ref.test 'ref.cast) rt)
+               `(,op ,(resolve-ref-type rt)))
+              (((or 'br_on_cast 'br_on_cast_fail) label rt1 rt2)
+               `(,op ,(resolve-label label)
+                     ,(resolve-ref-type rt1) ,(resolve-ref-type rt2)))
+              (((or 'struct.get 'struct.get_s 'struct.get_u 'struct.set)
+                type field)
+               `(,op ,(resolve-type type) ,(resolve-struct-field type field)))
+              (((or 'struct.new 'struct.new_default) type)
+               `(,op ,(resolve-type type)))
+              (((or 'array.get 'array.get_s 'array.get_u 'array.set) type)
+               `(,op ,(resolve-type type)))
+              (('array.new_fixed type len)
+               `(array.new_fixed ,(resolve-type type) ,len))
+              (((or 'array.new 'array.new_default) type)
+               `(,op ,(resolve-type type)))
+              (((or 'array.new_data 'array.init_data) type data)
+               `(,op ,(resolve-type type) ,(resolve-data data)))
+              (((or 'array.new_elem 'array.init_elem) type elem)
+               `(,op ,(resolve-type type) ,(resolve-elem elem)))
+              (('array.fill type)
+               `(array.fill ,(resolve-type type)))
+              (('array.copy dst src)
+               `(array.copy ,(resolve-type dst) ,(resolve-type src)))
 
-         ;; Stringref instructions.
-         (('string.const (? string? str))
-          `(string.const ,(intern-string str)))
-         (((and inst (or 'string.new_utf8 'string.new_lossy_utf8 'string.new_wtf8
-                         'string.new_wtf16
-                         'string.encode_utf8 'string.encode_lossy_utf8
-                         'string.encode_wtf8 'string.encode_wtf16
-                         'stringview_wtf8.encode_utf8
-                         'stringview_wtf8.encode_lossy_utf8
-                         'stringview_wtf8.encode_wtf8
-                         'stringview_wtf16.encode))
-           mem)
-          `(,inst ,(resolve-memarg mem)))
+              ;; Stringref instructions.
+              (('string.const (? string? str))
+               `(string.const ,(intern-string str)))
+              (((or 'string.new_utf8 'string.new_lossy_utf8 'string.new_wtf8
+                    'string.new_wtf16
+                    'string.encode_utf8 'string.encode_lossy_utf8
+                    'string.encode_wtf8 'string.encode_wtf16
+                    'stringview_wtf8.encode_utf8
+                    'stringview_wtf8.encode_lossy_utf8
+                    'stringview_wtf8.encode_wtf8
+                    'stringview_wtf16.encode)
+                mem)
+               `(,op ,(resolve-memarg mem)))
 
-         ;; Misc instructions.
-         (('memory.init data mem)
-          `(memory.init ,(resolve-data data) ,(resolve-memory mem)))
-         (('data.drop data)
-          `(data.drop ,(resolve-data data)))
-         (('memory.copy dst src)
-          `(memory.copy ,(resolve-memory dst) ,(resolve-memory src)))
-         (('memory.fill mem)
-          `(memory.fill ,(resolve-memory mem)))
-         (('table.init table elem)
-          `(table.init ,(resolve-table table) ,(resolve-elem elem)))
-         (('elem.drop elem)
-          `(elem.drop ,(resolve-elem elem)))
-         (('table.copy dst src)
-          `(table.copy ,(resolve-table dst) ,(resolve-table src)))
-         (((and inst (or 'table.grow 'table.size 'table.fill)) table)
-          `(,inst ,(resolve-table table)))
+              ;; Misc instructions.
+              (('memory.init data mem)
+               `(memory.init ,(resolve-data data) ,(resolve-memory mem)))
+              (('data.drop data)
+               `(data.drop ,(resolve-data data)))
+              (('memory.copy dst src)
+               `(memory.copy ,(resolve-memory dst) ,(resolve-memory src)))
+              (('memory.fill mem)
+               `(memory.fill ,(resolve-memory mem)))
+              (('table.init table elem)
+               `(table.init ,(resolve-table table) ,(resolve-elem elem)))
+              (('elem.drop elem)
+               `(elem.drop ,(resolve-elem elem)))
+              (('table.copy dst src)
+               `(table.copy ,(resolve-table dst) ,(resolve-table src)))
+              (((or 'table.grow 'table.size 'table.fill) table)
+               `(,op ,(resolve-table table)))
 
-         ;; Not yet implemented: simd mem ops, atomic mem ops.
-
-         ((? symbol? op) `(,op))
-         (inst inst))
-        insts))
+              ;; Not yet implemented: simd mem ops, atomic mem ops.
+              (_ inst)))
+           ((? symbol? op) (list op))))
+       (map resolve1 insts))
 
      (define (visit-type type)
        (define (resolve-field field)
