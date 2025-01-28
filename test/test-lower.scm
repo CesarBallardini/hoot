@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -58,14 +58,14 @@
   (test-equal '(module
                 (type $wtf8 (array (mut i8)))
                 (type $__start (func))
+                (func $extern-string->wtf8 (import "rt" "string_to_wtf8")
+                      (param $str (ref extern)) (result (ref 0)))
+                (func $wtf8->extern-string (import "rt" "wtf8_to_string")
+                      (param $wtf8 (ref null 0)) (result (ref extern)))
                 (func $string-to-i32-stringref-0 (import "app" "string-to-i32")
                       (param (ref extern)) (result i32))
                 (func $i32-to-string-stringref-1 (import "app" "i32-to-string")
                       (param i32) (result (ref extern)))
-                (func $wtf8->extern-string (import "rt" "wtf8_to_string")
-                      (param $wtf8 (ref null 0)) (result (ref extern)))
-                (func $extern-string->wtf8 (import "rt" "string_to_wtf8")
-                      (param $str (ref extern)) (result (ref 0)))
                 (global $stringref-2 (mut (ref null 0)) (ref.null 0))
                 (global $s0 (mut (ref null 0)) (ref.null 0))
                 (data $stringref-2 #vu8(104 101 121))
@@ -74,17 +74,17 @@
                 (func $string-to-i32 (param (ref 0)) (result i32)
                       (local #f i32)
                       (local.get 0)
+                      (call 1)
                       (call 2)
-                      (call 0)
                       (local.set 1)
                       (local.get 1))
                 (func $i32-to-string (param i32) (result (ref 0))
                       (local #f (ref extern))
                       (local.get 0)
-                      (call 1)
+                      (call 3)
                       (local.set 1)
                       (local.get 1)
-                      (call 3))
+                      (call 0))
                 (func $__start
                       (i32.const 0)
                       (i32.const 3)
