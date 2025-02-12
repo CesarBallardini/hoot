@@ -1399,8 +1399,8 @@ the program output:
 
 @example
 @verbatim
-let hoot = await import("reflect.js");
-let results = hoot.Scheme.load_main("example.wasm", {
+const hoot = await import("./reflect.js");
+const results = await hoot.Scheme.load_main("example.wasm", {
   reflect_wasm_dir: ".",
   user_imports: {
     document: {
