@@ -49,7 +49,7 @@
   (native-inputs
    (list autoconf automake guile-syntax-highlight pkg-config texinfo))
   (inputs
-   (list guile-next-next node))
+   (list guile-next node))
   (synopsis "WebAssembly compiler for Guile Scheme")
   (description "Guile-hoot is an ahead-of-time, whole-program WebAssembly compiler for
 GNU Guile.")
