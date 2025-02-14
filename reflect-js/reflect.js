@@ -256,7 +256,7 @@ class Scheme {
             procedure_to_extern: (obj) => {
                 const proc = this.#to_js(obj);
                 return (...args) => {
-                    return proc.call(...args);
+                    return proc.call(...args)[0];
                 };
             }
         });

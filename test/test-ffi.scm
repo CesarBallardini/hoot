@@ -170,17 +170,13 @@
 
 (test-ffi
  "procedure->extern"
- 1
- (let ((counter 0))
-   (define-foreign callback
-     "host" "callback"
-     (ref null extern) -> none)
-   (callback
+ 13
+ (begin
+   (define-foreign test "host" "test" (ref extern) -> i32)
+   (test
     (procedure->external
-     (lambda () (set! counter (+ counter 1)))))
-   counter)
- `(("host" .
-    (("callback" . ,(lambda (f) (f) *unspecified*))))))
+     (lambda (x) (* x x)))))
+ `(("host" . (("test" . ,(lambda (f) (+ (f 2) (f 3))))))))
 
 (test-ffi
  "define-external-type"

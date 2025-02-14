@@ -854,8 +854,16 @@
         ("debug_str_scm" . ,debug-str-scm)
         ("code_name" . ,code-name)
         ("code_source" . ,code-source)))))
-  (define (procedure->extern obj)
-    (wasm->guile reflector obj))
+  (define (procedure->extern proc)
+    (let ((proc* (wasm->guile reflector proc)))
+      (lambda args
+        (call-with-values (lambda () (apply proc* args))
+          ;; Always return a single value because that's what most
+          ;; other host environments, like JavaScript, support.
+          (case-lambda
+            (() *unspecified*)
+            ((val) val)
+            ((val . rest) val))))))
   (define (call-external proc args)
     (let* ((args* (let lp ((args (wasm->guile reflector args)))
                     (if (null? args)
