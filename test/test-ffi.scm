@@ -197,4 +197,32 @@
  `(("host" .
     (("makeWidget" . ,(lambda () (list 'widget)))))))
 
+(test-ffi
+ "external-function?"
+ #t
+ (begin
+   (define-foreign get-func
+     "host" "getFunc"
+     -> (ref extern))
+   (external-function? (get-func)))
+ `(("host" .
+    (("getFunc" . ,(lambda () cons))))))
+
+(test-ffi
+ "external-function?"
+ #f
+ (external-function? 42)
+ '())
+
+(test-ffi
+ "call-external"
+ 4
+ (begin
+   (define-foreign get-func
+     "host" "getFunc"
+     -> (ref extern))
+   (call-external (get-func) 2))
+ `(("host" .
+    (("getFunc" . ,(lambda () (lambda (x) (* x x))))))))
+
 (test-end* "test-ffi")

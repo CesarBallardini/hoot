@@ -24,6 +24,8 @@
   (export external?
           external-null?
           external-non-null?
+          external-function?
+          call-external
           procedure->external
           define-external-type
           define-foreign)
@@ -75,6 +77,24 @@
                         (i32.const 0)
                         (call $procedure->extern (local.get $f))))
      proc))
+
+  (define (external-function? obj)
+    (and (external? obj)
+         (external-non-null? obj)
+         (%inline-wasm
+          '(func (param $obj (ref extern)) (result (ref eq))
+                 (if (ref eq)
+                     (i32.eqz (call $extern-func? (local.get $obj)))
+                     (then (ref.i31 (i32.const 1)))
+                     (else (ref.i31 (i32.const 17)))))
+          obj)))
+
+  (define (call-external func . args)
+    (check-type func external-function? 'call-external)
+    (%inline-wasm
+     '(func (param $func (ref extern)) (param $args (ref eq)) (result (ref eq))
+            (call $call-extern (local.get $func) (local.get $args)))
+     func args))
 
   ;; We are not using (hoot hashtables) here to avoid a dependency
   ;; cycle.

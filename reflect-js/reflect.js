@@ -241,6 +241,18 @@ class Scheme {
             },
         });
         mod.set_ffi_handler({
+            is_extern_func: (x) => typeof(x) === "function",
+            call_extern: (f, args) => {
+                const jsArgs = [];
+                for(args = this.#to_js(args); !(args instanceof Null); args = this.cdr(args)) {
+                    jsArgs.push(this.car(args));
+                }
+                let result = f(...jsArgs);
+                if(result === undefined || result === null) {
+                    result = new Unspecified();
+                }
+                return this.#to_scm(result);
+            },
             procedure_to_extern: (obj) => {
                 const proc = this.#to_js(obj);
                 return (...args) => {
@@ -869,8 +881,14 @@ class SchemeModule {
             debug_str_scm(x, y) { mod.#debug_handler.debug_str_scm(x, y); },
             code_name(code) { return SchemeModule.#code_name(code); },
             code_source(code) { return SchemeModule.#code_source(code); },
-        }
+        };
         let ffi = {
+            is_extern_func(x) {
+                return mod.#ffi_handler.is_extern_func(x);
+            },
+            call_extern(f, args) {
+                return mod.#ffi_handler.call_extern(f, args);
+            },
             procedure_to_extern(proc) {
                 return mod.#ffi_handler.procedure_to_extern(proc);
             }
