@@ -1,5 +1,5 @@
 ;;; Modules
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -20,20 +20,24 @@
 ;;; Code:
 
 (library (hoot primitives-module)
-  (export boot-primitives-module!)
+  (export initialize-primitives!)
   (import (hoot modules)
           (hoot errors)
           (hoot primitives))
 
   (define (install-primitive-definitions! m)
     (define-syntax-rule (install! prim v)
-      (module-define! m 'prim v #:mutable? #f))
+      (begin
+        (module-define! m 'prim v #:mutable? #f)
+        (module-export! m 'prim)))
     (define-syntax-rule (install/1! prim)
       (install! prim (lambda (a) (prim a))))
     (define-syntax-rule (install/2! prim)
       (install! prim (lambda (a b) (prim a b))))
     (define-syntax-rule (install/3! prim)
       (install! prim (lambda (a b c) (prim a b c))))
+    (define-syntax-rule (install-placeholder! prim)
+      (install! prim (lambda args (error "placeholder definition" 'prim))))
 
     (install/2! %*)
     (install/2! %+)
@@ -79,7 +83,7 @@
     (install/3! %bytevector-u8-set!)
     (install/1! %bytevector?)
     (install/3! %call-with-prompt)
-    ;(install/2! %call-with-values)
+    (install-placeholder! %call-with-values) ; /2
     (install/1! %car)
     (install/1! %cdr)
     (install/1! %ceiling)
@@ -87,7 +91,7 @@
     (install/1! %char?)
     (install/1! %complex?)
     (install/2! %cons)
-    ;(install/3! %dynamic-wind)
+    (install-placeholder! %dynamic-wind) ; /3
     (install/1! %eof-object?)
     (install/2! %eq?)
     (install/2! %eqv?)
@@ -103,9 +107,9 @@
     (install/1! %keyword->symbol)
     (install/1! %keyword?)
     (install/2! %logand)
-    ;(install/2! %logbit?)
+    (install-placeholder! %logbit?) ; /2
     (install/2! %logior)
-    ;(install/1! %lognot)
+    (install-placeholder! %lognot) ; /1
     (install/2! %logtest)
     (install/2! %logxor)
     (install/1! %make-atomic-box)
@@ -128,10 +132,10 @@
     (install/1! %string->utf8)
     (install/1! %string-length)
     (install/2! %string-ref)
-    ;(install/1! %string-utf8-length)
+    (install-placeholder! %string-utf8-length) ; /1
     (install/1! %string?)
-    ;(install/2! %struct-ref)
-    ;(install/3! %struct-set!)
+    (install-placeholder! %struct-ref) ; /2
+    (install-placeholder! %struct-set!) ; /3
     (install/1! %struct-vtable)
     (install/1! %struct?)
     (install/1! %symbol->keyword)
@@ -148,18 +152,16 @@
     (install! apply apply)
 
     ;; TODO:
-    ;(vector . %vector)
-    ;(error . %error)
-    ;(cons* %cons*)
-    ;(the-eof-object . %the-eof-object)
-    ;%inline-wasm, %wasm-import, include-from-path...
-    ;; FIXME: make-struct -> allocate-struct + struct-init!
+    (install-placeholder! %vector)
+    (install-placeholder! %error)
+    (install-placeholder! %cons*)
+    (install-placeholder! %the-eof-object)
+    (install-placeholder! %inline-wasm)
+    (install-placeholder! %wasm-import)
+    (install-placeholder! include-from-path)
+    (install-placeholder! guile:syntax-module-bindings)
     #t)
   
-  (define (boot-primitives-module! mod)
-    (check-type mod module? 'module-local-variable)
-    (define root (resolve-module mod '()))
-    (unless (submodule-ref root '(hoot primitives))
-      (let ((m (submodule-define! root '(hoot primitives))))
-        (install-primitive-definitions! m)))
+  (define (initialize-primitives! mod)
+    (install-primitive-definitions! mod)
     (%values)))

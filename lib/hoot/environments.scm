@@ -1,5 +1,5 @@
 ;;; Modules
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -47,8 +47,12 @@
 
   (define (environment . import-sets)
     (define root (make-empty-module))
-    (boot-core-syntax-modules! root)
-    (boot-primitives-module! root)
+    (define core-syntax (submodule-define! root '(hoot core-syntax)))
+    (define primitives (submodule-define! root '(hoot primitives)))
+    (define expander (submodule-define! root '(hoot expander)))
+    (initialize-core-syntax! core-syntax)
+    (initialize-primitives! primitives)
+    (initialize-expander! expander core-syntax)
     (define (id? x) (symbol? x))
     (define (name-component? x) (id? x))
     (define (version-component? x) (and (exact-integer? x) (not (negative? x))))

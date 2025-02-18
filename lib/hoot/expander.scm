@@ -1,5 +1,5 @@
 ;;; Syntax expander
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;; Copyright (C) 1997-1998,2000-2003,2005-2006,2008-2013,2015-2022,2024
 ;;;   Free Software Foundation, Inc.
 ;;;
@@ -46,7 +46,9 @@
 ;;; Code:
 
 (library (hoot expander)
-  (export (rename macroexpand expand-syntax) boot-core-syntax-modules!)
+  (export (rename macroexpand expand-syntax)
+          initialize-core-syntax!
+          initialize-expander!)
   (import (hoot apply)
           (hoot assoc)
           (hoot core-syntax)
@@ -3257,20 +3259,22 @@ names."
   
   ;; While we boot, our definitions get installed into the (hoot
   ;; core-syntax) module.
-  (define (boot-core-syntax-modules! env)
-    (define root (resolve-module env '()))
-    (unless (submodule-ref root '(hoot core-syntax))
-      (let ((core (submodule-define! root '(hoot core-syntax)))
-            (expander (submodule-define! root '(hoot expander))))
-        (install-core-syntax-definitions! core)
-        (install-derived-syntax-definitions! core)
-        (module-define! expander '$sc-dispatch $sc-dispatch)
-        (module-define! expander 'macroexpand macroexpand)
-        (module-export! expander 'expand-syntax 'macroexpand)
-        (module-define! expander 'memv memv)
-        (for-each (lambda (id)
-                    (module-import! expander core id))
-                  (module-exported-names core))))
+  (define (initialize-core-syntax! mod)
+    (install-core-syntax-definitions! mod)
+    (install-derived-syntax-definitions! mod)
+    (values))
+
+  ;; Until support lands for recording all definitions, fix so that free
+  ;; variable references from syntax-transformer-generated code resolve
+  ;; correctly.
+  (define (initialize-expander! expander core-syntax)
+    (module-define! expander '$sc-dispatch $sc-dispatch)
+    (module-define! expander 'macroexpand macroexpand)
+    (module-export! expander 'expand-syntax 'macroexpand)
+    (module-define! expander 'memv memv)
+    (for-each (lambda (id)
+                (module-import! expander core-syntax id))
+              (module-exported-names core-syntax))
     (values))
 
   ;; The portable macroexpand seeds expand-top's mode m with 'e (for
@@ -3286,7 +3290,6 @@ names."
                         (mode 'e) (eval-syntax-expanders-when '(eval)))
     (arg-check syntax? stx 'macroexpand)
     (arg-check module? env 'macroexpand)
-    (boot-core-syntax-modules! env)
     (parameterize ((expansion-environment env))
       (expand-top-sequence (list stx) null-env top-wrap #f mode
                            eval-syntax-expanders-when
