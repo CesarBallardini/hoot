@@ -1260,6 +1260,10 @@
            (param (ref func))
            (result (ref null string) i32 i32))
 
+     (func $extern-func? (import "ffi" "is_extern_func")
+           (param (ref extern)) (result i32))
+     (func $call-extern (import "ffi" "call_extern")
+           (param (ref extern)) (param (ref eq)) (result (ref eq)))
      (func $procedure->extern (import "ffi" "procedure_to_extern")
            (param (ref eq)) (result (ref extern)))
 

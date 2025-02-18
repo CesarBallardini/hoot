@@ -170,17 +170,13 @@
 
 (test-ffi
  "procedure->extern"
- 1
- (let ((counter 0))
-   (define-foreign callback
-     "host" "callback"
-     (ref null extern) -> none)
-   (callback
+ 13
+ (begin
+   (define-foreign test "host" "test" (ref extern) -> i32)
+   (test
     (procedure->external
-     (lambda () (set! counter (+ counter 1)))))
-   counter)
- `(("host" .
-    (("callback" . ,(lambda (f) (f) *unspecified*))))))
+     (lambda (x) (* x x)))))
+ `(("host" . (("test" . ,(lambda (f) (+ (f 2) (f 3))))))))
 
 (test-ffi
  "define-external-type"
@@ -196,5 +192,33 @@
         (external? (unwrap-widget w))))
  `(("host" .
     (("makeWidget" . ,(lambda () (list 'widget)))))))
+
+(test-ffi
+ "external-function?"
+ #t
+ (begin
+   (define-foreign get-func
+     "host" "getFunc"
+     -> (ref extern))
+   (external-function? (get-func)))
+ `(("host" .
+    (("getFunc" . ,(lambda () cons))))))
+
+(test-ffi
+ "external-function?"
+ #f
+ (external-function? 42)
+ '())
+
+(test-ffi
+ "call-external"
+ 4
+ (begin
+   (define-foreign get-func
+     "host" "getFunc"
+     -> (ref extern))
+   (call-external (get-func) 2))
+ `(("host" .
+    (("getFunc" . ,(lambda () (lambda (x) (* x x))))))))
 
 (test-end* "test-ffi")

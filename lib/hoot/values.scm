@@ -46,24 +46,26 @@
       ((_ head . tail) (%cons head (list . tail)))))
 
   (define-syntax define-values
-    (syntax-rules ()
-      ((_ () expr)
-       (%call-with-values (lambda () expr)
-                          (lambda () (%values))))
-      ((_ (val) expr)
-       (define val
-         (%call-with-values (lambda () expr)
-                            (lambda (x) x))))
-      ((_ (val ...) expr)
-       (begin
-         (define vals
-           (%call-with-values (lambda () expr)
-                              (lambda (val ...) (list val ...))))
-         (define val
-           (let ((x (%car vals)))
-             (set! vals (%cdr vals))
-             x))
-         ...))))
+    (lambda (stx)
+      (syntax-case stx ()
+        ((_ () expr)
+         #'(%call-with-values (lambda () expr)
+                              (lambda () (%values))))
+        ((_ (val) expr)
+         #'(define val
+             (%call-with-values (lambda () expr)
+                                (lambda (x) x))))
+        ((_ (val ...) expr)
+         (with-syntax (((vals) (generate-temporaries '(vals))))
+           #'(begin
+               (define vals
+                 (%call-with-values (lambda () expr)
+                                    (lambda (val ...) (list val ...))))
+               (define val
+                 (let ((x (%car vals)))
+                   (set! vals (%cdr vals))
+                   x))
+               ...))))))
 
   (define-syntax let*-values
     (syntax-rules ()

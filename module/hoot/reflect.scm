@@ -854,11 +854,29 @@
         ("debug_str_scm" . ,debug-str-scm)
         ("code_name" . ,code-name)
         ("code_source" . ,code-source)))))
-  (define (procedure->extern obj)
-    (wasm->guile reflector obj))
+  (define (procedure->extern proc)
+    (let ((proc* (wasm->guile reflector proc)))
+      (lambda args
+        (call-with-values (lambda () (apply proc* args))
+          ;; Always return a single value because that's what most
+          ;; other host environments, like JavaScript, support.
+          (case-lambda
+            (() *unspecified*)
+            ((val) val)
+            ((val . rest) val))))))
+  (define (call-external proc args)
+    (let* ((args* (let lp ((args (wasm->guile reflector args)))
+                    (if (null? args)
+                        '()
+                        (cons (hoot-pair-car args)
+                              (lp (hoot-pair-cdr args))))))
+          (result (apply proc args*)))
+      (guile->wasm reflector result)))
   (define ffi-imports
     `(("ffi" .
-       (("procedure_to_extern" . ,procedure->extern)))))
+       (("is_extern_func" . ,procedure?)
+        ("call_extern" . ,call-external)
+        ("procedure_to_extern" . ,procedure->extern)))))
   (define (make-finalization-registry* proc)
     (let ((registry (make-finalization-registry proc)))
       (hashq-set! *finalization-registries* registry #t)
