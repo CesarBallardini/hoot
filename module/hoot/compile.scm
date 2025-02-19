@@ -172,6 +172,14 @@
   (%library-load-path-extension load-path))
 
 (define* (expand-hoot-library-group group #:key hackable?)
+  "Expand @var{group}.  Work around some of the peculiarities of the
+Hoot compilation environment: rewriting primitives introduced by Guile's
+expander and support the primitives needed to compile
+`cross-compilation-case`.
+
+If @var{hackable?} is true, arrange to residualize syntax transformers
+and emit code to register each definition with the run-time module
+system."
   (define (rewrite-primitive exp make-module-ref)
     (match exp
       (($ <primitive-ref> src name)
@@ -215,7 +223,118 @@
       (_
        (error "unexpected host primitive reference!" src name))))
 
-  (define module-lexicals (make-hash-table))
+  (define root-module-lexical (gensym "root-module"))
+  (define deferred-declarations '())
+  (define (add-module-declaration decl bindings)
+    (if deferred-declarations
+        (begin
+          (set! deferred-declarations (cons decl deferred-declarations))
+          bindings)
+        (cons decl bindings)))
+
+  (define* (group-by key xs #:key (equal? equal?))
+    (let lp ((xs xs) (out '()))
+      (match xs
+        (() out)
+        ((x . xs)
+         (let ((k (key x)))
+           (lp xs
+               (let lp ((out out))
+                 (match out
+                   (() (acons x '() '()))
+                   ((xs . out)
+                    (if (equal? (key (car xs)) k)
+                        (acons x xs out)
+                        (cons xs (lp out))))))))))))
+    
+  (define (hackable-handlers src modname version imports exports
+                             duplicate-handler
+                             make-module-ref make-module-set)
+    (define (make-declare-library module-def-names module-defs-var)
+      (make-call
+       src
+       (make-module-ref #f '(hoot hackable) 'declare-module! #t)
+       (list (make-lexical-ref #f 'root root-module-lexical)
+             (make-const src modname)
+             (make-const src
+                         (map (lambda (imports)
+                                (list
+                                 (import-modname (car imports))
+                                 (map import-imported-name imports)
+                                 (map import-exported-name imports)))
+                              (group-by import-modname imports)))
+             (make-const src module-def-names)
+             (make-lexical-ref src 'defs module-defs-var)
+             (make-const src exports))))
+    (define (make-case-lambda-wrapper name sym mutable?)
+      (define assign-case
+        (and mutable?
+             (let ((v (gensym "new-val")))
+               (make-lambda-case
+                src '(new-val) #f #f #f '() (list v)
+                (make-lexical-set #f name sym
+                                  (make-lexical-ref #f 'new-val v))
+                #f))))
+      (define ref-case
+        (make-lambda-case src '() #f #f #f '() '()
+                          (make-lexical-ref #f name sym)
+                          assign-case))
+      (make-lambda #f '() ref-case))
+    (define (add-root-module bindings)
+      (cons (make-definition
+             'root root-module-lexical
+             (make-call #f
+                        (make-module-ref #f '(hoot hackable) 'boot-module-tree
+                                         #t)
+                        '()))
+            bindings))
+    (define (emit-deferred-module-declarations bindings)
+      (let ((decls deferred-declarations))
+        (set! deferred-declarations #f)
+        (append decls (add-root-module bindings))))
+
+    (define (lift bindings)
+      (cons '() bindings))
+    (define (add-annotated-definition name sym val state)
+      (match state
+        ((defs . bindings)
+         (cons (acons name (make-case-lambda-wrapper name sym #t) defs)
+               (cons (make-definition name sym val) bindings)))))
+    (define (add-annotated-statement exp state)
+      (match state
+        ((defs . bindings)
+         (cons defs (cons (make-statement exp) bindings)))))
+    (define (lower state)
+      (match state
+        ((((def-name . def-var) ...) . bindings)
+         (let lp ((bindings bindings))
+           (match bindings
+             (((? statement? s) . bindings)
+              (cons s (lp bindings)))
+             (_
+              (let* ((mod-vars-sym (gensym "defs"))
+                     (mod-var-names def-name)
+                     (bindings
+                      (cons (make-definition 'mod-vars mod-vars-sym
+                                             (make-primcall src 'list def-var))
+                            bindings)))
+                (add-module-declaration
+                 (make-statement
+                  (make-declare-library mod-var-names mod-vars-sym))
+                 (if (equal? modname '(hoot hackable))
+                     (emit-deferred-module-declarations bindings)
+                     bindings)))))))))
+
+    ;; Two special modules: (hoot primitives), whose definitions aren't
+    ;; actually part of the compilation unit but rather provided by
+    ;; (hoot primitives-module), and (hoot core-syntax), which is part
+    ;; of the compilation unit but which we skip, instead having (hoot
+    ;; expander) fabricate its definitions.
+    (cond
+     ((equal? modname '(hoot core-syntax))
+      (trivial-residualize-handlers))
+     (else
+      (values lift add-annotated-definition add-annotated-statement lower))))
 
   (expand-library-group group
                         #:primitives '(hoot primitives)
@@ -224,7 +343,12 @@
                         #:rewrite-host-primitive rewrite-host-primitive
                         #:call-with-target (lambda (f)
                                              (with-hoot-target (f)))
-                        #:residualize-syntax-transformers? hackable?))
+                        #:residualize-syntax-transformers? hackable?
+                        #:residualize-handlers
+                        (if hackable?
+                            hackable-handlers
+                            (lambda _
+                              (trivial-residualize-handlers)))))
 
 (define* (scheme->sealed-tree-il expr #:key
                                  (imports %default-program-imports)
@@ -242,8 +366,15 @@
       ((? library-group?) expr)
       (_ (parse-library-group `(library-group (import . ,imports) ,expr)
                               #:include-file include-file))))
+  (define (prepare-hackable-compilation-unit group)
+    (concatenate-library-groups (parse-library-group
+                                 '(library-group
+                                   (import (only (hoot hackable)))))
+                                group))
   (define linked
-    (link-library-group group
+    (link-library-group (if hackable?
+                            (prepare-hackable-compilation-unit group)
+                            group)
                         #:load-library load-library
                         #:features features
                         #:allow-dangling-import?
