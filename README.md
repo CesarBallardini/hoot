@@ -251,7 +251,7 @@ guix shell skopeo
 
 If this is your first time using the GitLab registry, you need to
 login.  This requires setting up a [GitLab personal access
-token](https://gitlab.com/-/profile/personal_access_tokens) with
+token](https://gitlab.com/-/user_settings/personal_access_tokens) with
 `read_api` and `write_registry` permissions.  Once you have a token,
 run:
 
