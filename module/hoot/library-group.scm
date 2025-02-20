@@ -29,6 +29,7 @@
   #:export (library-group?
             parse-library
             parse-library-group
+            concatenate-library-groups
             link-library-group
             expand-library-group))
 
@@ -84,11 +85,11 @@
   (body program-body))
 
 (define-record-type <library-group>
-  (make-library-group src libraries program)
+  (make-library-group src libraries programs)
   library-group?
   (src library-group-src)
   (libraries library-group-libraries)
-  (program library-group-program))
+  (programs library-group-programs))
 
 (define imported-library-name
   (match-lambda
@@ -607,7 +608,7 @@ process any includes, collecting the prefix of @code{<library>} forms
 and then parsing the tail @code{<program>}, or @code{#f} if there is no
 program."
     (syntax-case forms ()
-      (() (values (reverse libraries) #f))
+      (() (values (reverse libraries) '()))
       ((form . forms)
        (syntax-case #'form ()
          (#:untrusted
@@ -641,20 +642,22 @@ program."
          ((import import-spec ...)
           (symbolic-match? import)
           (values (reverse libraries)
-                  (make-program #f trusted? forbid-duplicate-bindings
-                                (parse-imports
-                                 (syntax->datum #'(import-spec ...)))
-                                #'forms)))
+                  (list
+                   (make-program #f trusted? forbid-duplicate-bindings
+                                 (parse-imports
+                                  (syntax->datum #'(import-spec ...)))
+                                 #'forms))))
          ((use-modules import-spec ...)
           (symbolic-match? use-modules)
           (values (reverse libraries)
-                  (make-program #f trusted?
-                                (make-guile-duplicate-handler
-                                 %default-guile-duplicate-handlers)
-                                (finish-guile-imports
-                                 (map parse-guile-import #'(import-spec ...))
-                                 #:pure? #f)
-                                #'forms)))))))
+                  (list
+                   (make-program #f trusted?
+                                 (make-guile-duplicate-handler
+                                  %default-guile-duplicate-handlers)
+                                 (finish-guile-imports
+                                  (map parse-guile-import #'(import-spec ...))
+                                  #:pure? #f)
+                                 #'forms))))))))
 
   (syntax-case form ()
     ((library-group form ...)
@@ -662,10 +665,20 @@ program."
      (let ((src (and (syntax? #'library-group)
                      (syntax-sourcev #'library-group))))
        (call-with-values (lambda () (parse #'(form ...) '() #:trusted? #t))
-         (lambda (libraries program)
-           (make-library-group src libraries program)))))
+         (lambda (libraries programs)
+           (make-library-group src libraries programs)))))
     (_
      (error "invalid library-group" form))))
+
+(define (concatenate-library-groups a-group b-group)
+  (match a-group
+    (($ <library-group> a-src a-libraries a-programs)
+     (match b-group
+       (($ <library-group> b-src b-libraries b-programs)
+        (make-library-group
+         (or a-src b-src)
+         (append a-libraries b-libraries)
+         (append a-programs b-programs)))))))
 
 (define* (link-library-group group #:key
                              (load-library (lambda* (name #:key (features '()))
@@ -696,10 +709,12 @@ program."
           (else (error "module not found" name)))))))
 
   (match group
-    (($ <library-group> src libraries program)
+    (($ <library-group> src libraries programs)
      (for-each link-library! libraries)
-     (when program (for-each link-import! (program-isets program)))
-     (make-library-group src (reverse linked) program))))
+     (for-each (lambda (program)
+                 (for-each link-import! (program-isets program)))
+               programs)
+     (make-library-group src (reverse linked) programs))))
 
 (define-record-type <import>
   (make-import modname exported-name imported-name)
@@ -1192,7 +1207,6 @@ expressions from the module to @var{bindings}, as in
 @var{imports} is already parsed, as a list of @code{<import>}.  A new
 module with a fresh name will be defined for the purposes of expanding "
     (match program
-      (#f (cons (make-statement (make-void #f)) bindings))
       (($ <program> src trusted? duplicate-handler isets body)
        (define modname (list (gensym "library-group-program")))
        (define filename (srcv-filename src))
@@ -1278,12 +1292,12 @@ module with a fresh name will be defined for the purposes of expanding "
 
   (define reversed-bindings
     (match group
-      (($ <library-group> src libraries program)
+      (($ <library-group> src libraries programs)
        (ensure-tail-expression
         (resolve-references
-         (program->reversed-bindings
-          program
-          (fold library->reversed-bindings '() libraries)))))))
+         (fold program->reversed-bindings
+               (fold library->reversed-bindings '() libraries)
+               programs))))))
 
   ;; Remove the modules we just expanded from the global module tree.
   (hashq-remove! (module-submodules (resolve-module '(%))) namespace)
