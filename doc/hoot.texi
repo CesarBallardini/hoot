@@ -2431,6 +2431,7 @@ Guile VM.
 * Timers::                      Sleepy fibers.
 * Conditions::                  Send signals between fibers.
 * Promises::                    Integrating fibers with the Wasm host.
+* Streams::                     Stream-based I/O.
 @end menu
 
 @node Fibers example
@@ -2677,6 +2678,35 @@ See the @code{Procedure.call_async} method in @ref{JavaScript
 reflection} and the @code{hoot-apply-async} procedure in
 @ref{Reflection} for more information on asynchronous procedure calls.
 @end deffn
+
+@node Streams
+@subsection Streams
+
+The @code{(fibers streams)} module provides an interface for wrapping
+@url{https://developer.mozilla.org/en-US/docs/Web/API/Streams_API,web
+stream} objects from the host with Scheme ports.
+
+@deffn {Procedure} open-input-stream stream
+Return an input port that reads from @var{stream}, an external
+reference to a stream.
+@end deffn
+
+@deffn {Procedure} open-output-stream stream
+Return an output port that writes to @var{stream}, an external
+reference to a stream.
+@end deffn
+
+@defvr {Variable} standard-input-stream
+An input port that reads from the host's standard input stream.
+@end defvr
+
+@defvr {Variable} standard-output-stream
+An output port that writes to the host's standard output stream.
+@end defvr
+
+@defvr {Variable} standard-error-stream
+An output port that writes to the host's standard error stream.
+@end defvr
 
 @node Finalization
 @section Finalization
