@@ -41,7 +41,23 @@
             read-and-compile
             compile-file
             compile
-            library-load-path-extension))
+            library-load-path-extension
+            available-debug-options
+            default-debug-level))
+
+(define (available-debug-options)
+  '((names 1 "emit WebAssembly name section")
+    (runtime-modules 1 "register all definitions with run-time module system")
+    (mutable-defs 2 "allow all definitions to be updated at run-time")))
+
+(define (level-validator x)
+  (unless (and (exact-integer? x) (<= 0 x 9))
+    (error
+     "bad warning or optimization level: expected integer between 0 and 9"
+     x))
+  x)
+
+(define default-debug-level (make-parameter 0 level-validator))
 
 (define-syntax-rule (with-hoot-target . body)
   (with-target "wasm32-unknown-hoot"
@@ -84,10 +100,19 @@
    ((port-filename port) => include-relative-to-file)
    (else (lambda (filename) (error "port has no file name" port)))))
 
-(define* (hoot-features #:key (import-abi? #f))
-  (let ((features '(r7rs exact-closed ieee-float full-unicode ratios
-                         wasm hoot hoot-1.0)))
-    (cons (if import-abi? 'hoot-aux 'hoot-main) features)))
+(define* (hoot-features #:key (import-abi? #f)
+                        (runtime-modules? #f)
+                        (mutable-module-bindings? #f))
+  (let* ((features '(r7rs exact-closed ieee-float full-unicode ratios
+                         wasm hoot hoot-1.0))
+         (features (cons (if import-abi? 'hoot-aux 'hoot-main) features))
+         (features (if runtime-modules?
+                       (cons 'runtime-modules features)
+                       features))
+         (features (if mutable-module-bindings?
+                       (cons 'mutable-module-bindings features)
+                       features)))
+    features))
 
 (define %default-program-imports '((scheme base)))
 
@@ -171,15 +196,17 @@
 (define* (library-load-path-extension load-path #:key (features '()))
   (%library-load-path-extension load-path))
 
-(define* (expand-hoot-library-group group #:key hackable?)
+(define* (expand-hoot-library-group group #:key
+                                    runtime-modules? mutable-module-bindings?)
   "Expand @var{group}.  Work around some of the peculiarities of the
 Hoot compilation environment: rewriting primitives introduced by Guile's
 expander and support the primitives needed to compile
 `cross-compilation-case`.
 
-If @var{hackable?} is true, arrange to residualize syntax transformers
-and emit code to register each definition with the run-time module
-system."
+If @var{runtime-modules?} is true, arrange to residualize syntax
+transformers and emit code to register each definition with the run-time
+module system.  If @var{mutable-module-bindings?} is true, allow all
+module bindings (private and exported) to be mutated at run-time."
   (define (rewrite-primitive exp make-module-ref)
     (match exp
       (($ <primitive-ref> src name)
@@ -196,6 +223,8 @@ system."
           (make-module-ref src '(hoot syntax-transformers) name #t))
          (($sc-dispatch)
           (make-module-ref src '(hoot expander) name #f))
+         ((error)
+          (make-module-ref src '(hoot errors) name #t))
          (else
           exp)))))
 
@@ -266,15 +295,21 @@ system."
              (make-const src module-def-names)
              (make-lexical-ref src 'defs module-defs-var)
              (make-const src exports))))
-    (define (make-case-lambda-wrapper name sym mutable?)
+    (define (make-case-lambda-wrapper name sym)
       (define assign-case
-        (and mutable?
-             (let ((v (gensym "new-val")))
-               (make-lambda-case
-                src '(new-val) #f #f #f '() (list v)
-                (make-lexical-set #f name sym
-                                  (make-lexical-ref #f 'new-val v))
-                #f))))
+        (let ((v (gensym "new-val")))
+          (make-lambda-case
+           src '(new-val) #f #f #f '() (list v)
+           (if mutable-module-bindings?
+               (make-lexical-set #f name sym
+                                 (make-lexical-ref #f 'new-val v))
+               (make-call
+                #f (make-module-ref src '(hoot errors) 'error #t)
+                (list
+                 (make-const
+                  #f
+                  "run-time module bindings are immutable; recompile with -g2"))))
+           #f)))
       (define ref-case
         (make-lambda-case src '() #f #f #f '() '()
                           (make-lexical-ref #f name sym)
@@ -298,7 +333,7 @@ system."
     (define (add-annotated-definition name sym val state)
       (match state
         ((defs . bindings)
-         (cons (acons name (make-case-lambda-wrapper name sym #t) defs)
+         (cons (acons name (make-case-lambda-wrapper name sym) defs)
                (cons (make-definition name sym val) bindings)))))
     (define (add-annotated-statement exp state)
       (match state
@@ -343,9 +378,9 @@ system."
                         #:rewrite-host-primitive rewrite-host-primitive
                         #:call-with-target (lambda (f)
                                              (with-hoot-target (f)))
-                        #:residualize-syntax-transformers? hackable?
+                        #:residualize-syntax-transformers? runtime-modules?
                         #:residualize-handlers
-                        (if hackable?
+                        (if runtime-modules?
                             hackable-handlers
                             (lambda _
                               (trivial-residualize-handlers)))))
@@ -354,13 +389,18 @@ system."
                                  (imports %default-program-imports)
                                  (import-abi? #f)
                                  (include-file %include-from-path)
-                                 (features
-                                  (hoot-features #:import-abi? import-abi?))
                                  (extend-load-library (lambda (f) f))
                                  (load-library
                                   (extend-load-library
                                    (builtin-module-loader import-abi?)))
-                                 (hackable? #f))
+                                 (runtime-modules? #f)
+                                 (mutable-module-bindings? #f)
+                                 (features
+                                  (hoot-features
+                                   #:import-abi? import-abi?
+                                   #:runtime-modules? runtime-modules?
+                                   #:mutable-module-bindings?
+                                   mutable-module-bindings?)))
   (define group
     (match expr
       ((? library-group?) expr)
@@ -372,7 +412,7 @@ system."
                                    (import (only (hoot hackable)))))
                                 group))
   (define linked
-    (link-library-group (if hackable?
+    (link-library-group (if runtime-modules?
                             (prepare-hackable-compilation-unit group)
                             group)
                         #:load-library load-library
@@ -381,7 +421,10 @@ system."
                         (lambda (name)
                           (equal? name '(hoot primitives)))))
 
-  (expand-hoot-library-group linked #:hackable? hackable?))
+  (expand-hoot-library-group linked
+                             #:runtime-modules? runtime-modules?
+                             #:mutable-module-bindings?
+                             mutable-module-bindings?))
 
 (define* (compile expr #:key
                   (imports %default-program-imports)
@@ -398,16 +441,23 @@ system."
                   (dump-tree-il? #f)
                   (dump-cps? #f)
                   (dump-wasm? #f)
-                  (emit-names? #f)
-                  (hackable? #f)
+                  (debug-level (default-debug-level))
+                  (debug-options '())
                   (opts '()))
+  (define (lookup-debug-option opt)
+    (or (memq opt debug-options)
+        (match (assq opt (available-debug-options))
+          ((_ level help) (<= level debug-level)))))
   (define tree-il
     (scheme->sealed-tree-il expr #:imports imports
                             #:import-abi? import-abi?
                             #:features features
                             #:include-file include-file
                             #:load-library load-library
-                            #:hackable? hackable?))
+                            #:runtime-modules?
+                            (lookup-debug-option 'runtime-modules)
+                            #:mutable-module-bindings?
+                            (lookup-debug-option 'mutable-defs)))
   (with-hoot-target
    (define cps
      ;; Prevent CPS conversion from capturing the current module, as we
@@ -427,7 +477,7 @@ system."
                          #:warning-level warning-level
                          #:dump-cps? dump-cps?
                          #:dump-wasm? dump-wasm?
-                         #:emit-names? emit-names?
+                         #:emit-names? (lookup-debug-option 'names)
                          #:opts opts)))
 
 (define* (read-and-compile port #:key
@@ -444,8 +494,8 @@ system."
                            (dump-tree-il? #f)
                            (dump-cps? #f)
                            (dump-wasm? #f)
-                           (emit-names? #f)
-                           (hackable? #f)
+                           (debug-level (default-debug-level))
+                           (debug-options '())
                            (opts '()))
   (define (name-matches? stx sym)
     (eq? (syntax->datum stx) sym))
@@ -485,8 +535,8 @@ system."
            #:dump-tree-il? dump-tree-il?
            #:dump-cps? dump-cps?
            #:dump-wasm? dump-wasm?
-           #:emit-names? emit-names?
-           #:hackable? hackable?
+           #:debug-level debug-level
+           #:debug-options debug-options
            #:opts opts))
 
 (define* (compile-file input-file #:key
@@ -503,8 +553,8 @@ system."
                        (dump-tree-il? #f)
                        (dump-cps? #f)
                        (dump-wasm? #f)
-                       (emit-names? #f)
-                       (hackable? #f)
+                       (debug-level (default-debug-level))
+                       (debug-options '())
                        (opts '()))
   (call-with-input-file input-file
     (lambda (in)
@@ -520,8 +570,8 @@ system."
                                     #:dump-tree-il? dump-tree-il?
                                     #:dump-cps? dump-cps?
                                     #:dump-wasm? dump-wasm?
-                                    #:emit-names? emit-names?
-                                    #:hackable? hackable?
+                                    #:debug-level debug-level
+                                    #:debug-options debug-options
                                     #:opts opts)))
         (when output-file
           (let ((bytes (assemble-wasm wasm)))

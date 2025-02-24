@@ -98,12 +98,28 @@
                           ((string=? arg "secondary") 'secondary)
                           (else (fail "unexpected `--mode' argument")))
                          result)))
-        (option '("emit-names") #f #f
+        (option '(#\g) #f #t
                 (lambda (opt name arg result)
-		  (alist-cons 'emit-names? #t result)))
-        (option '("hackable") #f #f
-                (lambda (opt name arg result)
-		  (alist-cons 'hackable? #t result)))
+                  (match arg
+                    (#f (acons 'debug-level 1 result))
+                    ((? string->number)
+                     (let ((n (string->number arg)))
+                       (unless (and (exact-integer? n) (<= 0 n 9))
+                         (fail "bad debug level `~a'" n))
+                       (acons 'debug-level n result)))
+                    (_
+                     (let ((arg (string->symbol arg)))
+                       (cond
+                        ((assq arg (available-debug-options))
+                         (acons 'debug-options
+                                (cons arg (assq-ref result 'debug-options))
+                                result))
+                        ((eq? arg 'help)
+                         (show-debug-help)
+                         (exit 0))
+                        (else
+                         (fail "unexpected `-g' argument: ~a; try `-ghelp'"
+                               arg))))))))
         (option '("r7rs") #f #f
 		(lambda (opt name arg result)
 		  (alist-cons 'install-r7rs? #t result)))
@@ -171,6 +187,8 @@ options."
              `((input-files)
 	       (warning-level . ,(default-warning-level))
                (optimization-level . ,(default-optimization-level))
+               (debug-level . ,(default-debug-level))
+               (debug-options . ())
                (warnings unsupported-warning)
                (mode . primary))))
 
@@ -213,6 +231,17 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
   (format #t "`-O1' turns on partial evaluation, and `-O2' and `-O3' turn on~%")
   (format #t "everything.  The default is equivalent to `-O2'.")
   (format #t "~%"))
+
+(define (show-debug-help)
+  (format #t "The available debug options are:~%~%")
+  (for-each (match-lambda
+              ((opt level help)
+               (format #t "  -g~22A ~A~%" opt help)
+               (format #t "                           (included in -g~A)~%" level)))
+            (available-debug-options))
+  (format #t "~%")
+  (format #t "You may also specify debug options as `-g0`, `-g1', or `-g2`.~%")
+  (format #t "Passing `-g` is the same as `-g1'.~%"))
 
 (define (unwind-protect body unwind)
   (call-with-values
@@ -290,9 +319,8 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
          (dump-wasm?      (assoc-ref options 'dump-wasm?))
          (dump-cps?       (assoc-ref options 'dump-cps?))
          (dump-tree-il?   (assoc-ref options 'dump-tree-il?))
-         (hackable?       (assoc-ref options 'hackable?))
-         (emit-names?     (or (assoc-ref options 'emit-names?)
-                              hackable?))
+         (debug-level     (assoc-ref options 'debug-level))
+         (debug-options   (assoc-ref options 'debug-options))
          (compile-opts    `(#:warnings
                             ,(assoc-ref options 'warnings)
                             ,@(append-map
@@ -352,9 +380,10 @@ Compile the Guile source file FILE into a WebAssembly module file.
                        CPS code, before generating WebAssembly
   --dump-wasm          print a debugging representation of the generated
                        WebAssembly code
-  --hackable           optimize output for interactive REPL-driven development
-                       instead of minimal code size
-  --emit-names         emit WebAssembly name section for debugging
+  -g                   residualize additional code and meta-data to allow for
+                       online debugging, e.g. from an interactive REPL
+  -gN, -gOPT           control level and kind of debugging code; use `-ghelp`
+                       for a list of available options
 
 Report bugs to <~A>.~%"
               %guile-bug-report-address)
@@ -387,8 +416,8 @@ Report bugs to <~A>.~%"
                                    #:dump-tree-il? dump-tree-il?
                                    #:dump-cps? dump-cps?
                                    #:dump-wasm? dump-wasm?
-                                   #:hackable? hackable?
-                                   #:emit-names? emit-names?
+                                   #:debug-level debug-level
+                                   #:debug-options debug-options
                                    #:opts compile-opts))))
          (call-with-output-file-as-needed
           (lambda (out)
