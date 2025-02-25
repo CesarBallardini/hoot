@@ -1,4 +1,4 @@
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -477,6 +477,7 @@
     bit-invert!
     bit-position
     bit-set*!
+    bitvector
     bitvector->list
     bitvector-bit-clear?
     bitvector-bit-set?
@@ -490,7 +491,7 @@
     bitvector-flip-all-bits!
     bitvector-position
     bitvector-set-all-bits!
-    bitvector-set-bit!
+    bitvector-set!
     bitvector-set-bits!
     call-with-blocked-asyncs
     call-with-deferred-observers
@@ -816,6 +817,7 @@
     make-struct-layout
     make-struct/no-tail
     make-struct/simple
+    make-symbol
     make-syntax-transformer
     make-thread-local-fluid
     make-typed-array
@@ -1413,10 +1415,9 @@
           assv-ref
           atan
           begin
-          bitvector
           bitvector-length
           bitvector-ref
-          bitvector-set!
+          bitvector-set-bit!
           bitvector?
           boolean?
           bound-identifier=?
@@ -1677,7 +1678,6 @@
           make-regexp
           make-shared-array
           make-string
-          make-symbol
           (rename make-box make-variable)
           make-vector
           make-weak-key-hash-table
