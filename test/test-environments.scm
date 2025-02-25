@@ -22,7 +22,9 @@
                           (hoot environments)
                           (hoot syntax-transformers))
 
-  (parameterize ((default-debug-level 1))
+  (parameterize ((default-debug-level 1)
+                 ;; FIXME: Re-enable when hoot-vm is faster.
+                 (use-hoot-vm? #f))
     (test-call "#t"
                (lambda ()
                  (module? (environment))))

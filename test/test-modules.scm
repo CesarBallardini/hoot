@@ -32,7 +32,9 @@
                (module-define! (submodule-ref mod '(a)) 'foo 42)
                (module-ref m2 'foo #:private? #t)))
 
-  (parameterize ((default-debug-level 1))
+  (parameterize ((default-debug-level 1)
+                 ;; FIXME: Re-enable when hoot-vm is faster.
+                 (use-hoot-vm? #f))
     (test-call "#t"
                (lambda ()
                  (module? (current-module))))))
