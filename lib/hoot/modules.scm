@@ -276,7 +276,8 @@
        (submodule-define!
         (or (hashtable-ref (module-submodules mod) name)
             (let ((sub (make-module #:name (append (module-name mod) (list name))
-                                    #:state 'attached)))
+                                    #:state 'attached
+                                    #:root (module-root mod))))
               (hashtable-set! (module-submodules mod) name sub)
               sub))
         name*))))
