@@ -49,6 +49,10 @@
   '((names 1 "emit WebAssembly name section")
     (runtime-modules 1 "register all definitions with run-time module system")
     (mutable-defs 2 "allow all definitions to be updated at run-time")))
+(define (lookup-debug-option opt debug-options debug-level)
+  (or (memq opt debug-options)
+      (match (assq opt (available-debug-options))
+        ((_ level help) (<= level debug-level)))))
 
 (define (level-validator x)
   (unless (and (exact-integer? x) (<= 0 x 9))
@@ -100,12 +104,19 @@
    ((port-filename port) => include-relative-to-file)
    (else (lambda (filename) (error "port has no file name" port)))))
 
-(define* (hoot-features #:key (import-abi? #f)
-                        (runtime-modules? #f)
-                        (mutable-module-bindings? #f))
-  (let* ((features '(r7rs exact-closed ieee-float full-unicode ratios
-                         wasm hoot hoot-1.0))
-         (features (cons (if import-abi? 'hoot-aux 'hoot-main) features))
+(define base-hoot-features
+  '(r7rs exact-closed ieee-float full-unicode ratios wasm hoot hoot-1.0))
+
+(define* (add-compilation-features features #:key (import-abi? #f)
+                                   (debug-level (default-debug-level))
+                                   (debug-options '()))
+  (define runtime-modules?
+    (and (not import-abi?)
+         (lookup-debug-option 'runtime-modules debug-options debug-level)))
+  (define mutable-module-bindings?
+    (and runtime-modules?
+         (lookup-debug-option 'mutable-defs debug-options debug-level)))
+  (let* ((features (cons (if import-abi? 'hoot-aux 'hoot-main) features))
          (features (if runtime-modules?
                        (cons 'runtime-modules features)
                        features))
@@ -393,14 +404,15 @@ module bindings (private and exported) to be mutated at run-time."
                                  (load-library
                                   (extend-load-library
                                    (builtin-module-loader import-abi?)))
-                                 (runtime-modules? #f)
-                                 (mutable-module-bindings? #f)
-                                 (features
-                                  (hoot-features
-                                   #:import-abi? import-abi?
-                                   #:runtime-modules? runtime-modules?
-                                   #:mutable-module-bindings?
-                                   mutable-module-bindings?)))
+                                 (debug-level (default-debug-level))
+                                 (debug-options '())
+                                 (features base-hoot-features))
+  (define runtime-modules?
+    (and (not import-abi?)
+         (lookup-debug-option 'runtime-modules debug-options debug-level)))
+  (define mutable-module-bindings?
+    (and runtime-modules?
+         (lookup-debug-option 'mutable-defs debug-options debug-level)))
   (define group
     (match expr
       ((? library-group?) expr)
@@ -416,7 +428,11 @@ module bindings (private and exported) to be mutated at run-time."
                             (prepare-hackable-compilation-unit group)
                             group)
                         #:load-library load-library
-                        #:features features
+                        #:features (add-compilation-features
+                                    features
+                                    #:import-abi? import-abi?
+                                    #:debug-level debug-level
+                                    #:debug-options debug-options)
                         #:allow-dangling-import?
                         (lambda (name)
                           (equal? name '(hoot primitives)))))
@@ -431,7 +447,7 @@ module bindings (private and exported) to be mutated at run-time."
                   (import-abi? #f)
                   (export-abi? #t)
                   (include-file %include-from-path)
-                  (features (hoot-features #:import-abi? import-abi?))
+                  (features base-hoot-features)
                   (extend-load-library
                    (library-load-path-extension (hoot-load-path)))
                   (load-library
@@ -444,20 +460,16 @@ module bindings (private and exported) to be mutated at run-time."
                   (debug-level (default-debug-level))
                   (debug-options '())
                   (opts '()))
-  (define (lookup-debug-option opt)
-    (or (memq opt debug-options)
-        (match (assq opt (available-debug-options))
-          ((_ level help) (<= level debug-level)))))
+  (define emit-names?
+    (lookup-debug-option 'names debug-options debug-level))
   (define tree-il
     (scheme->sealed-tree-il expr #:imports imports
                             #:import-abi? import-abi?
                             #:features features
                             #:include-file include-file
                             #:load-library load-library
-                            #:runtime-modules?
-                            (lookup-debug-option 'runtime-modules)
-                            #:mutable-module-bindings?
-                            (lookup-debug-option 'mutable-defs)))
+                            #:debug-level debug-level
+                            #:debug-options debug-options))
   (with-hoot-target
    (define cps
      ;; Prevent CPS conversion from capturing the current module, as we
@@ -477,7 +489,7 @@ module bindings (private and exported) to be mutated at run-time."
                          #:warning-level warning-level
                          #:dump-cps? dump-cps?
                          #:dump-wasm? dump-wasm?
-                         #:emit-names? (lookup-debug-option 'names)
+                         #:emit-names? emit-names?
                          #:opts opts)))
 
 (define* (read-and-compile port #:key
@@ -486,8 +498,7 @@ module bindings (private and exported) to be mutated at run-time."
                            (optimization-level (default-optimization-level))
                            (warning-level (default-warning-level))
                            (include-file (include-relative-to-port port))
-                           (features
-                            (hoot-features #:import-abi? import-abi?))
+                           (features base-hoot-features)
                            (extend-load-library (lambda (f) f))
                            (load-library
                             (extend-load-library (builtin-module-loader import-abi?)))
@@ -514,7 +525,11 @@ module bindings (private and exported) to be mutated at run-time."
       (((library-group . _))
        (symbolic-match? library-group)
        (parse-library-group (car forms) #:include-file include-file
-                            #:features features))
+                            #:features (add-compilation-features
+                                        features
+                                        #:import-abi? import-abi?
+                                        #:debug-level debug-level
+                                        #:debug-options debug-options)))
       (((import . imports) . body)
        (symbolic-match? import)
        (parse-library-group #'(library-group (import . imports) . body)))
@@ -546,7 +561,7 @@ module bindings (private and exported) to be mutated at run-time."
                        (optimization-level (default-optimization-level))
                        (warning-level (default-warning-level))
                        (include-file (include-relative-to-file input-file))
-                       (features (hoot-features #:import-abi? import-abi?))
+                       (features base-hoot-features)
                        (extend-load-library (lambda (f) f))
                        (load-library
                         (extend-load-library (builtin-module-loader import-abi?)))
