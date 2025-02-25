@@ -13,6 +13,7 @@
 ;;; limitations under the License.
 
 (use-modules (srfi srfi-64)
+             ((hoot compile) #:select (default-debug-level))
              (test utils))
 
 (test-begin "test-modules")
@@ -31,10 +32,9 @@
                (module-define! (submodule-ref mod '(a)) 'foo 42)
                (module-ref m2 'foo #:private? #t)))
 
-  ;; Not yet working
-  #;
-  (test-call "#t"
-             (lambda ()
-               (module? (current-module)))))
+  (parameterize ((default-debug-level 1))
+    (test-call "#t"
+               (lambda ()
+                 (module? (current-module))))))
 
 (test-end* "test-modules")

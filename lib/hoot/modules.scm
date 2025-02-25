@@ -38,7 +38,8 @@
           submodule-define!
           resolve-module
           current-module)
-  (import (hoot eq)
+  (import (hoot cond-expand)
+          (hoot eq)
           (hoot errors)
           (hoot exceptions)
           (hoot hashtables)
@@ -304,30 +305,17 @@
         ((current-module)
          #'(current-module current-module))
         ((_ id)
-         (call-with-values (lambda ()
-                             #;(guile:syntax-module-bindings #'id)
-                             (values '() '()))
-           (lambda (local imported)
-             (with-syntax (((lname ...) local)
-                           ((iname ...) imported)
-                           ((_ modname ...) (datum->syntax
-                                             #'id
-                                             (syntax-module #'id))))
-               #`(let* ((bindings (make-eq-hashtable))
-                        (m (make-module #:name '(modname ...)
-                                        #:defs bindings)))
-                   (hashtable-set! bindings 'lname
-                                   (vector (case-lambda
-                                            (() lname)
-                                            ((v) (set! lname v)))
-                                           m
-                                           'lname))
-                   ...
-                   (hashtable-set! bindings 'iname
-                                   (vector (case-lambda
-                                            (() iname)
-                                            ((v) (raise (make-immutable-import-error #f 'iname))))
-                                           m
-                                           'iname))
-                   ...
-                   m)))))))))
+         (let ((modname (datum->syntax
+                         #'id
+                         (match (syntax-module #'id)
+                           ((_ '% namespace . modname) modname)
+                           ((_ . modname) modname)))))
+           #`(let ((root (the-root-module)))
+               (or
+                (and root (submodule-ref root '#,modname))
+                (cond-expand
+                 (runtime-modules
+                  (error "Unexpected error resolving module" '#,modname))
+                 (else
+                  (error
+                   "No run-time module registry; recompile with -g")))))))))))
