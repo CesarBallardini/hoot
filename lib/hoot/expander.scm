@@ -2944,9 +2944,12 @@ names."
             (close-port p)
             (apply values results)))))))
 
-#;
-(define-syntax include
+(define %include
   (lambda (stx)
+    (syntax-violation 'include
+                      "include not supported yet on wasm target"
+                      stx)
+    #;
     (syntax-case stx ()
       ((_ filename)
        (call-with-include-port
@@ -2960,9 +2963,18 @@ names."
                         #'()
                         (cons (datum->syntax #'filename x) (lp))))))))))))
 
-#;
-(define-syntax include-from-path
+(define %include-ci
   (lambda (x)
+    (syntax-violation 'include-ci
+                      "include-ci not supported yet on wasm target"
+                      x)))
+
+(define %include-from-path
+  (lambda (x)
+    (syntax-violation 'include-from-path
+                      "include-from-path not supported yet on wasm target"
+                      x)
+    #;
     (syntax-case x ()
       ((k filename)
        (let ((fn (syntax->datum #'filename)))
@@ -3225,11 +3237,6 @@ names."
     )
 
   (define (install-derived-syntax-definitions! module)
-    ;; Missing:
-    ;; _ ... => else
-    ;; and or quasisyntax unsyntax unsyntax-splicing
-    ;; cond when unless case do
-    ;; include include-ci include-from-path
     (define (install-macro! name val)
       (install-syntax-definition! module 'macro name val)
       (module-export! module name))
@@ -3239,6 +3246,9 @@ names."
     (install-macro! 'define-syntax-rule %define-syntax-rule)
     (install-macro! 'let* %let*)
     (install-macro! 'quasiquote %quasiquote)
+    (install-macro! 'include %include)
+    (install-macro! 'include-ci %include-ci)
+    (install-macro! 'include-from-path %include-from-path)
     (install-macro! 'unquote %unquote)
     (install-macro! 'unquote-splicing %unquote-splicing)
     (install-macro! 'identifier-syntax %identifier-syntax)
