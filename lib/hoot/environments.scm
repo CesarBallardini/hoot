@@ -22,16 +22,15 @@
 (library (hoot environments)
   (export environment)
   (import (hoot assoc)
+          (hoot cond-expand)
           (hoot errors)
           (hoot exceptions)
-          (hoot expander)
           (hoot gensym)
           (hoot lists)
           (hoot modules)
           (hoot not)
           (hoot numbers)
           (hoot pairs)
-          (hoot primitives-module)
           (hoot strings)
           (hoot symbols)
           (hoot syntax)
@@ -46,13 +45,13 @@
     #f)
 
   (define (environment . import-sets)
-    (define root (make-empty-module))
-    (define core-syntax (submodule-define! root '(hoot core-syntax)))
-    (define primitives (submodule-define! root '(hoot primitives)))
-    (define expander (submodule-define! root '(hoot expander)))
-    (initialize-core-syntax! core-syntax)
-    (initialize-primitives! primitives)
-    (initialize-expander! expander core-syntax)
+    (define root (the-root-module))
+    (unless root
+      (cond-expand
+       (runtime-modules
+        (error "No root module even though -gruntime-modules, WTF?"))
+       (else
+        (error "No run-time module registry; recompile with -g"))))
     (define (id? x) (symbol? x))
     (define (name-component? x) (id? x))
     (define (version-component? x) (and (exact-integer? x) (not (negative? x))))
