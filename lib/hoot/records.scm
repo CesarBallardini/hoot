@@ -1,5 +1,5 @@
 ;;; Records
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -31,9 +31,8 @@
           applicable-record-procedure)
   (import (only (hoot primitives)
                 %struct? %make-struct %struct-vtable
-                %struct-ref %struct-set! %eq?
-                guile:make-record-type guile:record-type-parents
-                procedure-property)
+                %struct-ref %struct-set! %eq? %string?
+                guile:make-record-type guile:record-type-parents)
           (hoot cond-expand)
           (hoot apply)
           (hoot pairs)
@@ -43,6 +42,7 @@
           (hoot ports)
           (hoot lists)
           (hoot keywords)
+          (hoot procedures)
           (hoot symbols)
           (hoot syntax)
           (hoot syntax-objects)
@@ -170,7 +170,7 @@
                (#f (lambda (props) props)))
              ((syntax-case uid ()
                 (#f (lambda (props) props))
-                (_ (? string? (syntax->datum uid))
+                (_ (%string? (syntax->datum uid))
                    (lambda (props) (acons 'uid (syntax->datum uid) props))))
               '())))))
         (define id-str (symbol->string (syntax->datum id)))

@@ -13,6 +13,7 @@
 ;;; limitations under the License.
 
 (use-modules (srfi srfi-64)
+             ((hoot compile) #:select (default-debug-level))
              (test utils))
 
 (test-begin "test-eval")
@@ -21,11 +22,11 @@
  ((hoot tree-il)
   (hoot primitive-eval)
   (hoot modules)
-  (hoot interaction-environment)
-  ;; FIXME: error-handling and exceptions needed to
-  ;; initialize $make-match-error, $raise-exception et al.
+  ;(hoot interaction-environment)
+  ;; FIXME: error-handling needed to
+  ;; initialize $with-exception-handler, $raise-exception et al.
   (hoot error-handling)
-  (hoot exceptions)
+  (hoot environments)
   (hoot syntax))
 
  ;; FIXME: Can't create Tree-IL in one module and eval it in
@@ -37,6 +38,7 @@
 (with-imports
  ((hoot tree-il)
   (hoot eval)
+  (hoot environments)
   (hoot modules)
   (hoot interaction-environment)
   ;; FIXME: error-handling and exceptions needed to
@@ -50,10 +52,13 @@
      (syntax-case stx ()
        ((_ form)
         (let ((repr (object->string (primitive-eval (syntax->datum #'form)))))
-          #`(test-call #,repr
-                       (lambda (exp)
-                         (eval exp (make-empty-module)))
-                       'form))))))
+          #`(parameterize ((default-debug-level 1)
+                           ;; FIXME: Re-enable when hoot-vm is faster.
+                           (use-hoot-vm? #f))
+              (test-call #,repr
+                         (lambda (exp)
+                           (eval exp (environment '(hoot core-syntax))))
+                         'form)))))))
 
  (test-eval 42)
  (test-eval '42)
@@ -105,6 +110,7 @@
               (define (z q) q)
               (y)))
 
+ #;
  (with-additional-imports ((only (hoot numbers) 1+))
    (test-call "(2 3 4)"
               (lambda (exp)

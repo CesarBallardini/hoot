@@ -1,5 +1,5 @@
 ;;; Core syntax
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@
           define-syntax let-syntax letrec-syntax
           syntax-rules syntax-error define-syntax-rule
           syntax-case syntax quasisyntax unsyntax unsyntax-splicing
-          with-syntax identifier-syntax
+          quote-syntax with-syntax identifier-syntax
           include include-ci include-from-path)
   (import (hoot primitives)))
 

@@ -1,5 +1,5 @@
 ;;; Modules
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -22,16 +22,15 @@
 (library (hoot environments)
   (export environment)
   (import (hoot assoc)
+          (hoot cond-expand)
           (hoot errors)
           (hoot exceptions)
-          (hoot expander)
           (hoot gensym)
           (hoot lists)
           (hoot modules)
           (hoot not)
           (hoot numbers)
           (hoot pairs)
-          (hoot primitives-module)
           (hoot strings)
           (hoot symbols)
           (hoot syntax)
@@ -46,9 +45,13 @@
     #f)
 
   (define (environment . import-sets)
-    (define root (make-empty-module))
-    (boot-core-syntax-modules! root)
-    (boot-primitives-module! root)
+    (define root (the-root-module))
+    (unless root
+      (cond-expand
+       (runtime-modules
+        (error "No root module even though -gruntime-modules, WTF?"))
+       (else
+        (error "No run-time module registry; recompile with -g"))))
     (define (id? x) (symbol? x))
     (define (name-component? x) (id? x))
     (define (version-component? x) (and (exact-integer? x) (not (negative? x))))

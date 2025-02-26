@@ -24,11 +24,11 @@
              (gnu packages version-control))
 
 (define guile-next-next
-  (let ((commit "3b76a30e3ca1f0b7ee7944836c2fc5660596b3bd")
+  (let ((commit "c8a169d38825d5a21da5392b355ca5fc9f33fa55")
         (revision "1"))
     (package
      (inherit guile-next)
-     (version (git-version "3.0.9" revision commit))
+     (version (git-version "3.0.10" revision commit))
      (source
       (origin
        (method git-fetch)
@@ -37,7 +37,7 @@
              (commit commit)))
        (file-name (git-file-name "guile" version))
        (sha256
-        (base32 "1cgyjz1x8zpfhsw8gsqkak1lnmi780gps6874ks0bi8dwk0lwx6f")))))))
+        (base32 "01gqf6c9rnr5l8qralfwq23xmfxbnim1kqppgrd2l42pak3rm9c2")))))))
 
 (package
   (name "guile-hoot")
@@ -49,7 +49,7 @@
   (native-inputs
    (list autoconf automake guile-syntax-highlight pkg-config texinfo))
   (inputs
-   (list guile-next node))
+   (list guile-next-next node))
   (synopsis "WebAssembly compiler for Guile Scheme")
   (description "Guile-hoot is an ahead-of-time, whole-program WebAssembly compiler for
 GNU Guile.")

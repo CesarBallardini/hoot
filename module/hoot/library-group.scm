@@ -26,11 +26,19 @@
   #:use-module ((srfi srfi-1) #:select (append-map partition fold fold-right))
   #:use-module (srfi srfi-9)
   #:use-module ((system syntax internal) #:select (syntax? syntax-sourcev))
-  #:export (library-group?
+  #:export (import?
+            import-modname
+            import-exported-name
+            import-imported-name
+            library-group?
             parse-library
             parse-library-group
+            concatenate-library-groups
             link-library-group
-            expand-library-group))
+            expand-library-group
+            make-statement statement?
+            make-definition
+            trivial-residualize-handlers))
 
 (define-record-type <iset-library>
   (make-iset-library name version)
@@ -84,11 +92,11 @@
   (body program-body))
 
 (define-record-type <library-group>
-  (make-library-group src libraries program)
+  (make-library-group src libraries programs)
   library-group?
   (src library-group-src)
   (libraries library-group-libraries)
-  (program library-group-program))
+  (programs library-group-programs))
 
 (define imported-library-name
   (match-lambda
@@ -607,7 +615,7 @@ process any includes, collecting the prefix of @code{<library>} forms
 and then parsing the tail @code{<program>}, or @code{#f} if there is no
 program."
     (syntax-case forms ()
-      (() (values (reverse libraries) #f))
+      (() (values (reverse libraries) '()))
       ((form . forms)
        (syntax-case #'form ()
          (#:untrusted
@@ -641,20 +649,22 @@ program."
          ((import import-spec ...)
           (symbolic-match? import)
           (values (reverse libraries)
-                  (make-program #f trusted? forbid-duplicate-bindings
-                                (parse-imports
-                                 (syntax->datum #'(import-spec ...)))
-                                #'forms)))
+                  (list
+                   (make-program #f trusted? forbid-duplicate-bindings
+                                 (parse-imports
+                                  (syntax->datum #'(import-spec ...)))
+                                 #'forms))))
          ((use-modules import-spec ...)
           (symbolic-match? use-modules)
           (values (reverse libraries)
-                  (make-program #f trusted?
-                                (make-guile-duplicate-handler
-                                 %default-guile-duplicate-handlers)
-                                (finish-guile-imports
-                                 (map parse-guile-import #'(import-spec ...))
-                                 #:pure? #f)
-                                #'forms)))))))
+                  (list
+                   (make-program #f trusted?
+                                 (make-guile-duplicate-handler
+                                  %default-guile-duplicate-handlers)
+                                 (finish-guile-imports
+                                  (map parse-guile-import #'(import-spec ...))
+                                  #:pure? #f)
+                                 #'forms))))))))
 
   (syntax-case form ()
     ((library-group form ...)
@@ -662,10 +672,20 @@ program."
      (let ((src (and (syntax? #'library-group)
                      (syntax-sourcev #'library-group))))
        (call-with-values (lambda () (parse #'(form ...) '() #:trusted? #t))
-         (lambda (libraries program)
-           (make-library-group src libraries program)))))
+         (lambda (libraries programs)
+           (make-library-group src libraries programs)))))
     (_
      (error "invalid library-group" form))))
+
+(define (concatenate-library-groups a-group b-group)
+  (match a-group
+    (($ <library-group> a-src a-libraries a-programs)
+     (match b-group
+       (($ <library-group> b-src b-libraries b-programs)
+        (make-library-group
+         (or a-src b-src)
+         (append a-libraries b-libraries)
+         (append a-programs b-programs)))))))
 
 (define* (link-library-group group #:key
                              (load-library (lambda* (name #:key (features '()))
@@ -696,17 +716,19 @@ program."
           (else (error "module not found" name)))))))
 
   (match group
-    (($ <library-group> src libraries program)
+    (($ <library-group> src libraries programs)
      (for-each link-library! libraries)
-     (when program (for-each link-import! (program-isets program)))
-     (make-library-group src (reverse linked) program))))
+     (for-each (lambda (program)
+                 (for-each link-import! (program-isets program)))
+               programs)
+     (make-library-group src (reverse linked) programs))))
 
 (define-record-type <import>
   (make-import modname exported-name imported-name)
   import?
   (modname import-modname)
-  (exported-name exported-name)
-  (imported-name imported-name))
+  (exported-name import-exported-name)
+  (imported-name import-imported-name))
 
 (define-record-type <lexical>
   (make-lexical sym)
@@ -718,12 +740,18 @@ program."
   primitive?
   (name primitive-name))
 
+(define-record-type <host-primitive>
+  (make-host-primitive name)
+  host-primitive?
+  (name host-primitive-name))
+
 (define-record-type <expand-time-value>
   (make-expand-time-value)
   expand-time-value?)
 
 ;; <value> := <lexical>
 ;;          | <primitive>
+;;          | <host-primitive>
 ;;          | <expand-time-value>
 (define-record-type <module-definitions>
   (make-module-definitions private public)
@@ -755,32 +783,51 @@ program."
   (hashq-ref (@@ (language tree-il primitives) *interesting-primitive-vars*)
              box))
 
-(define (expand-library call-with-target mod form)
+(define* (expand-library call-with-target mod form
+                         #:key (residualize-syntax-transformers? #f))
   "Expand the syntax object @var{form} in the module @var{mod}.
 
 The term will be expanded twice: once to create the expand-time module,
 which will then be evaluated directly, and once to residualize a Tree-IL
 term for the compilation unit.
 
-Syntax transformers (macros) will be evaluated at expansion-time, and
-not residualized into the compilation unit."
+Syntax transformers (macros) will be evaluated at expansion-time.  By
+default, they are not residualized into the compilation unit."
   (save-module-excursion
    (lambda ()
      (set-current-module mod)
      (primitive-eval (macroexpand form 'e '(compile eval)))
      (call-with-target
-      (lambda () (macroexpand form 'c '()))))))
+      (lambda ()
+        (macroexpand form 'c (if residualize-syntax-transformers?
+                                 '(load)
+                                 '())))))))
 
-(define (expand-program call-with-target mod form)
+(define* (expand-program call-with-target mod form
+                         #:key (residualize-syntax-transformers? #f))
   "Expand the syntax object @var{form} in the module @var{mod}.
 
-Syntax transformers (macros) will be evaluated at expansion-time, and
-not residualized into the compilation unit."
+Syntax transformers (macros) will be evaluated at expansion-time.  By
+default, they are not residualized into the compilation unit."
   (save-module-excursion
    (lambda ()
      (set-current-module mod)
      (call-with-target
-      (lambda () (macroexpand form 'c '(compile)))))))
+      (lambda ()
+        (macroexpand form 'c (if residualize-syntax-transformers?
+                                 '(load compile)
+                                 '(compile))))))))
+
+(define (trivial-residualize-handlers)
+  (define (lift state)
+    state)
+  (define (add-definition name sym val state)
+    (cons (make-definition name sym val) state))
+  (define (add-statement exp state)
+    (cons (make-statement exp) state))
+  (define (lower state)
+    state)
+  (values lift add-definition add-statement lower))
 
 (define* (expand-library-group group #:key
                                (call-with-target (lambda (f) (f)))
@@ -789,8 +836,16 @@ not residualized into the compilation unit."
                                (rewrite-host-reference
                                 (lambda (exp make-module-ref)
                                   (error "unknown host reference" exp)))
+                               (rewrite-host-primitive
+                                (lambda (src name make-module-ref)
+                                  (error
+                                   "reference to host primitive in generated code"
+                                   src name)))
+                               (residualize-handlers
+                                (lambda _ (trivial-residualize-handlers)))
                                (missing-library (lambda (modname) #f))
-                               (primitives #f))
+                               (primitives #f)
+                               (residualize-syntax-transformers? #f))
   "Take a @code{<library-group>} record and expand it to a big
 @code{letrec*}.
 The libraries in the group are expanded one-by-one.  Expanding a library
@@ -821,7 +876,7 @@ tail position."
     (or (hash-ref module-definitions modname)
         (begin
           (missing-library modname)
-          (error "unknown module modname"))))
+          (error "unknown module" modname))))
 
   (define (add-definition! defs name public? duplicate-handler value)
     (match defs
@@ -847,7 +902,7 @@ tail position."
        (lambda (name box)
          (add-definition! defs name #t #f
                           (match (primitive-for-variable box)
-                            (#f (make-expand-time-value))
+                            (#f (make-host-primitive name))
                             (name (make-primitive name)))))
        (resolve-interface primitives))))
 
@@ -888,7 +943,7 @@ tail position."
            (define (id<? a b)
              (string<? (symbol->string a) (symbol->string b)))
            (define (import<? a b)
-             (id<? (exported-name a) (exported-name b)))
+             (id<? (import-exported-name a) (import-exported-name b)))
            (sort (hash-map->list (lambda (name binding)
                                    (make-import modname name name))
                                  exports)
@@ -916,6 +971,11 @@ tail position."
        (unless (equal? modname primitives)
          (error "unexpected modname" modname))
        modname)))
+
+  (define (make-namespaced-module-ref src mod name public?)
+    (make-module-ref src (annotate-modname mod) name public?))
+  (define (make-namespaced-module-set src mod name public? val)
+    (make-module-set src (annotate-modname mod) name public? val))
 
   (define (make-expand-time-module modname filename version imports exports
                                    duplicate-handler)
@@ -971,8 +1031,14 @@ definitions.  The module may import other host libraries."
       #:re-exports module-re-export-decls
       #:declarative? #t))
 
-  (define (tree-il->reversed-bindings exp modname imports exports bindings
-                                      duplicate-handler)
+  (define (tree-il-for-each f exp)
+    (define fold (make-tree-il-folder))
+    (fold exp (lambda (exp) (values)) f))
+
+  (define (tree-il->reversed-bindings exp modname imports exports
+                                      duplicate-handler
+                                      add-definition add-statement
+                                      bindings)
     "Given the expanded library @var{exp}, as a Tree-IL node, transform it to
 a sequence of definitions and expressions, as @code{<binding>} nodes.
 Rewrite references to other top-level bindings to refer to primitive
@@ -994,10 +1060,6 @@ procedure is called to resolve issues of duplicate definitions."
                    (value (add-definition! defs imported #f duplicate-handler
                                            value)))))
               imports)
-
-    (define (tree-il-for-each f exp)
-      (define fold (make-tree-il-folder))
-      (fold exp (lambda (exp) (values)) f))
 
     ;; Prohibit set! to imports.  Check module on expanded toplevel defs
     ;; and uses.
@@ -1038,21 +1100,6 @@ procedure is called to resolve issues of duplicate definitions."
                          (unless (lookup-definition defs name #f)
                            (error "unbound top-level" src name))
                          (values))
-                        (($ <module-ref> src mod name public?)
-                         (unless (or (host-modname? mod)
-                                     (let ((defs (lookup-module-definitions
-                                                  (strip-modname mod))))
-                                       (lookup-definition defs name public?)))
-                           (error "unbound macro-introduced top-level for module"
-                                  src (strip-modname mod) name))
-                         (values))
-                        (($ <module-set> src mod name public? val)
-                         (unless (let ((defs (lookup-module-definitions
-                                              (strip-modname mod))))
-                                   (lookup-definition defs name public?))
-                           (error "unbound macro-introduced top-level for module"
-                                  src (strip-modname mod) name))
-                         (values))
                         (_ (values)))
                       exp)
 
@@ -1072,45 +1119,32 @@ procedure is called to resolve issues of duplicate definitions."
                    (val (add-definition! defs exported #t duplicate-handler val)))))
               exports)
 
-    ;; Resolve references to local definitions and residualized
-    ;; module-private definitions to lexical-ref or primitive-ref.
-    (define (visit-expr exp)
+    ;; Resolve references to local definitions to lexical-ref or
+    ;; primitive-ref.
+    (define (rewrite-toplevels exp)
       (post-order
-       (lambda (exp)
-         (match exp
-           (($ <toplevel-ref> src mod name)
-            (match (lookup-definition defs name #f)
-              (($ <lexical> sym) (make-lexical-ref src name sym))
-              (($ <primitive> name) (make-primitive-ref src name))
-              (($ <expand-time-value>)
-               (error "reference to expansion-time value in generated code"
-                      src modname name))))
-           (($ <toplevel-set> src mod name val)
-            (match (lookup-definition defs name #f)
-              (($ <lexical> sym) (make-lexical-set src name sym val))
-              (($ <expand-time-value>)
-               (error "reference to expansion-time value in generated code"
-                      src modname name))))
-           (($ <module-ref> src mod name public?)
-            (let ((defs (lookup-module-definitions (strip-modname mod))))
-              (match (lookup-definition defs name public?)
-                (($ <lexical> sym) (make-lexical-ref src name sym))
-                (($ <primitive> name) (make-primitive-ref src name))
-                (($ <expand-time-value>)
-                 (error "reference to expansion-time value in generated code"
-                        src mod name)))))
-           (($ <module-set> src mod name public? val)
-            (let ((defs (lookup-module-definitions (strip-modname mod))))
-              (match (lookup-definition defs name public?)
-                (($ <lexical> sym) (make-lexical-set src name sym val))
-                (($ <expand-time-value>)
-                 (error "reference to expansion-time value in generated code"
-                        src mod name)))))
-           (($ <toplevel-define>)
-            (error "unexpected nested toplevel define" exp))
-           (($ <call> src ($ <primitive-ref> _ name) args)
-            (expand-primcall (make-primcall src name args)))
-           (_ exp)))
+       (match-lambda
+         (($ <toplevel-ref> src mod name)
+          (match (lookup-definition defs name #f)
+            (($ <lexical> sym) (make-lexical-ref src name sym))
+            (($ <primitive> name) (make-primitive-ref src name))
+            (($ <host-primitive> name)
+             (rewrite-host-primitive src name
+                                     make-namespaced-module-ref))
+            (($ <expand-time-value>)
+             (error "reference to expansion-time value in generated code"
+                    src modname name))))
+         (($ <toplevel-set> src mod name val)
+          (match (lookup-definition defs name #f)
+            (($ <lexical> sym) (make-lexical-set src name sym val))
+            (($ <host-primitive> name)
+             (error "assignment to host primitive" name))
+            (($ <expand-time-value>)
+             (error "reference to expansion-time value in generated code"
+                    src modname name))))
+         (($ <toplevel-define> src mod name val)
+          (error "nested toplevel-define" src mod name val))
+         (exp exp))
        exp))
 
     ;; Walk the chain of <seq> and <toplevel-define> to extract
@@ -1120,14 +1154,14 @@ procedure is called to resolve issues of duplicate definitions."
         (($ <toplevel-define> src mod name val)
          (match (lookup-definition defs name #f)
            (($ <lexical> sym)
-            (cons (make-definition name sym (visit-expr val))
-                  bindings))))
+            (add-definition name sym (rewrite-toplevels val)
+                            bindings))))
 
         (($ <seq> src head tail)
          (visit-top-level tail (visit-top-level head bindings)))
 
         ;; Could fold in let and letrec* bindings.  Dunno.
-        (_ (cons (make-statement (visit-expr exp)) bindings))))
+        (_ (add-statement (rewrite-toplevels exp) bindings))))
 
     (define (patch-primitives exp)
       ;; Fix up two kinds of anamolies in expanded code:
@@ -1139,8 +1173,6 @@ procedure is called to resolve issues of duplicate definitions."
       ;;   2. Reference to top-level host bindings in the expander
       ;;      itself, as in #'(list->vector foo).  This happens a lot in
       ;;      Guile's expander.
-      (define (make-namespaced-module-ref src mod name public?)
-        (make-module-ref src (annotate-modname mod) name public?))
       (define (patch exp)
         (match exp
           (($ <primitive-ref> src name)
@@ -1173,42 +1205,116 @@ procedure is called to resolve issues of duplicate definitions."
       (#f #f)
       (#(filename line column) filename)))
 
+  (define (module->reversed-bindings src modname version imports exports
+                                     duplicate-handler body expand)
+    (define filename (srcv-filename src))
+    (define ctmod
+      (make-expand-time-module modname filename version imports exports
+                               duplicate-handler))
+    (define expanded
+      (expand call-with-target ctmod #`(begin . #,body)
+                      #:residualize-syntax-transformers?
+                      residualize-syntax-transformers?))
+    (define-values (lift add-statement add-definition lower)
+      (residualize-handlers src modname version
+                            imports exports duplicate-handler
+                            make-namespaced-module-ref
+                            make-namespaced-module-set))
+    (lower
+     (tree-il->reversed-bindings expanded modname imports exports
+                                 duplicate-handler
+                                 add-statement add-definition
+                                 (lift '()))))
+
   (define (library->reversed-bindings library bindings)
     "Given the R6RS library @var{form}, as a syntax object, parse out the
 imports and exports, create a compile-time module, and expand the body
-of the library within that module.  Add the residual definitions and
-expressions from the module to @var{bindings}, as in
-@code{tree-il->reversed-bindings}."
+of the library within that module.  Collect residual definitions and
+statements into a reversed list."
     (match library
       (($ <library> src modname version trusted? duplicate-handler exports
-                    isets body)
-       (define filename (srcv-filename src))
+          isets body)
        (define imports (parse-isets isets trusted?))
-       (define ctmod
-         (make-expand-time-module modname filename version imports exports
-                                  duplicate-handler))
-       (define expanded
-         (expand-library call-with-target ctmod #`(begin . #,body)))
-       (tree-il->reversed-bindings expanded modname imports exports
-                                   bindings duplicate-handler))))
+       (append (module->reversed-bindings src modname version imports exports
+                                          duplicate-handler body
+                                          expand-library)
+               bindings))))
 
   (define (program->reversed-bindings program bindings)
-    "Same as @code{r6rs-library->reversed-bindings}, but for a program.
+    "Same as @code{library->reversed-bindings}, but for a program.
 @var{imports} is already parsed, as a list of @code{<import>}.  A new
-module with a fresh name will be defined for the purposes of expanding "
+module with a fresh name will be defined for the purposes of expanding"
     (match program
-      (#f (cons (make-statement (make-void #f)) bindings))
       (($ <program> src trusted? duplicate-handler isets body)
        (define modname (list (gensym "library-group-program")))
-       (define filename (srcv-filename src))
        (define imports (parse-isets isets trusted?))
-       (define ctmod
-         (make-expand-time-module modname filename '() imports '()
-                                  duplicate-handler))
-       (define expanded
-         (expand-program call-with-target ctmod #`(begin . #,body)))
-       (tree-il->reversed-bindings expanded modname imports '() bindings
-                                   duplicate-handler))))
+       (append (module->reversed-bindings src modname '() imports '()
+                                          duplicate-handler body
+                                          expand-program)
+               bindings))))
+
+  (define (resolve-references bindings)
+    (define (resolve exp)
+      ;; Check for unbound top-levels.
+      (tree-il-for-each
+       (match-lambda
+         (($ <module-ref> src mod name public?)
+          (unless (or (host-modname? mod)
+                      (let ((defs (lookup-module-definitions
+                                   (strip-modname mod))))
+                        (lookup-definition defs name public?)))
+            (error "unbound macro-introduced top-level for module"
+                   src (strip-modname mod) name))
+          (values))
+         (($ <module-set> src mod name public? val)
+          (unless (let ((defs (lookup-module-definitions
+                               (strip-modname mod))))
+                    (lookup-definition defs name public?))
+            (error "unbound macro-introduced top-level for module"
+                   src (strip-modname mod) name))
+          (values))
+         (_ (values)))
+       exp)
+
+      ;; Resolve explicit cross-module references to lexical-ref or
+      ;; primitive-ref.  Do this now instead of while processing modules
+      ;; one by one to allow for cyclical references introduced by the
+      ;; expander.
+      (define (resolve-one exp)
+        (match exp
+          (($ <module-ref> src mod name public?)
+           (let ((defs (lookup-module-definitions (strip-modname mod))))
+             (match (lookup-definition defs name public?)
+               (($ <lexical> sym) (make-lexical-ref src name sym))
+               (($ <primitive> name) (make-primitive-ref src name))
+               (($ <host-primitive> name)
+                (resolve-one
+                 (rewrite-host-primitive src name
+                                         make-namespaced-module-ref)))
+               (($ <expand-time-value>)
+                (error "reference to expansion-time value in generated code"
+                       src mod name)))))
+          (($ <module-set> src mod name public? val)
+           (let ((defs (lookup-module-definitions (strip-modname mod))))
+             (match (lookup-definition defs name public?)
+               (($ <lexical> sym) (make-lexical-set src name sym val))
+               (($ <expand-time-value>)
+                (error "reference to expansion-time value in generated code"
+                       src mod name)))))
+          ((or ($ <toplevel-ref>) ($ <toplevel-set>) ($ <toplevel-define>))
+           (error "unexpected toplevel" exp))
+          (($ <call> src ($ <primitive-ref> _ name) args)
+           (expand-primcall (make-primcall src name args)))
+          (_ exp)))
+
+      (post-order resolve-one exp))
+
+    (map (match-lambda
+           (($ <statement> exp)
+            (make-statement (resolve exp)))
+           (($ <definition> name sym exp)
+            (make-definition name sym (resolve exp))))
+         bindings))
 
   (define (ensure-tail-expression reversed-bindings)
     (match reversed-bindings
@@ -1218,11 +1324,12 @@ module with a fresh name will be defined for the purposes of expanding "
 
   (define reversed-bindings
     (match group
-      (($ <library-group> src libraries program)
+      (($ <library-group> src libraries programs)
        (ensure-tail-expression
-        (program->reversed-bindings
-         program
-         (fold library->reversed-bindings '() libraries))))))
+        (resolve-references
+         (fold program->reversed-bindings
+               (fold library->reversed-bindings '() libraries)
+               programs))))))
 
   ;; Remove the modules we just expanded from the global module tree.
   (hashq-remove! (module-submodules (resolve-module '(%))) namespace)

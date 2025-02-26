@@ -22,6 +22,8 @@ test:
     - saas-linux-large-amd64
   script:
     - make check -j$(nproc)
+  after_script:
+    - cat test/*.log
 
 distcheck:
   stage: test

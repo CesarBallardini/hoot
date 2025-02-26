@@ -1,4 +1,4 @@
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
 ;;; limitations under the License.
 
 (use-modules (srfi srfi-64)
+             ((hoot compile) #:select (default-debug-level))
              (test utils))
 
 (test-begin "test-modules")
@@ -22,19 +23,20 @@
              (lambda ()
                (define mod (make-empty-module))
                (module-define! mod 'foo 42)
-               (module-ref mod 'foo)))
+               (module-ref mod 'foo #:private? #t)))
 
   (test-call "42"
              (lambda ()
                (define mod (make-empty-module))
                (define m2 (submodule-define! mod '(a)))
                (module-define! (submodule-ref mod '(a)) 'foo 42)
-               (module-ref m2 'foo)))
+               (module-ref m2 'foo #:private? #t)))
 
-  ;; Not yet working
-  #;
-  (test-call "#t"
-             (lambda ()
-               (module? (current-module)))))
+  (parameterize ((default-debug-level 1)
+                 ;; FIXME: Re-enable when hoot-vm is faster.
+                 (use-hoot-vm? #f))
+    (test-call "#t"
+               (lambda ()
+                 (module? (current-module))))))
 
 (test-end* "test-modules")

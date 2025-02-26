@@ -1,5 +1,5 @@
 ;;; Syntax transformers
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -27,14 +27,20 @@
   (import (hoot syntax)
           (hoot inline-wasm))
 
-  (define (make-syntax-transformer type value)
-    (%inline-wasm
-     '(func (param $type (ref eq))
-            (param $value (ref eq))
-            (result (ref eq))
-            (struct.new $syntax-transformer (i32.const 0)
-                        (local.get $type) (local.get $value)))
-     type value))
+  (define make-syntax-transformer
+    (case-lambda
+     ((type value)
+      (%inline-wasm
+       '(func (param $type (ref eq))
+              (param $value (ref eq))
+              (result (ref eq))
+              (struct.new $syntax-transformer (i32.const 0)
+                          (local.get $type) (local.get $value)))
+       type value))
+     ((sym type value)
+      ;; Used when cross-compiling: Guile's psyntax will emit calls to
+      ;; make-syntax-transformer with a useless initial argument.
+      (make-syntax-transformer type value))))
 
   (define (syntax-transformer? x)
     (%inline-wasm

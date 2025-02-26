@@ -1,5 +1,5 @@
 ;;; Syntax expander
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2025 Igalia, S.L.
 ;;; Copyright (C) 1997-1998,2000-2003,2005-2006,2008-2013,2015-2022,2024
 ;;;   Free Software Foundation, Inc.
 ;;;
@@ -46,7 +46,9 @@
 ;;; Code:
 
 (library (hoot expander)
-  (export (rename macroexpand expand-syntax) boot-core-syntax-modules!)
+  (export (rename macroexpand expand-syntax)
+          initialize-core-syntax!
+          initialize-expander!)
   (import (hoot apply)
           (hoot assoc)
           (hoot core-syntax)
@@ -120,7 +122,8 @@
   (define (resolve-variable mod var kt kf)
     (match (resolve-module* mod)
       (#f (kf))
-      (mod (module-variable mod var kt kf))))
+      (mod (module-variable mod var #:private? #t
+                            #:found kt #:not-found kf))))
 
   (define (top-level-eval x mod)
     (primitive-eval x (or (resolve-module* mod)
@@ -2941,9 +2944,12 @@ names."
             (close-port p)
             (apply values results)))))))
 
-#;
-(define-syntax include
+(define %include
   (lambda (stx)
+    (syntax-violation 'include
+                      "include not supported yet on wasm target"
+                      stx)
+    #;
     (syntax-case stx ()
       ((_ filename)
        (call-with-include-port
@@ -2957,9 +2963,18 @@ names."
                         #'()
                         (cons (datum->syntax #'filename x) (lp))))))))))))
 
-#;
-(define-syntax include-from-path
+(define %include-ci
   (lambda (x)
+    (syntax-violation 'include-ci
+                      "include-ci not supported yet on wasm target"
+                      x)))
+
+(define %include-from-path
+  (lambda (x)
+    (syntax-violation 'include-from-path
+                      "include-from-path not supported yet on wasm target"
+                      x)
+    #;
     (syntax-case x ()
       ((k filename)
        (let ((fn (syntax->datum #'filename)))
@@ -3222,11 +3237,6 @@ names."
     )
 
   (define (install-derived-syntax-definitions! module)
-    ;; Missing:
-    ;; _ ... => else
-    ;; and or quasisyntax unsyntax unsyntax-splicing
-    ;; cond when unless case do
-    ;; include include-ci include-from-path
     (define (install-macro! name val)
       (install-syntax-definition! module 'macro name val)
       (module-export! module name))
@@ -3236,6 +3246,9 @@ names."
     (install-macro! 'define-syntax-rule %define-syntax-rule)
     (install-macro! 'let* %let*)
     (install-macro! 'quasiquote %quasiquote)
+    (install-macro! 'include %include)
+    (install-macro! 'include-ci %include-ci)
+    (install-macro! 'include-from-path %include-from-path)
     (install-macro! 'unquote %unquote)
     (install-macro! 'unquote-splicing %unquote-splicing)
     (install-macro! 'identifier-syntax %identifier-syntax)
@@ -3257,20 +3270,22 @@ names."
   
   ;; While we boot, our definitions get installed into the (hoot
   ;; core-syntax) module.
-  (define (boot-core-syntax-modules! env)
-    (define root (resolve-module env '()))
-    (unless (submodule-ref root '(hoot core-syntax))
-      (let ((core (submodule-define! root '(hoot core-syntax)))
-            (expander (submodule-define! root '(hoot expander))))
-        (install-core-syntax-definitions! core)
-        (install-derived-syntax-definitions! core)
-        (module-define! expander '$sc-dispatch $sc-dispatch)
-        (module-define! expander 'macroexpand macroexpand)
-        (module-export! expander 'expand-syntax 'macroexpand)
-        (module-define! expander 'memv memv)
-        (for-each (lambda (id)
-                    (module-import! expander core id))
-                  (module-exported-names core))))
+  (define (initialize-core-syntax! mod)
+    (install-core-syntax-definitions! mod)
+    (install-derived-syntax-definitions! mod)
+    (values))
+
+  ;; Until support lands for recording all definitions, fix so that free
+  ;; variable references from syntax-transformer-generated code resolve
+  ;; correctly.
+  (define (initialize-expander! expander core-syntax)
+    (module-define! expander '$sc-dispatch $sc-dispatch)
+    (module-define! expander 'macroexpand macroexpand)
+    (module-export! expander 'expand-syntax 'macroexpand)
+    (module-define! expander 'memv memv)
+    (for-each (lambda (id)
+                (module-import! expander core-syntax id))
+              (module-exported-names core-syntax))
     (values))
 
   ;; The portable macroexpand seeds expand-top's mode m with 'e (for
@@ -3286,7 +3301,6 @@ names."
                         (mode 'e) (eval-syntax-expanders-when '(eval)))
     (arg-check syntax? stx 'macroexpand)
     (arg-check module? env 'macroexpand)
-    (boot-core-syntax-modules! env)
     (parameterize ((expansion-environment env))
       (expand-top-sequence (list stx) null-env top-wrap #f mode
                            eval-syntax-expanders-when
