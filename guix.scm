@@ -29,9 +29,6 @@
     (package
      (inherit guile-next)
      (version (git-version "3.0.10" revision commit))
-     (arguments (substitute-keyword-arguments (package-arguments guile-next)
-                  ((#:tests? _ #f)
-                   #f)))
      (source
       (origin
        (method git-fetch)
