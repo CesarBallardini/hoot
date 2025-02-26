@@ -1,5 +1,5 @@
 ((nil . ((geiser-repl-add-project-paths . ("module"))
-         (geiser-guile-binary . "guile")))
+         (geiser-guile-binary . "./guile")))
  (scheme-mode
   . ((indent-tabs-mode . nil)
      (eval . (put 'with-syntax         'scheme-indent-function 1))
@@ -50,4 +50,3 @@
      (eval . (put 'import 'scheme-indent-function 0))
      (eval . (put 'match-inst 'scheme-indent-function 1))
      )))
-
