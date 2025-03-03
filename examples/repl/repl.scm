@@ -24,6 +24,7 @@
 (use-modules (fibers promises)
              (fibers streams)
              (hoot error-handling)
+             (hoot control)
              (hoot eval)
              (hoot exceptions)
              (hoot interaction-environment)
@@ -33,9 +34,19 @@
 
 (define (run-repl in out)
   (define (call-with-error-handling thunk)
-    (with-exception-handler
+    (define tag (make-prompt-tag))
+    (call-with-prompt
+     tag
+     (lambda ()
+       ;; This 5 number is determined empirically to trim the frames
+       ;; within `with-exception-handler`.  Terrible!
+       (define outer (+ (stack-height) 5))
+       (with-exception-handler
         (lambda (exn)
+          ;; Same, this 2 number is an empirical fudge.  Woooo
           (define stack (capture-stack (stack-height)))
+          (define inner (max (- (vector-length stack) 2) 0))
+          (define trimmed (vector-copy stack (min outer inner) inner))
           (define port (current-error-port))
           (define origin
             (and (exception-with-origin? exn) (exception-origin exn)))
@@ -46,13 +57,16 @@
                                           (exception-source-column exn))
                                   (values #f #f #f)))
             (lambda (file line column)
-              (print-backtrace stack origin file line column port port)
+              (print-backtrace trimmed origin file line column port port)
               (display "\nUncaught exception:\n" port)
               (format-exception exn port)
               (newline port)
-              (force-output port))))
-      thunk
-      #:unwind? #t))
+              (force-output port)
+              (abort-to-prompt tag))))
+        thunk
+        #:unwind? #f))
+     (lambda (k)
+       (values))))
   (define (display-prompt)
     (newline out)
     (display "> " out)
