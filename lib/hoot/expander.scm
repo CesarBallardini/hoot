@@ -47,8 +47,7 @@
 
 (library (hoot expander)
   (export (rename macroexpand expand-syntax)
-          initialize-core-syntax!
-          initialize-expander!)
+          initialize-core-syntax!)
   (import (hoot apply)
           (hoot assoc)
           (hoot core-syntax)
@@ -3273,19 +3272,6 @@ names."
   (define (initialize-core-syntax! mod)
     (install-core-syntax-definitions! mod)
     (install-derived-syntax-definitions! mod)
-    (values))
-
-  ;; Until support lands for recording all definitions, fix so that free
-  ;; variable references from syntax-transformer-generated code resolve
-  ;; correctly.
-  (define (initialize-expander! expander core-syntax)
-    (module-define! expander '$sc-dispatch $sc-dispatch)
-    (module-define! expander 'macroexpand macroexpand)
-    (module-export! expander 'expand-syntax 'macroexpand)
-    (module-define! expander 'memv memv)
-    (for-each (lambda (id)
-                (module-import! expander core-syntax id))
-              (module-exported-names core-syntax))
     (values))
 
   ;; The portable macroexpand seeds expand-top's mode m with 'e (for
