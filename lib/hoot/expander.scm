@@ -2367,8 +2367,8 @@
                                        no-source
                                        (build-global-reference
                                         no-source
-                                        '(private hoot expander)
-                                        '$sc-dispatch)
+                                        '$sc-dispatch
+                                        '(private hoot expander))
                                        (list x (build-data no-source p))))))))))))
 
       (define (gen-syntax-case x keys clauses r mod)
