@@ -193,7 +193,6 @@
        (let ((v (hashtable-ref (module-defs mod) private-name)))
          (unless v
            (raise (make-undefined-variable-error mod name)))
-         (hashtable-set! (module-exports mod) name v)
          v))
       (v v)))
 
@@ -262,7 +261,10 @@
          (#f #f)
          (mod (submodule-ref mod name*))))))
 
-  (define* (submodule-define! mod name)
+  (define* (submodule-define! mod name #:optional
+                              (root (or (module-root mod)
+                                        (and (null? (module-name mod))
+                                             mod))))
     (match name
       (()
        (match (module-state mod)
@@ -278,12 +280,13 @@
         (or (hashtable-ref (module-submodules mod) name)
             (let ((sub (make-module #:name (append (module-name mod) (list name))
                                     #:state 'attached
-                                    #:root (module-root mod))))
+                                    #:root root)))
               (hashtable-set! (module-submodules mod) name sub)
               sub))
-        name*))))
+        name*
+        root))))
 
-  (define (resolve-module mod name)
+  (define* (resolve-module mod name #:key require-bound?)
     (check-type name valid-module-name? 'resolve-module)
     (define (find-relative-tail a b)
       (match a
