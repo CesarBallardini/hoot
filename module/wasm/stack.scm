@@ -27,7 +27,17 @@
   #:use-module (srfi srfi-9)
   #:use-module (wasm canonical-types)
   #:use-module (wasm types)
-  #:export (<ctx>
+  #:export (<wasm-info>
+            make-wasm-info
+            wasm-info?
+            wasm-info-types
+            wasm-info-funcs
+            wasm-info-globals
+            wasm-info-memories
+            wasm-info-tables
+            wasm-info-tags
+
+            <ctx>
             ctx?
             ctx-func-info
             ctx-block
@@ -64,6 +74,16 @@
             apply-stack-effect
             fallthrough-stack-effect
             fallthrough))
+
+(define-record-type <wasm-info>
+  (%make-wasm-info types funcs globals memories tables tags)
+  wasm-info?
+  (types wasm-info-types)
+  (funcs wasm-info-funcs)
+  (globals wasm-info-globals)
+  (memories wasm-info-memories)
+  (tables wasm-info-tables)
+  (tags wasm-info-tags))
 
 (define-record-type <func-info>
   (%make-func-info types funcs globals tables tags locals)
@@ -117,7 +137,7 @@
   ;; types and nothing else below them.
   (block-end? stack-effect-block-end?))
 
-(define (make-func-info wasm func)
+(define (make-wasm-info wasm)
   (define types
     (list->vector
      (map (match-lambda
@@ -141,6 +161,12 @@
              (map (lambda (def)
                     (cons (global-id def) (global-type def)))
                   (wasm-globals wasm)))))
+  (define memories
+    (list->vector
+     (append (select-imports 'memory)
+             (map (lambda (def)
+                    (cons (memory-id def) (memory-type def)))
+                  (wasm-memories wasm)))))
   (define tables
     (list->vector
      (append (select-imports 'table)
@@ -153,6 +179,9 @@
              (map (lambda (def)
                     (cons (tag-id def) (tag-type def)))
                   (wasm-tags wasm)))))
+  (%make-wasm-info types funcs globals memories tables tags))
+
+(define (make-func-info wasm-info func)
   (define locals
     (match func
       (($ <func>
@@ -167,12 +196,14 @@
        (list->vector
         (append (map cons param-id param-type)
                 (map cons local-id local-type))))))
-  (%make-func-info types funcs globals tables tags locals))
+  (match wasm-info
+    (($ <wasm-info> types funcs globals memories tables tags)
+     (%make-func-info types funcs globals tables tags locals))))
 
-(define (initial-ctx module func)
+(define (initial-ctx wasm-info func)
   (match func
     (($ <func> _ ($ <type-use> _ ($ <func-sig> _ results)))
-     (make-ctx (make-func-info module func)
+     (make-ctx (make-func-info wasm-info func)
                (make-block 'func #f results results #f)
                '()))))
 
