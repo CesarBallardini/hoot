@@ -22,7 +22,6 @@
 (library (hoot primitive-eval)
   (export primitive-eval primitive-expression?)
   (import (hoot apply)
-          (hoot debug)
           (hoot eq)
           (hoot errors)
           (hoot exceptions)
@@ -35,11 +34,15 @@
           (hoot values)
           (hoot vectors)
           (ice-9 match)
-          (only (hoot assoc) memv assq-ref)
+          (only (hoot assoc) assq-ref)
           (only (hoot keywords) keyword?)
-          (only (hoot numbers) 1+ 1- + zero? < <= exact-integer?))
+          (only (hoot numbers) 1+ 1- + zero? < <=))
 
   (define (primitive-expression? exp) (tree-il? exp))
+
+  (define-exception-type &unknown-module-error &violation
+    make-unknown-module-error unknown-module-error?
+    (name unknown-module-error-name))
 
   (define (primitive-eval exp toplevel-env)
     (check-type toplevel-env module? 'primitive-eval)
@@ -56,11 +59,12 @@
                     (values depth idx)
                     (inner (1+ idx) vars)))))))))
 
-    (define (lookup-toplevel mod name bound?)
+    (define (lookup-toplevel mod name public?)
       ;; Unlike Guile, we don't have a state where a identifier can be
       ;; defined but unbound.
-      (let ((mod (resolve-module toplevel-env mod)))
-        (module-variable mod name #:private? #t
+      (let ((mod (or (resolve-module toplevel-env mod)
+                     (raise (make-unknown-module-error mod)))))
+        (module-variable mod name #:private? (not public?)
                          #:found (lambda (var mod name) var))))
 
     (define (toplevel-define! mod name)
@@ -91,21 +95,26 @@
                       (vector-set! env idx val)
                       (lp (1- depth) (vector-ref env 0))))))))))
     
-    (define (compile-toplevel-ref mod name cenv)
+    (define (compile-module-ref mod name public? cenv)
       (let ((getter #f))
         (lambda (env)
           (unless getter
-            (set! getter (lookup-toplevel mod name #t)))
+            (set! getter (lookup-toplevel mod name public?)))
           (getter))))
 
-    (define (compile-toplevel-set mod name val cenv)
+    (define (compile-module-set mod name val public? cenv)
       (let ((setter #f)
             (val (compile val cenv)))
         (lambda (env)
           (unless setter
-            (set! setter (lookup-toplevel mod name #f)))
+            (set! setter (lookup-toplevel mod name public?)))
           (setter (val env)))))
     
+    (define (compile-toplevel-ref mod name cenv)
+      (compile-module-ref mod name #f cenv))
+    (define (compile-toplevel-set mod name val cenv)
+      (compile-module-set mod name #f val cenv))
+
     (define (compile-toplevel-define mod name val cenv)
       (let ((setter #f)
             (val (compile val cenv)))
@@ -157,13 +166,25 @@
       ;; These essentially end up here via syntax-case output.
       (error "unexpected primitive-ref" prim))
     (define (compile-primcall prim args cenv)
-      (match (cons prim args)
-        (('memv k l)
-         (let ((k (compile k cenv))
-               (l (compile l cenv)))
-           (lambda (env)
-             (memv (k env) (l env)))))
-        (_ (error "unexpected primcall" prim))))
+      (define (delegate modname)
+        (compile (make-call #f (make-module-ref #f modname prim #t) args) cenv))
+      (case prim
+        ((memv)
+         (delegate '(hoot assoc)))
+        ((make-syntax-transformer)
+         (delegate '(hoot syntax-transformers)))
+        ((list cons)
+         (delegate '(hoot pairs)))
+        ((map append)
+         (delegate '(hoot lists)))
+        ((vector list->vector)
+         (delegate '(hoot vectors)))
+        ((syntax-violation)
+         (delegate '(hoot core-syntax-helpers)))
+        ((apply)
+         (delegate '(hoot apply)))
+        (else
+         (error "unexpected primcall" prim))))
     
     (define (compile-seq head tail cenv)
       (let ((head (compile head cenv))
@@ -385,17 +406,19 @@
         
         (($ <toplevel-ref> src mod name)
          (compile-toplevel-ref mod name cenv))
-        (($ <module-ref> src mod name #f)
-         (compile-toplevel-ref mod name cenv))
 
         (($ <toplevel-set> src mod name val)
          (compile-toplevel-set mod name val cenv))
-        (($ <module-set> src mod name #f val)
-         (compile-toplevel-set mod name val cenv))
-        
+
         (($ <toplevel-define> src mod name val)
          (compile-toplevel-define mod name val cenv))
         
+        (($ <module-ref> src mod name public?)
+         (compile-module-ref mod name public? cenv))
+
+        (($ <module-set> src mod name public? val)
+         (compile-module-set mod name public? val cenv))
+
         (($ <conditional> src test consequent alternate)
          (compile-if test consequent alternate cenv))
 
