@@ -182,52 +182,7 @@
 ;; TODO: Trace instruction position within function to give context to
 ;; validation errors.
 (define (validate-wasm wasm)
-  (define types
-    (list->vector
-     (append-map (match-lambda
-                   (($ <rec-group> (($ <type> _ types) ...)) types)
-                   (($ <type> _ type) (list type)))
-                 (wasm-types wasm))))
-  (define global-types
-    (list->vector
-     (append (filter-map (match-lambda
-                           (($ <import> _ _ 'global _ type) type)
-                           (_ #f))
-                         (wasm-imports wasm))
-             (map global-type (wasm-globals wasm)))))
-  (define func-sigs
-    (list->vector
-     (append (filter-map
-              (match-lambda
-                (($ <import> _ _ 'func _ ($ <type-use> _ sig))
-                 sig)
-                (_ #f))
-              (wasm-imports wasm))
-             (map (match-lambda
-                    (($ <func> _ ($ <type-use> _ sig))
-                     sig))
-                  (wasm-funcs wasm)))))
-  (define memories
-    (list->vector
-     (append (filter-map (match-lambda
-                           (($ <import> _ _ 'memory _ type) type)
-                           (_ #f))
-                         (wasm-imports wasm))
-             (wasm-memories wasm))))
-  (define tables
-    (list->vector
-     (append (filter-map (match-lambda
-                           (($ <import> _ _ 'table _ type) type)
-                           (_ #f))
-                         (wasm-imports wasm))
-             (map table-type (wasm-tables wasm)))))
-  (define tags
-    (list->vector
-     (append (filter-map (match-lambda
-                           (($ <import> _ _ 'tag _ type) type)
-                           (_ #f))
-                         (wasm-imports wasm))
-             (map tag-type (wasm-tags wasm)))))
+  (define wasm-info (make-wasm-info wasm))
   (define elems (list->vector (wasm-elems wasm)))
   (define strings (list->vector (wasm-strings wasm)))
   (define (validation-error msg . irritants)
@@ -249,28 +204,31 @@
   (define (assert-f64 x)
     (unless (f64? x)
       (validation-error "f64 constant out of range" x)))
-  (define (check-vector vec id msg)
-    (unless (< -1 id (vector-length vec))
-      (validation-error msg id)))
-  (define (check-func id)
-    (check-vector func-sigs id "invalid function"))
-  (define (check-memory id)
-    (check-vector memories id "invalid memory"))
-  (define (check-table id)
-    (check-vector tables id "invalid table"))
-  (define (check-elem id)
-    (check-vector elems id "invalid element"))
-  (define (check-string id)
-    (check-vector strings id "invalid string"))
-  (define (check-tag id)
-    (check-vector tags id "invalid tag"))
-  (define (assert-preceding-and-immutable-global i k)
-    (if (< i k)
-        (when (global-type-mutable? (vector-ref global-types i))
-          (validation-error "mutable global reference in constant" i))
-        (validation-error "uninitialized global reference in constant" i)))
-  (define* (validate-const type instrs #:optional
-                           (global-count (vector-length global-types)))
+  (define-syntax-rule (define-lookup name proc)
+    (define (name idx)
+      (cdr (vector-ref (proc wasm-info) idx))))
+  (define-lookup lookup-type wasm-info-types)
+  (define-lookup lookup-global-type wasm-info-globals)
+  (define-lookup lookup-tag wasm-info-tags)
+  (define-syntax-rule (check-vector vec idx msg)
+    (unless (< -1 idx (vector-length vec))
+      (validation-error msg idx)))
+  (define-syntax-rule (define-check name proc msg)
+    (define (name idx)
+      (check-vector (proc wasm-info) idx msg)))
+  (define-check check-func wasm-info-funcs "invalid function")
+  (define-check check-memory wasm-info-memories "invalid memory")
+  (define-check check-table wasm-info-tables "invalid table")
+  (define-check check-tag wasm-info-tags "invalid tag")
+  (define (check-elem id) (check-vector elems id "invalid element"))
+  (define (check-string id) (check-vector strings id "invalid string"))
+  (define (assert-preceding-and-immutable-global idx current-idx)
+    (if (< idx current-idx)
+        (when (global-type-mutable? (lookup-global-type idx))
+          (validation-error "mutable global reference in constant" idx))
+        (validation-error "uninitialized global reference in constant" idx)))
+  (define num-globals (vector-length (wasm-info-globals wasm-info)))
+  (define* (validate-const type instrs #:optional (global-count num-globals))
     (define (validate-instr ctx instr)
       (match (apply-stack-effect ctx (compute-stack-effect ctx instr))
         (($ <invalid-ctx> reason)
@@ -301,7 +259,7 @@
     ;; expected result type of the constant instructions.
     (let* ((sig (make-func-sig '() (list type)))
            (func (make-func #f (make-type-use #f sig) '() '())))
-      (let loop ((ctx (initial-ctx wasm func))
+      (let loop ((ctx (initial-ctx wasm-info func))
                  (instrs instrs))
         (match instrs
           (() #t)
@@ -330,7 +288,7 @@
        (define (lookup-block-type bt)
          (match bt
            (#f (make-func-sig '() '()))
-           ((? exact-integer? idx) (vector-ref types idx))
+           ((? exact-integer? idx) (lookup-type idx))
            (($ <type-use> _ sig) sig)
            (type (make-func-sig '() (list type)))))
        (define (push-block* ctx type bt)
@@ -362,7 +320,7 @@
                   (for-each (match-lambda
                               ((tag-idx . body)
                                (check-tag tag-idx)
-                               (match (vector-ref tags tag-idx)
+                               (match (lookup-tag tag-idx)
                                  (($ <tag-type>
                                      _ ($ <type-use>
                                           _ ($ <func-sig>
@@ -391,7 +349,7 @@
               (('f64.const x) (assert-f64 x))
               (('string.const idx) (check-string idx))
               (('global.set idx)
-               (match (vector-ref global-types idx)
+               (match (lookup-global-type idx)
                  (($ <global-type> mutable? _)
                   (unless mutable?
                     (validation-error "global is immutable" idx)))))
@@ -418,25 +376,25 @@
               (('ref.func f) (check-func f))
               (('struct.new_default t)
                ;; Validate that all fields have defaults.
-               (match (resolve-type (vector-ref types t))
+               (match (resolve-type (lookup-type t))
                  ((and struct ($ <struct-type> (($ <field> _ _ types) ...)))
                   (unless (every defaultable-type? types)
                     (validation-error "struct type has non-defaultable fields"
                                       struct)))))
               (('struct.set t i)
-               (let* ((type (resolve-type (vector-ref types t)))
+               (let* ((type (resolve-type (lookup-type t)))
                       (field (list-ref (struct-type-fields type) i)))
                  (unless (field-mutable? field)
                    (validation-error "struct field is immutable" type field instr))))
               (('array.new_default t)
-               (let ((array (resolve-type (vector-ref types t))))
+               (let ((array (resolve-type (lookup-type t))))
                  (unless (defaultable-type? (array-type-type array))
                    (validation-error "array type has non-defaultable element type"
                                      array))))
               ((or ('array.set t)
                    ('array.init_data t _)
                    ('array.init_elem t _))
-               (let ((type (resolve-type (vector-ref types t))))
+               (let ((type (resolve-type (lookup-type t))))
                  (unless (array-type-mutable? type)
                    (validation-error "array is immutable" type instr))))
               ;; TODO: Validate array.get_s, ref.cast, etc.
@@ -453,7 +411,7 @@
                 (_ #t)))
              ((instr . rest)
               (loop (validate-instr ctx instr) rest)))))
-       (validate-branch (initial-ctx wasm func) body))))
+       (validate-branch (initial-ctx wasm-info func) body))))
   ;; Because global.get is a valid constant expression, we need to
   ;; track the index of the global that is currently being validated.
   ;; Any global.get instructions that reference an index greater than

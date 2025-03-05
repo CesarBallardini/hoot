@@ -52,9 +52,7 @@
      (syntax-case stx ()
        ((_ form)
         (let ((repr (object->string (primitive-eval (syntax->datum #'form)))))
-          #`(parameterize ((default-debug-level 1)
-                           ;; FIXME: Re-enable when hoot-vm is faster.
-                           (use-hoot-vm? #f))
+          #`(parameterize ((default-debug-level 1))
               (test-call #,repr
                          (lambda (exp)
                            (eval exp (environment '(hoot core-syntax))))
