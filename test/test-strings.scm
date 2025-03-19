@@ -52,7 +52,7 @@
     ((only (guile) char-set:lower-case
            string-index string-rindex
            string-prefix? string-prefix-ci?
-           string-reverse
+           string-reverse string-split
            string-suffix? string-suffix-ci?
            string-trim string-trim-right string-trim-both))
 
@@ -95,6 +95,13 @@
   (test-call "\"esrever\"" (lambda (str) (string-reverse str)) "reverse")
   (test-call "\"rerevse\"" (lambda (str start end) (string-reverse str start end))
              "reverse" 2 5)
+
+  (test-call "(\"root\" \"x\" \"0\" \"0\" \"root\" \"/root\" \"/bin/bash\")"
+             (lambda () (string-split "root:x:0:0:root:/root:/bin/bash" #\:)))
+  (test-call "(\"\" \"\" \"\")"
+             (lambda () (string-split "::" #\:)))
+  (test-call "(\"\")"
+             (lambda () (string-split "" #\:)))
 
   (test-call "#t" (lambda (str1 str2) (string-suffix? str1 str2)) "ox" "fox")
   (test-call "#t" (lambda (str1 str2 start1 end1 start2 end2)
