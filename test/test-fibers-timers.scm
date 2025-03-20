@@ -21,10 +21,8 @@
   (with-additional-imports ((fibers))
     (test-await repr . body)))
 
-(with-additional-imports
- ((fibers timers))
- (test-fibers "(42)"
-              (sleep 0.1)
-              42))
+(test-fibers "(42)"
+             (sleep 0.1)
+             42)
 
 (test-end* "test-fibers-timers")

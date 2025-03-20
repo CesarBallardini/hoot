@@ -15,7 +15,9 @@
 
 (define-module (fibers)
   #:use-module (fibers scheduler)
-  #:export (spawn-fiber))
+  #:use-module (fibers timers)
+  #:export (spawn-fiber)
+  #:re-export (sleep))
 
 (define (spawn-fiber thunk)
   "Spawn a new fiber which will start by invoking @var{thunk}.
