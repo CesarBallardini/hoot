@@ -84,7 +84,7 @@
                                          (let ((digit (logand mag 15)))
                                            (+ (if (< digit 10)
                                                   (char->integer #\0)
-                                                  (char->integer #\a))
+                                                  (- (char->integer #\a) 10))
                                               digit)))
                                         out))))))))
           (list->string (if (negative? n) (cons #\- digits) digits)))))

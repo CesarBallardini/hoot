@@ -19,18 +19,21 @@
 
 (define-syntax test-number->string
   (syntax-rules ()
-    ((_ n) (test-number->string (number->string n) n))
-    ((_ expected-output n)
-     (test-number->string expected-output expected-output n))
-    ((_ scheme-repr reflect-repr n)
+    ((_ n radix)
+     (test-number->string (number->string n radix) n radix))
+    ((_ expected-output n radix)
+     (test-number->string expected-output (number->string n) n radix))
+    ((_ scheme-repr reflect-repr n radix)
      (let ((output (string-append scheme-repr reflect-repr)))
        (test-call output
                   (lambda (x)
-                    (write-string (number->string x) (current-output-port))
+                    (write-string (number->string x radix)
+                                  (current-output-port))
                     (flush-output-port (current-output-port))
                     x)
                   n)))))
 
-(test-number->string 42)
+(test-number->string 42 10)
+(test-number->string "2f" 47 16)
 
 (test-end* "test-number-to-string")
