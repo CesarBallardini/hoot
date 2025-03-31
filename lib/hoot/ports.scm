@@ -198,24 +198,26 @@
     ($fold-case? (ref eq) %port-fold-case? %set-port-fold-case?!)
     ($private-data (ref eq) %port-private-data))
 
-  ;; FIXME: kwargs
+  (define %default-buffer-size 1024)
+
   ;; FIXME: suspendability
-  (define (make-port read
-                     write
-                     input-waiting?
-                     seek
-                     close
-                     truncate
-                     repr
-                     file-name
-                     read-buf-size
-                     write-buf-size
-                     r/w-random-access?
-                     fold-case?
-                     private-data)
+  (define* (make-port #:key
+                      read
+                      write
+                      input-waiting?
+                      seek
+                      close
+                      truncate
+                      repr
+                      file-name
+                      (read-buffer-size %default-buffer-size)
+                      (write-buffer-size %default-buffer-size)
+                      r/w-random-access?
+                      fold-case?
+                      private-data)
     (when file-name (check-type file-name string? 'make-port))
-    (let ((read-buf (and read (vector (make-bytevector read-buf-size 0) 0 0 #f)))
-          (write-buf (and write (vector (make-bytevector write-buf-size 0) 0 0))))
+    (let ((read-buf (and read (vector (make-bytevector read-buffer-size 0) 0 0 #f)))
+          (write-buf (and write (vector (make-bytevector write-buffer-size 0) 0 0))))
       (%make-port #t
                   read
                   write
@@ -228,7 +230,7 @@
                   (cons 0 0)
                   read-buf
                   write-buf
-                  read-buf-size
+                  read-buffer-size
                   r/w-random-access?
                   fold-case?
                   private-data)))
@@ -265,7 +267,6 @@
     (define accum (make-box '()))
     (define pos #f)
     (define (appending?) (not pos))
-    (define default-buffer-size 1024)
     (define (bv-write bv start count)   ; write
       (unless (zero? count)
         (cond
@@ -296,26 +297,16 @@
       dst)
 
     (define port
-      (make-port #f                     ; read
-                 bv-write
-                 #f                     ; input-waiting?
-                 bv-seek
-                 #f                     ; close
-                 #f                     ; truncate
-                 "bytevector"           ; repr
-                 #f                     ; filename
-                 #f                     ; read-buf-size
-                 default-buffer-size    ; write-buf-size
-                 #t                     ; r/w-random-access
-                 #f                     ; fold-case?
-                 accum                  ; private data
-                 ))
+      (make-port #:write bv-write
+                 #:seek bv-seek
+                 #:r/w-random-access? #t
+                 #:repr "bytevector"
+                 #:private-data accum))
     port)
 
   (define (open-input-bytevector src)
     (check-type src bytevector? 'open-input-bytevector)
     (define pos 0)
-    (define default-buffer-size 1024)
     (define (bv-read dst start count)
       (let* ((to-copy (min count (- (bytevector-length src) pos)))
              (end (+ pos to-copy)))
@@ -330,24 +321,14 @@
       (set! pos dst)
       dst)
     ;; FIXME: Can we just provide `src` directly as the read buffer?
-    (make-port bv-read
-               #f                       ; write
-               #f                       ; input-waiting?
-               bv-seek
-               #f                       ; close
-               #f                       ; truncate
-               "bytevector"             ; repr
-               #f                       ; filename
-               default-buffer-size      ; read-buf-size
-               #f                       ; write-buf-size
-               #t                       ; r/w-random-access
-               #f                       ; fold-case?
-               #f                       ; private data
-               ))
+    (make-port #:read bv-read
+               #:seek bv-seek
+               #:r/w-random-access? #t
+               #:repr "bytevector"))
 
   ;; FIXME: kwargs
   (define (make-soft-port repr %read-string %write-string input-waiting? close)
-    (check-type repr string? 'make-port)
+    (check-type repr string? 'make-soft-port)
     (define (make-reader read-string)
       (define buffer #f)
       (define buffer-pos 0)
@@ -373,21 +354,10 @@
         (%write-string (utf8->string bv start (+ start count)))
         count))
 
-    (define default-buffer-size 1024)
-    (make-port (and read-string (make-reader read-string))
-               (and write-string (make-writer write-string))
-               input-waiting?
-               #f                       ; seek
-               #f                       ; close
-               #f                       ; truncate
-               repr                     ; repr
-               #f                       ; filename
-               default-buffer-size      ; read-buf-size
-               default-buffer-size      ; write-buf-size
-               #f                       ; r/w-random-access
-               #f                       ; fold-case?
-               #f                       ; private data
-               ))
+    (make-port #:read (and read-string (make-reader read-string))
+               #:write (and write-string (make-writer write-string))
+               #:input-waiting? input-waiting?
+               #:repr repr))
 
   (define (open-input-string str)
     (open-input-bytevector (string->utf8 str)))

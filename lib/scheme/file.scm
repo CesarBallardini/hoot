@@ -101,7 +101,6 @@
       new))
 
   (define (open-binary-input-file filename)
-    (define default-buffer-size 1024)
     (define handle
       (%inline-wasm
        '(func (param $filename (ref string)) (result (ref eq))
@@ -135,22 +134,14 @@
     (define (file-close) (%close-file handle))
     (define (file-seek offset whence)
       (%seek-file handle offset whence))
-    (make-port file-read
-               #f                      ; write
-               #f                      ; input-waiting?
-               file-seek
-               file-close
-               #f                      ; truncate
-               "file"                  ; repr
-               filename                ; filename
-               default-buffer-size     ; read-buf-size
-               #f                      ; write-buf-size
-               (%file-random-access? handle)
-               #f                      ; fold-case?
-               #f))
+    (make-port #:read file-read
+               #:seek file-seek
+               #:close file-close
+               #:repr "file"
+               #:file-name filename
+               #:r/w-random-access? (%file-random-access? handle)))
 
   (define (open-binary-output-file filename)
-    (define default-buffer-size 1024)
     (define handle
       (%inline-wasm
        '(func (param $filename (ref string)) (result (ref eq))
@@ -184,19 +175,12 @@
     (define (file-close) (%close-file handle))
     (define (file-seek offset whence)
       (%seek-file handle offset whence))
-    (make-port #f                      ; read
-               file-write
-               #f                      ; input-waiting?
-               file-seek
-               file-close
-               #f                      ; truncate
-               "file"                  ; repr
-               filename                ; filename
-               #f                      ; read-buf-size
-               default-buffer-size     ; write-buf-size
-               (%file-random-access? handle)
-               #f                      ; fold-case?
-               #f))
+    (make-port #:write file-write
+               #:seek file-seek
+               #:close file-close
+               #:repr "file"
+               #:file-name filename
+               #:r/w-random-access? (%file-random-access? handle)))
 
   (define (open-input-file filename)
     (open-binary-input-file filename))

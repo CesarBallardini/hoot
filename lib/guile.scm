@@ -2024,20 +2024,9 @@
                                  (or (char-ci=? c #\w)
                                      (char-ci=? c #\a))))
            (lambda (bv start count) count)))
-    (make-port %read                    ; read
-               %write                   ; write
-               #f                       ; input-waiting?
-               #f                       ; seek
-               #f                       ; close
-               #f                       ; truncate
-               "void"                   ; repr
-               #f                       ; filename
-               1024                     ; read-buf-size
-               1024                     ; write-buf-size
-               #f                       ; r/w-random-access
-               #f                       ; fold-case?
-               #f                       ; private data
-               ))
+    (make-port #:read %read
+               #:write %write
+               #:repr "void"))
 
   (define-syntax *unspecified*
     (identifier-syntax (if #f #f)))

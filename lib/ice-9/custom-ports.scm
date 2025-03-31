@@ -52,16 +52,13 @@
   ;; *before* we create the port.
   (define-values (read-buf-size write-buf-size)
     (get-natural-buffer-sizes #f 1024 1024))
-  (make-port read
-             write
-             input-waiting?
-             seek
-             close
-             truncate
-             id
-             #f ; file-name
-             read-buf-size
-             write-buf-size
-             random-access?
-             #f ; fold-case?
-             #f))
+  (make-port #:read read
+             #:write write
+             #:input-waiting? input-waiting?
+             #:seek seek
+             #:close close
+             #:truncate truncate
+             #:repr id
+             #:read-buffer-size read-buf-size
+             #:write-buffer-size write-buf-size
+             #:r/w-random-access? random-access?))

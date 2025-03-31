@@ -93,7 +93,6 @@
   (define done? #f)
   (define chunk #f)
   (define chunk-len 0)
-  (define default-buffer-size 1024)
   (define (read dst start count)
     (cond
      ((eq? pos chunk-len)
@@ -120,25 +119,13 @@
              (eq? whence 'cur))
         (+ did-read pos)
         (error "unreachable; stream ports are not seekable")))
-  (make-port read
-             #f                         ; write
-             #f                         ; input-waiting?
-             seek
-             #f                         ; close
-             #f                         ; truncate
-             "stream"                   ; repr
-             #f                         ; filename
-             default-buffer-size        ; read-buf-size
-             #f                         ; write-buf-size
-             #f                         ; r/w-random-access
-             #f                         ; fold-case?
-             #f                         ; private data
-             ))
+  (make-port #:read read read
+             #:seek seek
+             #:repr "stream"))
 
 (define (open-output-stream stream)
   (define writer (stream:get-writer stream))
   (define pos 0)
-  (define default-buffer-size 1024)
   (define (write bv start count)
     (unless (zero? count)
       (let ((chunk (stream:make-chunk count)))
@@ -156,20 +143,10 @@
         (error "unreachable; stream ports are not seekable")))
   (define (close)
     (stream:close-writer writer))
-  (make-port #f
-             write                      ; write
-             #f                         ; input-waiting?
-             seek
-             close                      ; close
-             #f                         ; truncate
-             "stream"                   ; repr
-             #f                         ; filename
-             #f                         ; read-buf-size
-             default-buffer-size        ; write-buf-size
-             #f                         ; r/w-random-access
-             #f                         ; fold-case?
-             #f                         ; private data
-             ))
+  (make-port #:write write
+             #:seek seek
+             #:close close
+             #:repr "stream"))
 
 (define (standard-input-stream)
   (open-input-stream (stream:stdin)))
