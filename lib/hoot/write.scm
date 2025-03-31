@@ -24,6 +24,7 @@
           display write write-shared write-simple)
   (import (hoot syntax)
           (hoot errors)
+          (hoot external)
           (hoot inline-wasm)
           (hoot bitwise)
           (hoot bitvectors)
@@ -237,6 +238,10 @@
       (write (syntax-transformer-type x) port)
       (write-char #\space port)
       (write (syntax-transformer-value x) port)
+      (write-char #\> port))
+     ((external? x)
+      (write-string "#<external null?: " port)
+      (write (external-null? x) port)
       (write-char #\> port))
      (else
       (recur "unhandled object :("))))
