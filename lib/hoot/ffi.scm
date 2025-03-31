@@ -30,6 +30,7 @@
           define-external-type
           define-foreign)
   (import (hoot cond-expand)
+          (hoot external)
           (hoot inline-wasm)
           (hoot not)
           (hoot procedures)
@@ -44,27 +45,6 @@
           (hoot records)
           (hoot syntax-objects)
           (hoot write))
-
-  (define (external? obj)
-    (%inline-wasm
-     '(func (param $obj (ref eq)) (result (ref eq))
-            (ref.i31
-             (if i32
-                 (ref.test $extern-ref (local.get $obj))
-                 (then (i32.const 17))
-                 (else (i32.const 1)))))
-     obj))
-
-  (define (external-null? extern)
-    (check-type extern external? 'external-null?)
-    (%inline-wasm
-     '(func (param $extern (ref $extern-ref)) (result (ref eq))
-            (if (ref eq)
-                (ref.is_null
-                 (struct.get $extern-ref $val (local.get $extern)))
-                (then (ref.i31 (i32.const 17)))
-                (else (ref.i31 (i32.const 1)))))
-     extern))
 
   (define (external-non-null? extern)
     (not (external-null? extern)))
