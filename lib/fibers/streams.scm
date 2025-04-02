@@ -119,7 +119,7 @@
              (eq? whence 'cur))
         (+ did-read pos)
         (error "unreachable; stream ports are not seekable")))
-  (make-port #:read read read
+  (make-port #:read read
              #:seek seek
              #:repr "stream"))
 
