@@ -2157,7 +2157,8 @@
     (call-with-output-string
      (lambda (port) (with-error-to-port port thunk))))
 
-  (define (current-time) (current-jiffy))
+  (define (current-time)
+    (exact (truncate (current-second))))
 
   (define (ftell port)
     (seek port 0 'cur))
