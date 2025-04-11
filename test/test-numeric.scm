@@ -75,19 +75,19 @@
 (test-call "#t" (lambda (a b) (= a b)) 0.5 1/2)
 
 ;; exact
-(with-additional-imports ((scheme inexact))
-  (test-call "1" (lambda (a) (exact a)) 1)
-  (test-call "1/2" (lambda (a) (exact a)) 1/2)
-  (test-call "0" (lambda (a) (exact a)) 0.0)
-  (test-call "0" (lambda (a) (exact a)) -0.0)
-  (test-call "1/2" (lambda (a) (exact a)) 0.5)
-  (test-call "-1/2" (lambda (a) (exact a)) -0.5)
-  (test-call "9999" (lambda (a) (exact a)) 9999.0)
-  (test-call "-9999" (lambda (a) (exact a)) -9999.0)
-  ;; subnormal conversion
-  (test-call (format #f "~d/~d" #xcccccccccccd (ash 2 1072))
-             (lambda (a) (exact a))
-             2.2250738585072014e-309))
+(test-call "1" (lambda (a) (exact a)) 1)
+(test-call "1/2" (lambda (a) (exact a)) 1/2)
+(test-call "0" (lambda (a) (exact a)) 0.0)
+(test-call "0" (lambda (a) (exact a)) -0.0)
+(test-call "1/2" (lambda (a) (exact a)) 0.5)
+(test-call "-1/2" (lambda (a) (exact a)) -0.5)
+(test-call "9999" (lambda (a) (exact a)) 9999.0)
+(test-call "-9999" (lambda (a) (exact a)) -9999.0)
+(test-call "1744393764252999936" (lambda (a) (exact a)) 1.744393764253e18)
+;; subnormal conversion
+(test-call (format #f "~d/~d" #xcccccccccccd (ash 2 1072))
+           (lambda (a) (exact a))
+           2.2250738585072014e-309)
 
 ;; numeric equivalence
 (test-call "#t" (lambda (a b) (eqv? a b)) 1 1)

@@ -2949,7 +2949,7 @@
                       (call $lsh-fixnum
                             (i32.const 2)
                             (i64.extend_i32_s
-                             (i32.add (local.get $expt)
+                             (i32.sub (local.get $expt)
                                       (i32.const 1)))))
                 ,(fixnum-immediate 1))))
 
