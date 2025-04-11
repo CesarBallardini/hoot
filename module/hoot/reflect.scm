@@ -35,6 +35,7 @@
   #:use-module (rnrs bytevectors)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-9 gnu)
+  #:use-module ((srfi srfi-19) #:hide (current-time))
   #:use-module (wasm canonical-types)
   #:use-module (wasm parse)
   #:use-module (wasm types)
@@ -715,6 +716,28 @@
       ("current_second" . ,(lambda ()
                              (exact->inexact
                               (clock-current-second (current-clock)))))
+      ("make_date" . ,(lambda (year month day hour min sec ms)
+                        (make-date (* ms (expt 10 6)) sec min hour day month year 0)))
+      ("ms_utc_to_date" . ,(lambda (ms)
+                             (call-with-values
+                                 (lambda () (truncate/ (inexact->exact ms) 1000))
+                               (lambda (sec ms)
+                                 (time-utc->date
+                                  (make-time time-utc (* ms 1000) sec))))))
+      ("date_year" . ,date-year)
+      ("date_month" . ,date-month)
+      ("date_day" . ,date-day)
+      ("date_weekday" . ,date-week-day)
+      ("date_hour" . ,date-hour)
+      ("date_min" . ,date-minute)
+      ("date_sec" . ,date-second)
+      ("date_ms" . ,(lambda (date) (* (date-nanosecond date) (expt 10 6))))
+      ("date_timezone_offset" . ,date-zone-offset)
+      ("date_locale" . ,(lambda (date) (date->string date "~c")))
+      ;; FIXME: SRFI-19 doesn't have a way to generate just the locale
+      ;; time or date, so we just return ISO-8601 style here.
+      ("date_locale_date" . ,(lambda (date) (date->string date "~1")))
+      ("date_locale_time" . ,(lambda (date) (date->string date "~3")))
       ("async_invoke" . ,async-invoke)
       ("async_invoke_later" . ,async-invoke-later)
       ("promise_on_completed" . ,on)

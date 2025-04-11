@@ -606,6 +606,35 @@ class SchemeModule {
         jiffies_per_second() { return 1000000; },
         current_jiffy() { return performance.now() * 1000; },
         current_second() { return Date.now() / 1000; },
+        make_date(year, month, day, hour, min, sec, ms) {
+            return new Date(year, month, day, hour, min, sec, ms);
+        },
+        ms_utc_to_date(t) { return new Date(t); },
+        date_year(d) { return d.getFullYear(); },
+        date_month(d) { return d.getMonth(); },
+        date_day(d) { return d.getDate(); },
+        date_weekday(d) { return d.getDay(); },
+        date_hour(d) { return d.getHours(); },
+        date_min(d) { return d.getMinutes(); },
+        date_sec(d) { return d.getSeconds(); },
+        date_ms(d) { return d.getMilliseconds(); },
+        date_timezone_offset(d) { return d.getTimezoneOffset(); },
+        date_locale(d) {
+            return new Intl.DateTimeFormat(undefined, {
+                dateStyle: "long",
+                timeStyle: "long"
+            }).format(d);
+        },
+        date_locale_date(d) {
+            return new Intl.DateTimeFormat(undefined, {
+                dateStyle: "long"
+            }).format(d);
+        },
+        date_locale_time(d) {
+            return new Intl.DateTimeFormat(undefined, {
+                timeStyle: "long"
+            }).format(d);
+        },
 
         async_invoke,
         async_invoke_later,

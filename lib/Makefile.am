@@ -62,6 +62,7 @@ SOURCES = 					\
   hoot/syntax.scm				\
   hoot/syntax-objects.scm			\
   hoot/syntax-transformers.scm			\
+  hoot/time.scm					\
   hoot/tree-il.scm				\
   hoot/values.scm				\
   hoot/vectors.scm				\
