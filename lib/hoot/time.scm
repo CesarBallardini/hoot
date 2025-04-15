@@ -24,6 +24,7 @@
 
 (library (hoot time)
   (export now
+          utc-seconds->timestamp
           timestamp?
           timestamp-epoch-nanoseconds
           timestamp-epoch-microseconds
@@ -65,12 +66,11 @@
     (quotient (timestamp-epoch-nanoseconds timestamp) (expt 10 6)))
   (define (timestamp-epoch-seconds timestamp)
     (quotient (timestamp-epoch-nanoseconds timestamp) (expt 10 9)))
+  (define (utc-seconds->timestamp seconds)
+    (make-timestamp (exact (truncate (* seconds 1000000000)))))
   (define (now)
-    (make-timestamp
-     (exact
-      (truncate
-       (* (%inline-wasm '(func (result f64) (call $current-second)))
-          1.0e9)))))
+    (utc-seconds->timestamp
+     (%inline-wasm '(func (result f64) (call $current-second)))))
 
   ;; This is an attempt to approximate the Temporal.ZonedDateTime type
   ;; in JS.  However, we're currently wrapping Date because that's
