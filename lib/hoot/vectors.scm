@@ -36,7 +36,8 @@
           vector-for-each
           vector-map
           vector-sort!
-          vector-binary-search)
+          vector-binary-search
+          vector-move-left!)
   (import (only (hoot primitives)
                 %vector? %make-vector %vector
                 %vector-length %vector-ref %vector-set!)
@@ -199,4 +200,13 @@
            (cond
             ((zero? diff) i)
             ((positive? diff) (vector-binary-search v x compare start i))
-            (else (vector-binary-search v x compare (1+ i) end)))))))
+            (else (vector-binary-search v x compare (1+ i) end))))))
+
+  (define (vector-move-left! v1 start1 end1 v2 start2)
+    (check-range end1 0 (vector-length v1) 'vector-move-left!)
+    (check-range start1 0 end1 'vector-move-left!)
+    (let ((n (- end1 start1)))
+      (check-range start2 0 (- (vector-length v2) n) 'vector-move-left!)
+      (do ((i 0 (1+ i)))
+          ((= i n))
+        (vector-set! v2 (+ start2 i) (vector-ref v1 (+ start1 i)))))))

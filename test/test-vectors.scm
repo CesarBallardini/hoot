@@ -46,7 +46,7 @@
                     (vector-set! y 2 y)
                     (equal? x y))))
 
-(with-additional-imports ((only (hoot vectors) vector-sort!))
+(with-additional-imports ((only (hoot vectors) vector-sort! vector-move-left!))
   (test-call "#(4 4 7 8 9 9 10 12 12 13 15 17 18 18 19 19 19 21 21 21 24 24 24 25 25 26 27 28 30 34 35 35 35 35 37 38 39 41 43 43 45 46 48 49 49 52 52 53 53 54 54 55 55 56 56 57 57 58 61 61 62 62 63 64 64 65 66 67 67 69 69 69 73 73 77 79 79 79 80 80 80 84 84 84 85 85 87 87 88 88 89 91 92 95 95 96 96 97 98 99)"
              (lambda (v)
                (vector-sort! v <)
@@ -56,6 +56,11 @@
                      35 9 35 97 69 43 92 61 56 61 52 80 95 84 88 24 4 7 91 80
                      66 77 39 12 85 69 34 57 35 62 38 28 95 79 84 65 25 99 43
                      54 27 9 54 57 53 87 25 87 49 35 12 49 19 98 24 64 21 19
-                     67 41 55 73)))
+                     67 41 55 73))
+  (test-call "#(2 2 3)"
+             (lambda (v)
+               (vector-move-left! v 1 2 v 0)
+               v)
+             (vector 1 2 3)))
 
 (test-end* "test-vectors")

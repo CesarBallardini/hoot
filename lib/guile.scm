@@ -1343,7 +1343,6 @@
     utsname:version
     variable-bound?
     variable-unset!
-    vector-move-left!
     vector-move-right!
     version
     version-matches?
@@ -1852,6 +1851,7 @@
           vector-copy!
           vector-fill!
           vector-length
+          vector-move-left!
           vector-ref
           vector-set!
           vector?
