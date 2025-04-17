@@ -1116,6 +1116,9 @@
            (param (ref extern))
            (param (ref extern))
            (result (ref extern)))
+     (func $bignum-logcount (import "rt" "bignum_logcount")
+           (param (ref extern))
+           (result i32))
 
      (func $lt-fix-big (import "rt" "bignum_lt")
            (param i32)

@@ -787,7 +787,6 @@
     local-set!
     localtime
     log10
-    logcount
     lookup-duplicates-handlers
     lstat
     macro-binding
@@ -1657,6 +1656,7 @@
           log
           logand
           logbit?
+          logcount
           logior
           lognot
           logtest

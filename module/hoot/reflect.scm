@@ -686,6 +686,7 @@
       ("bignum_logand" . ,logand)
       ("bignum_logior" . ,logior)
       ("bignum_logxor" . ,logxor)
+      ("bignum_logcount" . ,logcount)
       ("bignum_lt" . ,<)
       ("bignum_le" . ,<=)
       ("bignum_eq" . ,=)

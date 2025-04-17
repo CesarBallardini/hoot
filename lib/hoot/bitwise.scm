@@ -20,10 +20,13 @@
 ;;; Code:
 
 (library (hoot bitwise)
-  (export logand logior logxor lognot logtest logbit? ash)
-  (import (hoot syntax)
+  (export logand logior logxor lognot logtest logbit? logcount ash)
+  (import (hoot errors)
+          (hoot inline-wasm)
+          (hoot syntax)
           (only (hoot primitives)
-                apply %logand %logior %logxor %logtest %ash))
+                apply %logand %logior %logxor %logtest %ash
+                %exact-integer? %<= %-))
 
   (define-syntax-rule (define-associative-eta-expansion f %f)
     (define f
@@ -48,5 +51,22 @@
   (define (lognot x) (%logxor x -1))
   (define (logtest j k) (%logtest j k))
   (define (logbit? idx k) (%logand k (%ash 1 idx)))
+
+  (define (logcount x)
+    (check-type x %exact-integer? 'logcount)
+    (if (%<= (ash -1 29) x (%- (ash 1 29) 1))
+        ;; Fixnum fast path.
+        (%inline-wasm
+         '(func (param $x i64) (result i64)
+                (i64.popcnt (local.get $x)))
+         x)
+        ;; Bignum slow path.
+        (%inline-wasm
+         '(func (param $x (ref $bignum)) (result i64)
+                (i64.extend_i32_s
+                 (call $bignum-logcount
+                       (struct.get $bignum $val
+                                   (local.get $x)))))
+         x)))
 
   (define (ash x y) (%ash x y)))

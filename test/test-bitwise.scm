@@ -29,6 +29,8 @@
  (test-call "8" (lambda (a b) (logand a b)) #b1100 #b1010)
  (test-call "14" (lambda (a b) (logior a b)) #b1100 #b1010)
  (test-call "6" (lambda (a b) (logxor a b)) #b1100 #b1010)
+ (test-call "2" (lambda (a) (logcount a)) #b1010)
+ (test-call "31" (lambda (a) (logcount a)) 123456789123456789)
  ;; FIXME: re-enable this test when we bump to Guile
  ;; v3.0.10-31-g7aa4cfa9d or later.
  ;; (test-call "8" (lambda (a b) (logand a (lognot b))) #b1100 #b0100)

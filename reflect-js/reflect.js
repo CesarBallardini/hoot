@@ -566,6 +566,20 @@ class SchemeModule {
         bignum_logand(a, b) { return BigInt(a) & BigInt(b); },
         bignum_logior(a, b) { return BigInt(a) | BigInt(b); },
         bignum_logxor(a, b) { return BigInt(a) ^ BigInt(b); },
+        bignum_logcount(a) {
+            let c = 0;
+            // Iterate over 32-bit chunks of the BigInt until all bits
+            // are consumed.
+            for(let b = a; b > 0n; b = b >> 32n) {
+                let v = Number(BigInt.asUintN(32, b));
+                // Bit shift magic from:
+                // https://graphics.stanford.edu/~seander/bithacks.html#CountBitsSetParallel
+                v = v - ((v >> 1) & 0x55555555);
+                v = (v & 0x33333333) + ((v >> 2) & 0x33333333);
+                c += ((v + (v >> 4) & 0xF0F0F0F) * 0x1010101) >> 24;
+            }
+            return c;
+        },
 
         bignum_lt(a, b) { return a < b; },
         bignum_le(a, b) { return a <= b; },
