@@ -25,10 +25,12 @@
 
 (with-additional-imports
  ((hoot bitwise))
- ;; FIXME: add tests with bignum arguments
  (test-call "8" (lambda (a b) (logand a b)) #b1100 #b1010)
+ (test-call "4041261296" (lambda (a b) (logand a b)) #xf0f0f0f0 #xfeedcafe)
  (test-call "14" (lambda (a b) (logior a b)) #b1100 #b1010)
+ (test-call "4294967295" (lambda (a b) (logior a b)) #xff00ff00 #x00ff00ff)
  (test-call "6" (lambda (a b) (logxor a b)) #b1100 #b1010)
+ (test-call "4294901775" (lambda (a b) (logxor a b)) #xf00f000f #x0ff00000)
  (test-call "2" (lambda (a) (logcount a)) #b1010)
  (test-call "31" (lambda (a) (logcount a)) 123456789123456789)
  ;; FIXME: re-enable this test when we bump to Guile
