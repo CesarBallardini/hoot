@@ -519,6 +519,13 @@ Add @var{dir} to the front of the module load path.
 @itemx -o @var{out-file}
 Write output to @var{out-file}.
 
+@item  --bundle
+@itemx --bundle=@var{dir}
+@itemx -b @var{dir}
+When combined with @code{-o}, copy the web runtime libraries to
+@var{dir} or the directory of @var{out-file} (from @code{-o}) if
+@var{dir} is not specified.
+
 @item -x @var{extension}
 Add @var{extension} to the set of source file extensions.
 

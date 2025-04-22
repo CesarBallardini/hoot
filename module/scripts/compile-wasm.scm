@@ -66,6 +66,11 @@
 		  (if (assoc-ref result 'output-file)
 		      (fail "`-o' option cannot be specified more than once")
 		      (alist-cons 'output-file arg result))))
+        (option '(#\b "bundle") #f #t
+                (lambda (opt name arg result)
+                  (if (assoc-ref result 'bundle-dir)
+		      (fail "`-b' option cannot be specified more than once")
+		      (alist-cons 'bundle-dir (or arg #t) result))))
         (option '("r6rs") #f #f
 		(lambda (opt name arg result)
 		  (alist-cons 'install-r6rs? #t result)))
@@ -331,6 +336,16 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
                                options)))
          (input-files     (assoc-ref options 'input-files))
 	 (output-file     (assoc-ref options 'output-file))
+         (bundle-dir      (match (assoc-ref options 'bundle-dir)
+                            (#f #f)
+                            (#t
+                             (unless output-file
+                               (fail "`-b' must be used with `-o'"))
+                             (dirname output-file))
+                            (dir
+                             (unless output-file
+                               (fail "`-b' must be used with `-o'"))
+                             dir)))
 	 (vm              (or (assoc-ref options 'vm)
                               (and (not output-file)
                                    'hoot)))
@@ -345,6 +360,10 @@ Compile the Guile source file FILE into a WebAssembly module file.
 
   -L, --load-path=DIR  add DIR to the front of the module load path
   -o, --output=OFILE   write output to OFILE
+  -b, --bundle[=DIR]   when combined with `-o', copy web runtime libraries
+                       to DIR or the directory of OFILE if DIR is not
+                       specified.
+
   -x EXTENSION         add EXTENSION to the set of source file extensions
 
   -W, --warn=WARNING   emit warnings of type WARNING; use `--warn=help'
@@ -425,6 +444,13 @@ Report bugs to <~A>.~%"
               (put-bytevector out (assemble-wasm wasm)))
             wasm)
           (lambda (output-file wasm)
+            (define (bundle-copy root file-name)
+              (copy-file (string-append root "/" file-name)
+                         (string-append bundle-dir "/" file-name)))
+            (when bundle-dir
+              (bundle-copy %reflect-js-dir "reflect.js")
+              (bundle-copy %reflect-wasm-dir "reflect.wasm")
+              (bundle-copy %reflect-wasm-dir "wtf8.wasm"))
             (match vm
               (#f (values))
               ('hoot (run/hoot wasm async? user-imports))
