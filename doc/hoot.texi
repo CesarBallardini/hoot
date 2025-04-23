@@ -266,35 +266,53 @@ make check WASM_HOST=hoot
 @node Tutorial
 @section Tutorial
 
-Let's compile some simple Scheme programs and learn how to work with
-their compiled Wasm forms.
+This tutorial will cover compiling and running Scheme programs from
+the command-line, the Guile REPL, and the web browser.  Let's start
+with a simple program in a file called @file{tutorial.scm}:
 
-As we all know, the Answer to the Great and Ultimate Question, of
-Life, the Universe, and Everything is simply 42.  So, we should make
-sure that we can compile 42 to Wasm.  To do so, import the @code{(hoot
-compile)} module and call the @code{compile} procedure.
+@lisp
+(import (scheme base))
+(list 'hoot 'hoot)
+@end lisp
+
+This program can be compiled to Wasm and run in Hoot's Wasm
+interpreter with a single command:
+
+@example
+guild compile-wasm --run tutorial.scm
+@end example
+
+This will print the return value @code{(hoot hoot)}.  The @code{--run}
+flag is a handy way to quickly compile and test a small, simple
+program.
+
+Now, let's take a look at how to use Hoot programmatically from the
+Guile REPL.  Launch @command{guile}, import the @code{(hoot compile)}
+module and call the @code{compile} procedure.
 
 @lisp
 @verbatim
 scheme@(guile-user)> ,use (hoot compile)
-scheme@(guile-user)> (define the-answer (compile 42))
+scheme@(guile-user)> (define wasm
+                       (compile '(list 'hoot 'hoot)
+                                #:imports '((scheme base))))
 @end verbatim
 @end lisp
 
 The result is a Wasm module.  There is a lot of stuff inside, but
 we're not going to focus on that right now.  We should load and run
-the module to verify that it outputs 42 like we expect.  We can do so
-from the comfort of our Guile REPL because Hoot includes a Wasm
-interpreter.  There's no need to use a web browser or other Wasm
-runtime to try out small programs.
+the module to verify that it outputs @code{(hoot hoot)} like we
+expect.  We can do so from the comfort of our Guile REPL because Hoot
+includes a Wasm interpreter.  There's no need to use a web browser or
+other Wasm runtime to try out small programs.
 
-First, import the @code{(hoot reflect)} module.  Then, instantiate
-@code{the-answer} to load it into the Wasm interpreter:
+First, import the @code{(hoot reflect)} module.  Then, instantiate the
+Wasm module to boot up the interpreter:
 
 @lisp
 @verbatim
 scheme@(guile-user)> ,use (hoot reflect)
-scheme@(guile-user)> (define instance (hoot-instantiate the-answer))
+scheme@(guile-user)> (define instance (hoot-instantiate wasm))
 @end verbatim
 @end lisp
 
@@ -304,7 +322,7 @@ All that's left to do now is execute the program with
 @lisp
 @verbatim
 scheme@(guile-user)> (hoot-load instance)
-$5 = 42
+$1 = #<hoot (hoot hoot)>
 @end verbatim
 @end lisp
 
@@ -319,17 +337,16 @@ result immediately, there is a faster method. Just use the
 @lisp
 @verbatim
 scheme@(guile-user)> (compile-value '(list 1 2 3))
-$6 = #<hoot (1 2 3)>
+$2 = #<hoot (1 2 3)>
 @end verbatim
 @end lisp
 
 With @code{compile-value}, the compiled Wasm module is thrown away,
 which is just fine for testing throwaway code.
 
-Lists are cool and 42 is ultimately the answer to everything, but it
-would be a shame if we didn't talk about compiling something a little
-more complicated.  Let's compile a simple, tail-recursive procedure!
-How about good ol' factorial?
+Lists are cool but it would be a shame if we didn't talk about
+compiling something a little more complicated.  Let's compile a
+simple, tail-recursive procedure!  How about good ol' factorial?
 
 @lisp
 @verbatim
@@ -350,56 +367,39 @@ A Hoot procedure can be called just like a regular procedure:
 @lisp
 @verbatim
 scheme@(guile-user)> (hoot-factorial 5 1)
-$7 = 120
+$3 = 120
 @end verbatim
 @end lisp
 
 The Hoot reflection in Guile is great for quickly iterating on code,
 but what we really want is to get our programs running in a web
 browser.  We've compiled a couple of things to Wasm now, but the
-resulting modules have stayed within the confines of the Guile
-process.  To make something that can be loaded by a web browser, we
-need to use the assembler to create a Wasm binary:
+resulting modules have stayed within the confines of Hoot's Wasm
+interpreter.  To make something that can be loaded by a web browser,
+we need to create a Wasm binary.
 
-@lisp
-@verbatim
-scheme@(guile-user)> (define hello (compile "Hello, world!"))
-scheme@(guile-user)> ,use (wasm assemble)
-scheme@(guile-user)> (define bin (assemble-wasm hello))
-@end verbatim
-@end lisp
-
-Now, create a new directory for this tutorial:
+First, create a new directory for this tutorial:
 
 @example
 mkdir hoot-tutorial
+cd hoot-tutorial
 @end example
 
-Write the binary to disk in that directory:
+Then, write the following trivial program to @file{hello.scm}:
 
 @lisp
-@verbatim
-scheme@(guile-user)> ,use (ice-9 binary-ports)
-scheme@(guile-user)> (call-with-output-file "/path/to/hoot-tutorial/hello.wasm"
-                       (lambda (port)
-                         (put-bytevector port bin)))
-@end verbatim
+"Hello, world!"
 @end lisp
 
-To inspect Scheme values from JavaScript, Hoot provides the
-@file{reflect-js/reflect.js} library.  Copy that file and its
-associated Wasm helper modules, @file{reflect-wasm/reflect.wasm} and
-@file{reflect-wasm/wtf8.wasm}, to the @file{hoot-tutorial} directory:
+Compile it and generate a bundle with all the necessary runtime
+libraries:
 
 @example
-cd /path/to/hoot-tutorial
-cp /path/to/guile-hoot/reflect-js/reflect.js .
-cp /path/to/guile-hoot/reflect-wasm/reflect.wasm .
-cp /path/to/guile-hoot/reflect-wasm/wtf8.wasm .
+guild compile-wasm --bundle -o hello.wasm hello.scm
 @end example
 
-To run @file{hello.wasm}, we need a little JavaScript glue code.
-Let's call this @file{hello.js}:
+To run @file{hello.wasm}, we need to write a small JavaScript program
+to boot it up.  Let's call this @file{hello.js}:
 
 @example
 @verbatim
@@ -430,10 +430,11 @@ together:
 The file tree in @file{hoot-tutorial} should look like this:
 
 @example
-./reflect.js
 ./hello.js
-./index.html
+./hello.scm
 ./hello.wasm
+./index.html
+./reflect.js
 ./reflect.wasm
 ./wtf8.wasm
 @end example
@@ -448,9 +449,8 @@ guile -c '((@ (hoot web-server) serve))'
 @end verbatim
 @end example
 
-Visit @url{http://localhost:8088} in your web browser.  If it supports
-Wasm GC and tail calls then you should see the text ``Hello, world!''
-printed in the developer console.
+Visit @url{http://localhost:8088} in your web browser.  You should see
+the text ``Hello, world!'' printed in the developer console.
 
 We hope this tutorial has helped you get started with Hoot!  Read on
 for full API documentation.
