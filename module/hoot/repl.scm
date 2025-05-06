@@ -390,7 +390,7 @@ Evaluate the WASM instruction INSTR in the current debug context."
    (let ((execute (@@ (wasm vm) execute)))
      (match (current-wasm-debug)
        (($ <wasm-debug> position _ instance stack blocks locals)
-        (execute (repl-eval repl instr) position instance stack blocks locals))))))
+        (execute (repl-eval repl instr) position instance stack blocks locals '()))))))
 
 (define-meta-command ((wasm-continue wasm) repl)
   "wasm-continue
