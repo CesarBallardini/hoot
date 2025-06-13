@@ -109,8 +109,8 @@ for you.
 First, clone the repository:
 
 ```
-git clone https://gitlab.com/spritely/guile-hoot
-cd guile-hoot
+git clone https://codeberg.org/spritely/hoot
+cd hoot
 guix shell
 ./bootstrap.sh && ./configure && make
 ```
@@ -136,8 +136,8 @@ First, you need to build Guile from the `main` branch.
 Then you can clone and build this repo:
 
 ```
-git clone https://gitlab.com/spritely/guile-hoot
-cd guile-hoot
+git clone https://codeberg.org/spritely/hoot
+cd hoot
 ./bootstrap.sh && ./configure && make
 ```
 
@@ -231,6 +231,6 @@ our project template.
 For more examples of using Hoot, check out a couple of our other
 repos:
 
-* https://gitlab.com/spritely/guile-hoot-ffi-demo
-* https://gitlab.com/spritely/guile-hoot-meta-repl
-* https://gitlab.com/spritely/guile-hoot-game-jam-template
+* https://codeberg.org/spritely/hoot-ffi-demo
+* https://codeberg.org/spritely/hoot-repl
+* https://codeberg.org/spritely/hoot-game-jam-template
