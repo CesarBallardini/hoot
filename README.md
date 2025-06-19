@@ -72,11 +72,11 @@ Hoot is already available in [Guix](https://guix.gnu.org/):
 guix shell --pure guile-next guile-hoot
 ```
 
-### On Mac OS (homebrew)
+### On macOS (Homebrew)
 
-Hoot is
-[available in Mac OS thanks to to Alex Conchillo Flaqué](https://emacs.ch/@aconchillo/111257400576804393)
-(whose instructions we are repeating here)!
+Hoot is [available in macOS thanks to to Alex Conchillo Flaqué and the
+Guile Homebrew
+repository](https://github.com/aconchillo/homebrew-guile).
 
 Add the Guile Homebrew tap if you haven't already:
 
@@ -84,7 +84,8 @@ Add the Guile Homebrew tap if you haven't already:
 brew tap aconchillo/guile
 ```
 
-If Guile is already installed with Homebrew, unlink it since we need a newer version:
+If Guile is already installed with Homebrew, unlink it since we need a
+newer version:
 
 ```
 brew unlink guile
