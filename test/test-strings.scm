@@ -122,6 +122,8 @@
                     (string-suffix-ci? str1 str2 start1 end1 start2 end2))
              "IrDi" "BiRdIe" 1 3 1 5)
 
+  (test-call "\"\"" (lambda (str) (string-trim str)) "")
+  (test-call "\"\"" (lambda (str) (string-trim str)) "  \t  ")
   (test-call "\"fox  \"" (lambda (str) (string-trim str)) "  fox  ")
   (test-call "\"  fox\"" (lambda (str) (string-trim-right str)) "  fox  ")
   (test-call "\"fox\"" (lambda (str) (string-trim-both str)) "  fox  "))

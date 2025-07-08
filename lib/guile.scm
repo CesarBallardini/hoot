@@ -2357,7 +2357,7 @@
              ((? procedure?) char-pred))))
       (let lp ((sl sl))
         (match sl
-          (() "")
+          (() '())
           (((? char-pred c) . rest) (lp rest))
           (_ sl)))))
 
