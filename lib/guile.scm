@@ -2194,7 +2194,8 @@
                 (#\~ (write-char #\~ port) (lp args))
                 (#\% (newline port) (lp args))
                 (ch (error "unexpected format directive" template ch))))
-             (ch (write-char ch port) (lp args)))))))
+             (ch (write-char ch port) (lp args))))
+         (if #f #f))))
     (match port
       (#t (do-format (current-output-port)))
       (#f (call-with-output-string do-format))
