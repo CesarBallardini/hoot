@@ -649,7 +649,6 @@
     file-port?
     file-set-position
     fileno
-    filter!
     flock
     fluid->parameter
     fluid-bound?
@@ -1033,7 +1032,6 @@
     resolve-module
     resolve-r6rs-interface
     restore-signals
-    reverse!
     reverse-list->string
     rewinddir
     rmdir
@@ -1567,6 +1565,7 @@
           false-if-exception
           file-position
           filter
+          filter!
           finite?
           floor
           floor-quotient
@@ -1755,6 +1754,7 @@
           remainder
           restricted-vector-sort!
           reverse
+          reverse!
           round
           seek
           scm-error
@@ -2068,9 +2068,11 @@
         '()
         (cons (car lst) (list-head (cdr lst) (1- k)))))
 
-  ;; Guile's manual says that append! is not required to modify the
-  ;; list, so let's not!
+  ;; Guile's manual says that append!, filter!, and reverse! are not
+  ;; required to modify the list, so let's not!
   (define append! append)
+  (define filter! filter)
+  (define reverse! reverse)
 
   (define (delq item lst)
     (match lst
