@@ -2068,11 +2068,13 @@
         '()
         (cons (car lst) (list-head (cdr lst) (1- k)))))
 
-  ;; Guile's manual says that append!, filter!, and reverse! are not
-  ;; required to modify the list, so let's not!
+  ;; Guile's manual says that append! and filter! are not required to
+  ;; modify the list, so let's not!
   (define append! append)
   (define filter! filter)
-  (define reverse! reverse)
+
+  (define* (reverse! lst #:optional (newtail '()))
+    (append (reverse lst) newtail))
 
   (define (delq item lst)
     (match lst
