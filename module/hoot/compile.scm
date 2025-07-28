@@ -243,7 +243,7 @@ module bindings (private and exported) to be mutated at run-time."
     (match exp
       (($ <module-ref> src ('guile) name #f)
        (case name
-         ((memv not list cons list->vector map vector)
+         ((memv not list cons list->vector map vector append)
           (make-primitive-ref src name))
          ((identifier? syntax-violation)
           (make-module-ref src '(hoot core-syntax-helpers) name #t))
