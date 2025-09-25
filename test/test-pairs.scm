@@ -32,6 +32,14 @@
 (test-call "#t" (lambda (a b) (equal? a b)) '(1 2) '(1 2))
 (test-call "#f" (lambda (a b) (equal? a b)) '() '(1))
 (test-call "#f" (lambda (a b) (equal? a b)) '(1 2) '(2 1))
+
+;; quasiquote
+(test-call "(1 2 3)" (lambda (x) `(1 2 ,x)) 3)
+;; unquote-splicing at the end
+(test-call "(1 2 3 4)" (lambda (x) `(1 ,@x)) '(2 3 4))
+;; unquote-splicing in the middle
+(test-call "(1 2 3 4 5)" (lambda (x) `(1 ,@x 5)) '(2 3 4))
+
 ;; Circular lists
 (test-call "#t" (lambda ()
                   (let ((x (list 'a 'b 'c))
