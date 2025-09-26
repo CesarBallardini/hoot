@@ -508,9 +508,7 @@
                      (y* y))
                  (if (compare x* y*) x* y*)))
             ((_ x . y)
-             #'(let ((x* x)
-                     (m (f . y)))
-                 (if (compare x* m) x* m))))))))
+             #'(f x (f . y))))))))
 
   (define-minmax-expansion min %min <)
   (define-minmax-expansion max %max >)
