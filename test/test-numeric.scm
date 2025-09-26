@@ -157,6 +157,16 @@
 (test-call "288.0" (lambda (a b) (lcm a b)) 32.0 -36)
 (test-call "1" (lambda () (lcm)))
 
+;; min/max
+(test-call "1" (lambda (x) (min x)) 1)
+(test-call "1" (lambda (x y) (min x y)) 1 2)
+(test-call "1" (lambda (x y z) (min x y z)) 3 1 2)
+(test-call "1" (lambda (l) (apply min l)) '(3 2 1 5 4))
+(test-call "5" (lambda (x) (max x)) 5)
+(test-call "5" (lambda (x y) (max x y)) 4 5)
+(test-call "5" (lambda (x y z) (max x y z)) 4 5 3)
+(test-call "5" (lambda (l) (apply max l)) '(3 2 1 5 4))
+
 ;; rationalize
 (test-call "1/3" (lambda (a b) (rationalize a b)) 3/10 1/10)
 (test-call "1/4" (lambda (a b) (rationalize a b)) 2/10 1/10)

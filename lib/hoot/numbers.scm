@@ -1,5 +1,6 @@
 ;;; Bytevectors
 ;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -482,16 +483,37 @@
      ((x y . z)
       (apply lcm (lcm x y) z))))
 
-  (define max
-    (case-lambda
-     ((x) x)
-     ((x y) (if (> x y) x y))
-     ((x y . z) (apply max (max x y) z))))
-  (define min
-    (case-lambda
-     ((x) x)
-     ((x y) (if (< x y) x y))
-     ((x y . z) (apply min (min x y) z))))
+  (define-syntax-rule (define-minmax-expansion f %f compare)
+    (begin
+      (define %f
+        (case-lambda
+          ((x) x)
+          ((x y) (if (compare x y) x y))
+          ((x . rest)
+           (let lp ((m x)
+                    (rest rest))
+             (match rest
+               (() m)
+               ((x . rest)
+                (if (compare x m)
+                    (lp x rest)
+                    (lp m rest))))))))
+      (define-syntax f
+        (lambda (stx)
+          (syntax-case stx ()
+            (f (identifier? #'f) #'%f)
+            ((_ x) #'x)
+            ((_ x y)
+             #'(let ((x* x)
+                     (y* y))
+                 (if (compare x* y*) x* y*)))
+            ((_ x . y)
+             #'(let ((x* x)
+                     (m (f . y)))
+                 (if (compare x* m) x* m))))))))
+
+  (define-minmax-expansion min %min <)
+  (define-minmax-expansion max %max >)
 
   (define (negative? x) (< x 0))
   (define (positive? x) (> x 0))
