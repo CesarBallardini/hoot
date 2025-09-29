@@ -99,7 +99,6 @@ SOURCES = 					\
   scheme/repl.scm				\
   scheme/time.scm				\
   scheme/write.scm				\
-  srfi/srfi-1.scm				\
   srfi/srfi-9.scm				\
   srfi/srfi-9/gnu.scm				\
   srfi/srfi-11.scm				\
