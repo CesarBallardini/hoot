@@ -24,14 +24,34 @@
   (import (hoot syntax)
           (prefix (hoot records) hoot:))
 
-  (define-syntax-rule (define-record-type rtd (constructor cfield ...)
-                                          predicate
-                                          (field . g&s) ...)
-    (begin
-      (hoot:define-record-type rtd (%constructor field ...)
-                               predicate
-                               (field . g&s) ...)
-      (define constructor
-        (let ((field #f) ...)
-          (lambda (cfield ...)
-            (%constructor field ...)))))))
+  (define-syntax define-record-type
+    (lambda (stx)
+      (define (check-constructor-args cfields fields)
+        (define (valid-cfield? cfield)
+          (let lp ((fields fields))
+            (syntax-case fields ()
+              (()
+               (syntax-violation 'define-record-type
+                                 "unknown field in constructor spec"
+                                 stx cfield))
+              ((field . fields)
+               (or (free-identifier=? cfield #'field)
+                   (lp #'fields))))))
+        (syntax-case cfields ()
+          (() #t)
+          ((cfield . cfields)
+           (and (valid-cfield? #'cfield)
+                (check-constructor-args #'cfields fields)))))
+      (syntax-case stx ()
+        ((_ rtd (constructor cfield ...)
+            predicate
+            (field . g&s) ...)
+         (check-constructor-args #'(cfield ...) #'(field ...))
+         #'(begin
+             (hoot:define-record-type rtd (%constructor field ...)
+                                      predicate
+                                      (field . g&s) ...)
+             (define constructor
+               (let ((field #f) ...)
+                 (lambda (cfield ...)
+                   (%constructor field ...))))))))))
