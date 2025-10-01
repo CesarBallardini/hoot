@@ -444,7 +444,7 @@ Compile and run EXP in the Wasm interpreter."
     (run-wasm-and-print-results repl (apply compile exp opts))))
 
 (define-meta-command ((hoot-run-file hoot) repl file . opts)
-  "hoot-run FILE OPTS ...
+  "hoot-run-file FILE OPTS ...
 Compile and run FILE in the Wasm interpreter."
   (let ((file (repl-eval repl file))
         (opts (map (lambda (opt) (repl-eval repl opt)) opts)))
