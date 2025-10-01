@@ -4179,7 +4179,7 @@ instruction is evaluated.
 
 Found a bug?  Let us know!  Made an improvement?  Show us!  Issues can
 be filed and pull requests can be submitted on
-@url{https://gitlab.com/spritely/guile-hoot,GitLab}.
+@url{https://codeberg.org/spritely/hoot,Codeberg}.
 
 @node License
 @chapter License
