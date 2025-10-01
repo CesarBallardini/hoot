@@ -3601,7 +3601,7 @@ Parse @var{expr}, a Wasm module expressed as WAT code, and return a
 Wasm module.
 
 @lisp
-(parse-wat
+(wat->wasm
  '(module
    (func (export "add") (param $a i32) (param $b i32) (result i32)
          (i32.add (local.get $a)
