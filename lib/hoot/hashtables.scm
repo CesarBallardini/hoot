@@ -157,9 +157,20 @@
           (%hashq key)))
 
     (define (%hash key)
+      (define-syntax let-values
+        (syntax-rules ()
+          ((_ () body ...)
+           (begin body ...))
+          ((_ (((vars ...) exp) rest ...) body ...)
+           (call-with-values (lambda () exp)
+             (lambda (vars ...)
+               (let-values (rest ...)
+                 body ...))))))
       ;; Simple, non-commutative hash code combiner.
       (define (combine-hashes h1 h2)
         (logxor (ash h1 5) h2))
+      (define (half k)
+        (ash (1+ k) -1))
       ;; For hashing records:
       (define (assq-ref alist k)
         (and (pair? alist)
@@ -172,65 +183,61 @@
         (%struct-ref (%struct-vtable record) 4))
       (define (record-opaque? record)
         (assq-ref (record-properties record) 'opaque))
+      ;; For hashing bit/bytevectors
+      (define (hash-bytevector bv)
+        (%inline-wasm
+         '(func (param $bv (ref eq)) (result i64)
+                (i64.extend_i32_u
+                 (call $hash-bytevector
+                       (ref.cast $bytevector (local.get $bv)))))
+         bv))
+      (define (hash-bitvector bv)
+        (%inline-wasm
+         '(func (param $bv (ref eq)) (result i64)
+                (i64.extend_i32_u
+                 (call $hash-bitvector
+                       (ref.cast $bitvector (local.get $bv)))))
+         bv))
       ;; This recursive hashing algorithm with effort limit is inspired
       ;; by Chez Scheme.
-      (define (hash key k)
-        (let ((k (- k 1)))
+      (define (hash key h k)
+        (let ((k (1- k)))
           (cond
            ((<= k 0)                    ; out of hash juice :(
-            (values (%hashv key) 0))
-           ((string? key)
-            (values (string-hash key) k))
+            (values h 0))
            ((pair? key)
-            (let ((k/2 (ash (+ k 1) -1)))
-              (call-with-values (lambda () (hash (car key) k/2))
-                (lambda (h1 k*)
-                  (call-with-values (lambda () (hash (cdr key) (+ (- k k/2) k*)))
-                    (lambda (h2 k)
-                      (values (combine-hashes h1 h2) k)))))))
+            (let ((k/2 (half k)))
+              (let-values (((h k*) (hash (car key) h k/2)))
+                (hash (cdr key) h (+ (- k k/2) k*)))))
            ((vector? key)
-            (let ((seed #xbeadcafe))
-              (let lp ((i 0) (h seed) (k k))
+            (let ((seed #x594fa6d))
+              (let lp ((i 0) (h (combine-hashes h seed)) (k k))
                 (if (and (< i (vector-length key)) (> k 0))
-                    (let ((k/2 (ash (+ k 1) -1)))
-                      (call-with-values (lambda () (hash (vector-ref key i) k/2))
-                        (lambda (h* k*)
-                          (lp (+ i 1) (combine-hashes h h*) (+ (- k k/2) k*)))))
+                    (let ((k/2 (half k)))
+                      (let-values (((h k*) (hash (vector-ref key i) h k/2)))
+                        (lp (1+ i) h (+ (- k k/2) k*))))
                     (values h k)))))
+           ((string? key)
+            (values (combine-hashes h (string-hash key)) k))
            ((bytevector? key)
-            (values (%inline-wasm
-                     '(func (param $bv (ref eq)) (result i64)
-                            (i64.extend_i32_u
-                             (call $hash-bytevector
-                                   (ref.cast $bytevector (local.get $bv)))))
-                     key)
-                    k))
+            (values (combine-hashes h (hash-bytevector key)) k))
            ((bitvector? key)
-            (values (%inline-wasm
-                     '(func (param $bv (ref eq)) (result i64)
-                            (i64.extend_i32_u
-                             (call $hash-bitvector
-                                   (ref.cast $bitvector (local.get $bv)))))
-                     key)
-                    k))
+            (values (combine-hashes h (hash-bitvector key)) k))
            ((record? key)
             (if (record-opaque? key)
                 (values (%hashq key) k)
-                (let ((nfields (record-nfields key))
-                      (seed #xfacefeed))
-                  (let lp ((i 0) (h seed) (k k))
+                (let ((seed #x1dd32f33)
+                      (nfields (record-nfields key)))
+                  (let lp ((i 0) (h (combine-hashes h seed)) (k k))
                     (if (and (< i nfields) (> k 0))
-                        (let ((k/2 (ash k -1)))
-                          (call-with-values (lambda ()
-                                              (hash (%struct-ref key i) k/2))
-                            (lambda (h* k*)
-                              (lp (+ i 1) (combine-hashes h h*) (+ (- k k/2) k*)))))
+                        (let ((k/2 (half k)))
+                          (let-values (((h k*) (hash (%struct-ref key i) h k/2)))
+                            (lp (1+ i) h (+ (- k k/2) k*))))
                         (values h k))))))
            (else
-            (values (%hashv key) k)))))
-      (call-with-values (lambda () (hash key 64))
-        (lambda (hash-code k)
-          hash-code)))
+            (values (combine-hashes h (%hashv key)) k)))))
+      (let-values (((h k) (hash key #x12aec5bd 64)))
+        h))
 
     (define max-hash-size (1- (ash 1 32)))
 

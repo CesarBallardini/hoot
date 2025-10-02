@@ -25,45 +25,60 @@
 
 (test-begin "test-hash")
 
-(with-additional-imports ((hoot hashtables))
+(with-additional-imports ((hoot hashtables)
+                          (only (hoot numbers) most-positive-fixnum))
   ;; Hashing numbers
   (test-call "6" hashq 42 37)
 
   ;; Hashing pairs and lists.
-  (test-call "228" hash '(a . b) 389)
-  (test-call "94" hash '(a b) 389)
+  (test-call "4" hash '(a . b) 389)
+  (test-call "216" hash '(a b) 389)
   ;; Deeply nested list.
-  (test-call "69" hash '(a (b (c (d (e (f (g (h (i))))))))) 389)
+  (test-call "261" hash '(a (b (c (d (e (f (g (h (i))))))))) 389)
+  ;; Due to the effort limit, long lists with equal heads hash to the
+  ;; same value.
+  (test-call "#t"
+             (lambda ()
+               (let ((a '(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
+                            20 21 22 23 24 25 26 27 28 29 30 31))
+                     (b '(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19
+                            20 21 22 23 24 25 26 27 28 29 30 31 32 33 34)))
+                 (= (hash a most-positive-fixnum)
+                    (hash b most-positive-fixnum)))))
   ;; Circular list!
-  (test-call "65" hash
+  (test-call "261" hash
              (let ((x (list 'a 'b 'c)))
                (set-cdr! (cdr (cdr x)) x)
                x)
              389)
+
   ;; Hash composition should not be commutative.
-  (test-call "#f" (lambda () (= (hash '(a . b) 389) (hash '(b . a) 389))))
+  (test-call "#f"
+             (lambda ()
+               (= (hash '(a . b) most-positive-fixnum)
+                  (hash '(b . a) most-positive-fixnum))))
 
   ;; Hashing vectors of different length.
-  (test-call "200" hash #() 389)
-  (test-call "222" hash #(1 2 3) 389)
+  (test-call "161"  hash #() 389)
+  (test-call "93" hash #(1 2 3) 389)
 
   ;; Hashing bytevectors of different length.
-  (test-call "51"  hash #vu8() 389)
-  (test-call "155" hash #vu8(1) 389)
-  (test-call "224" hash #vu8(1 2) 389)
-  (test-call "294" hash #vu8(1 2 3) 389)
-  (test-call "206" hash #vu8(1 2 3 4) 389)
+  (test-call "150"  hash #vu8() 389)
+  (test-call "268" hash #vu8(1) 389)
+  (test-call "193" hash #vu8(1 2) 389)
+  (test-call "145" hash #vu8(1 2 3) 389)
+  (test-call "276"  hash #vu8(1 2 3 4) 389)
 
   ;; Hashing bitvectors of different length.
-  (test-call "173" hash #* 389)
-  (test-call "195" hash #*1010 389)
-  (test-call "119" hash #*01010 389)
+  (test-call "114" hash #* 389)
+  (test-call "207" hash #*1010 389)
+  (test-call "350" hash #*01010 389)
 
   ;; Empty bytevector should have different hash than empty bitvector.
   (test-call "#f" (lambda () (= (hash #vu8() 389) (hash #* 389))))
 
   ;; Hashing records.
-  (test-call "222" hash
+  (test-call "303" hash
              (let ()
                (define-record-type q (make-q a) q? (a q-a))
                (make-q 42))
