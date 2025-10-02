@@ -1331,7 +1331,7 @@
            (local.set $raw (struct.get $bytevector $vals (local.get $bv)))
            (local.set $len (array.len (local.get $raw)))
            (local.set $i (i32.const 4))
-           (local.set $h1 (i32.const ,(u32->s32 #xfeedbaba)))
+           (local.set $h1 (i32.const ,(u32->s32 #x9ad4da4)))
            ;; Hash most (potentially all) of the bytevector contents 4
            ;; bytes at a time.
            (loop $loop
@@ -1438,7 +1438,7 @@
            (local.set $raw (struct.get $bitvector $vals (local.get $bv)))
            (local.set $len (array.len (local.get $raw)))
            (local.set $i (i32.const 0))
-           (local.set $h1 (i32.const ,(u32->s32 #xdecafbad)))
+           (local.set $h1 (i32.const ,(u32->s32 #xa305e51)))
            ;; Hash bitvector contents.
            (loop $loop
                  (block $done
