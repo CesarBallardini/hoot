@@ -28,7 +28,12 @@
             hoot-load-extensions))
 
 (define hoot-load-path
-  (make-parameter (parse-path (getenv "HOOT_LOAD_PATH"))))
+  (make-parameter
+   (append (parse-path (getenv "HOOT_LOAD_PATH"))
+           ;; Add Guile's source modules to the load path so things
+           ;; like SRFIs can be imported without having to copy them
+           ;; into Hoot as system modules.
+           (list %guile-library-dir))))
 
 (define hoot-system-load-path
   (lambda () %stdlib-path))

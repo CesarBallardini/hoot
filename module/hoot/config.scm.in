@@ -22,6 +22,7 @@
 
 (define-module (hoot config)
   #:export (%version
+            %guile-library-dir
             %js-runner-dir
             %reflect-js-dir
             %reflect-wasm-dir
@@ -31,6 +32,8 @@
 
 (define %version "@PACKAGE_VERSION@")
 (define %datadir "@hoot_datadir@/@PACKAGE@/@PACKAGE_VERSION@")
+
+(define %guile-library-dir "@GUILE_LIBRARY_DIR@")
 
 (define %js-runner-dir
   (or (getenv "HOOT_JS_RUNNER_DIR")

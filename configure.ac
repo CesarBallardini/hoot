@@ -19,6 +19,10 @@ AC_SUBST([hoot_datadir])
 GUILE_PKG([3.0])
 GUILE_PROGS
 
+# Find Guile's module source files.
+GUILE_LIBRARY_DIR="`$PKG_CONFIG --variable=pkgdatadir guile-$GUILE_EFFECTIVE_VERSION`/$GUILE_EFFECTIVE_VERSION"
+AC_SUBST(GUILE_LIBRARY_DIR)
+
 # V8-based JS+Wasm runtimes (optional)
 AC_PATH_PROG([NODE], [node])
 AC_SUBST([NODE])
