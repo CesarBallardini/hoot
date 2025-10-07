@@ -445,8 +445,10 @@ Report bugs to <~A>.~%"
             wasm)
           (lambda (output-file wasm)
             (define (bundle-copy root file-name)
-              (copy-file (string-append root "/" file-name)
-                         (string-append bundle-dir "/" file-name)))
+              (let ((src (string-append root "/" file-name))
+                    (dst (string-append bundle-dir "/" file-name)))
+                (copy-file src dst)
+                (chmod dst #o644)))
             (when bundle-dir
               (bundle-copy %reflect-js-dir "reflect.js")
               (bundle-copy %reflect-wasm-dir "reflect.wasm")
