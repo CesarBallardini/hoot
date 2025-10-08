@@ -1,5 +1,5 @@
 ;;; Stack effects for instruction validation
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -224,6 +224,16 @@
        (() #f)))
     (($ <invalid-ctx>) #f)))
 
+(define (peek-under ctx)
+  (match ctx
+    ((or ($ <ctx> _ _ stack)
+         ($ <unreachable-ctx> _ _ stack))
+     (match stack
+       ((top next . stack) next)
+       ((top) #f)
+       (() #f)))
+    (($ <invalid-ctx>) #f)))
+
 (define (vector-assq v k)
   (let lp ((i 0))
     (and (< i (vector-length v))
@@ -425,10 +435,10 @@
        ('drop (-> (list (peek ctx)) '()))
        ('select (match args
                   (()
-                   (let ((top (peek ctx)))
+                   (let ((top (peek-under ctx)))
                      (-> (list top top 'i32) (list top))))
-                  ((type ...)
-                   (-> (append type type '(i32)) type))))
+                  ((types)
+                   (-> (append types types '(i32)) types))))
 
        ('local.get (match args
                      ((local)
