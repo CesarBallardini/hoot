@@ -33,7 +33,7 @@
       (origin
        (method git-fetch)
        (uri (git-reference
-             (url "https://git.savannah.gnu.org/git/guile.git")
+             (url "https://codeberg.org/guile/guile.git")
              (commit commit)))
        (file-name (git-file-name "guile" version))
        (sha256
