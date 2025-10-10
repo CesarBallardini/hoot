@@ -441,9 +441,9 @@
   baz)
  (let ()
    (define _ (if #f #f))
-   (define baz 42)
+   (define boop 42)
    (define baz 84)
-   baz)
+   boop)
  ("guile"
   (define-module (guile)
     #:pure
@@ -451,8 +451,8 @@
     #:re-export (define)))
  ("foo"
   (define-module (foo)
-    #:export (baz))
-  (define baz 42))
+    #:replace ((boop . baz)))
+  (define boop 42))
  ("bar"
   (define-module (bar)
     #:export (baz))

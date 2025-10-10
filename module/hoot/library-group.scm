@@ -71,7 +71,8 @@
   (prefix iset-prefix-prefix))
 
 (define-record-type <library>
-  (make-library src name version trusted? duplicate-handler exports isets body)
+  (make-library src name version trusted? duplicate-handler exports
+                replacements isets body)
   library?
   (src library-src)
   (name library-name)
@@ -79,6 +80,7 @@
   (trusted? library-trusted?)
   (duplicate-handler library-duplicate-handler)
   (exports library-exports)
+  (replacements library-replacements)
   (isets library-isets)
   (body library-body))
 
@@ -188,7 +190,7 @@ imports and exports to a @code{library}."
        (define imports
          (parse-imports (syntax->datum #'(import-spec ...))))
        (make-library src modname version trusted? forbid-duplicate-bindings
-                     exports imports #'(body ...))))))
+                     exports '() imports #'(body ...))))))
 
 (define (parse-r7rs-library form trusted? include-file features)
   "Given the R7RS library @var{form}, as a syntax object, parse out the
@@ -244,7 +246,7 @@ imports and exports to a @code{library}."
          (syntax-case clauses ()
            (()
             (make-library src modname version trusted? forbid-duplicate-bindings
-                          exports imports body))
+                          exports '() imports body))
            (((export spec ...) . clauses)
             (symbolic-match? export)
             (lp #'clauses
@@ -416,43 +418,78 @@ imports and exports to a @code{library}."
   (define (symbol->duplicate-handler sym)
     (match sym
       ('check
-       (lambda (name old new prev)
-         (forbid-duplicate-bindings name old new)))
-      ('first (lambda (name old new prev) (or prev old)))
-      ('last (lambda (name old new prev) new))
-      ('noop (lambda (name old new prev) #f))
-      ;; FIXME: Implement Guile's replace logic.
-      ('replace (lambda (name old new prev) new))
+       (lambda (name old-defs old new-defs new prev)
+         (forbid-duplicate-bindings name old-defs old new-defs new)))
+      ('first
+       (lambda (name old-defs old new-defs new prev)
+         (or prev old)))
+      ('last
+       (lambda (name old-defs old new-defs new prev)
+         (or prev new)))
+      ('noop
+       (lambda (name old-defs old new-defs new prev)
+         #f))
+      ('replace
+       (lambda (name old-defs old new-defs new prev)
+         (let ((old-replace? (lookup-replacement old-defs name))
+               (new-replace? (lookup-replacement new-defs name)))
+           (if old-replace?
+               (if new-replace?
+                   new
+                   (or prev old))
+               new))))
       ;; FIXME: Print warnings.  As of writing, warnings will be
       ;; printed *twice* due to how library compilation works.
       ;; Also, we don't have the necessary data to know if we are
       ;; overriding a core binding.
-      ('warn (lambda (name old new prev) #f))
-      ('warn-override-core (lambda (name old new prev) #f))
+      ('warn
+       (lambda (name old-defs old new-defs new prev)
+         #f))
+      ('warn-override-core
+       (lambda (name old-defs old new-defs new prev)
+         #f))
       ;; TODO: We don't support GOOPS yet.
       ('merge-generics
-       (lambda (name old new prev) (error "GOOPS is unsupported")))
+       (lambda (name old-defs old new-defs new prev)
+         (error "GOOPS is unsupported")))
       ('merge-accessors
-       (lambda (name old new prev) (error "GOOPS is unsupported")))))
+       (lambda (name old-defs old new-defs new prev)
+         (error "GOOPS is unsupported")))))
   (let ((handlers (map symbol->duplicate-handler duplicates)))
-    (lambda (name old new)
+    (lambda (name old-defs old new-defs new)
       (let lp ((prev #f) (handlers handlers))
         (match handlers
           (() (or prev (error "unresolved duplicate definition" name)))
           ((handler . rest)
-           (match (handler name old new prev)
+           (match (handler name old-defs old new-defs new prev)
              (#f (lp prev rest))
              (binding (lp binding rest)))))))))
 
 (define %default-guile-duplicate-handlers '(replace warn-override-core warn last))
 
 (define (parse-guile-library head body trusted?)
-  (define (parse-exports exports)
-    ;; -> ((local . public) ...)
-    (map (match-lambda
-           ((? id? id) (cons id id))
-           (((? id? from) . (? id? to)) (cons from to)))
-         exports))
+  (define (parse-exports val prev)
+    (syntax-case val ()
+      ((spec ...)
+       (fold
+        (lambda (spec prev)
+          (syntax-case spec ()
+            (id
+             (id? (syntax->datum #'id))
+             (acons (syntax->datum #'id) (syntax->datum #'id)
+                    prev))
+            ((from . to)
+             (and (id? (syntax->datum #'from))
+                  (id? (syntax->datum #'to)))
+             (acons (syntax->datum #'from) (syntax->datum #'to)
+                    prev))
+            (_
+             (syntax-violation 'define-module "invalid export"
+                               head spec))))
+        prev #'(spec ...)))
+      (_
+       (syntax-violation 'define-module "invalid export list"
+                         head #'val))))
 
   (define (parse-autoload modname bindings)
     (match (syntax->datum modname)
@@ -473,21 +510,23 @@ imports and exports to a @code{library}."
 
   (define (parse-define-module-args args)
     (let parse ((args args)
-                (imports '()) (exports '()) (version #f) (pure? #f)
+                (imports '()) (exports '()) (replacements '())
+                (version #f) (pure? #f)
                 (duplicates %default-guile-duplicate-handlers))
       (syntax-case args ()
         (()
          (values (finish-guile-imports (reverse imports) #:pure? pure?)
                  (reverse exports)
+                 (reverse replacements)
                  version
                  (make-guile-duplicate-handler duplicates)))
         ((kw . args)
          (match (convert-sloppy-keyword (syntax->datum #'kw))
            (#:pure
-            (parse #'args imports exports version #t duplicates))
+            (parse #'args imports exports replacements version #t duplicates))
            (#:no-backtrace
             ;; Ignore.
-            (parse #'args imports exports version pure? duplicates))
+            (parse #'args imports exports replacements version pure? duplicates))
            ((? keyword? kw')
             (syntax-case #'args ()
               ((val . args)
@@ -498,23 +537,28 @@ imports and exports to a @code{library}."
                                       head #'val))
                   (match (syntax->datum #'val)
                     (((? version-component? version) ...)
-                     (parse #'args imports exports version pure? duplicates))
+                     (parse #'args imports exports replacements
+                            version pure? duplicates))
                     (_
                      (syntax-violation 'define-module "invalid #:version"
                                        head #'val))))
                  (#:duplicates
                   (match (syntax->datum #'val)
                     ((and ((? duplicate-resolver?) ..1) duplicates)
-                     (parse #'args imports exports version pure? duplicates))
+                     (parse #'args imports exports replacements
+                            version pure? duplicates))
                     (_
                      (syntax-violation 'define-module "invalid #:duplicates"
                                        head #'val))))
                  (#:filename
                   ;; Ignore.
-                  (parse #'args imports exports version pure? duplicates))
+                  (parse #'args imports exports replacements
+                         version pure? duplicates))
                  (#:declarative?
                   (syntax-case #'val ()
-                    (#t (parse #'args imports exports version pure? duplicates))
+                    (#t
+                     (parse #'args imports exports replacements
+                            version pure? duplicates))
                     (_
                      (syntax-violation
                       'define-module
@@ -522,43 +566,25 @@ imports and exports to a @code{library}."
                       head #'val))))
                  (#:use-module
                   (let ((ispec (parse-guile-import #'val)))
-                    (parse #'args (cons ispec imports) exports version pure? duplicates)))
+                    (parse #'args (cons ispec imports) exports replacements
+                           version pure? duplicates)))
                  (#:use-syntax
                   (syntax-violation 'define-module "#:use-syntax not supported"
                                     head #'val))
                  ((or #:export #:re-export
-                      #:export-syntax #:re-export-syntax
-                      #:replace #:replace-syntax
+                      #:export-syntax #:re-export-syntax)
+                  (parse #'args imports (parse-exports #'val exports) replacements
+                         version pure? duplicates))
+                 ((or #:replace #:replace-syntax
                       #:re-export-and-replace)
-                  (syntax-case #'val ()
-                    ((spec ...)
-                     (parse
-                      #'args imports
-                      (fold
-                       (lambda (spec exports)
-                         (syntax-case spec ()
-                           (id
-                            (id? (syntax->datum #'id))
-                            (acons (syntax->datum #'id) (syntax->datum #'id)
-                                   exports))
-                           ((from . to)
-                            (and (id? (syntax->datum #'from))
-                                 (id? (syntax->datum #'to)))
-                            (acons (syntax->datum #'from) (syntax->datum #'to)
-                                   exports))
-                           (_
-                            (syntax-violation 'define-module "invalid export"
-                                              head spec))))
-                       exports #'(spec ...))
-                      version pure? duplicates))
-                    (_
-                     (syntax-violation 'define-module "invalid export list"
-                                       head #'val))))
+                  (parse #'args imports exports (parse-exports #'val replacements)
+                         version pure? duplicates))
                  (#:autoload
                   (syntax-case #'args ()
                     ((bindings . args)
                      (let ((ispec (parse-autoload #'val #'bindings)))
-                       (parse #'args (cons ispec imports) exports version pure? duplicates)))
+                       (parse #'args (cons ispec imports) exports replacements
+                              version pure? duplicates)))
                     (_
                      (syntax-violation 'define-module "missing #:autoload bindings"
                                        head #'(val . args)))))
@@ -577,11 +603,11 @@ imports and exports to a @code{library}."
     ((define-module (modname ...) arg ...)
      (and-map id? (syntax->datum #'(modname ...)))
      (call-with-values (lambda () (parse-define-module-args #'(arg ...)))
-       (lambda (imports exports version duplicate-handler)
+       (lambda (imports exports replacements version duplicate-handler)
          (define src
            (and (syntax? #'define-module) (syntax-sourcev #'define-module)))
          (make-library src (syntax->datum #'(modname ...)) version trusted?
-                       duplicate-handler exports imports body))))
+                       duplicate-handler exports replacements imports body))))
     (_
      (syntax-violation 'define-module "invalid define-module form" head))))
 
@@ -754,12 +780,20 @@ program."
 ;;          | <host-primitive>
 ;;          | <expand-time-value>
 (define-record-type <module-definitions>
-  (make-module-definitions private public)
+  (make-module-definitions private public replacements provenance)
   module-definitions?
   ;; Hash table of symbol -> <value>.
   (private module-private-definitions)
   ;; Hash table of symbol -> <value>.
-  (public module-public-definitions))
+  (public module-public-definitions)
+  ;; The following fields are to support Guile-flavored modules which
+  ;; have complicated duplicate binding rules unlike standard Scheme
+  ;; which simply forbids them.
+  ;;
+  ;; Hash table of symbol -> boolean
+  (replacements module-replacements)
+  ;; Hash table of <value> -> <module-definitions>
+  (provenance module-provenance))
 
 (define-record-type <definition>
   (make-definition name sym val)
@@ -773,7 +807,12 @@ program."
   statement?
   (exp statement-exp))
 
-(define (forbid-duplicate-bindings name old new)
+(define (lookup-replacement defs name)
+  (match defs
+    (($ <module-definitions> _ _ replacements)
+     (hashq-ref replacements name))))
+
+(define (forbid-duplicate-bindings name old-defs old new-defs new)
   (match old
     ((? import?) (error "duplicate imports" old new))
     (_ (error "duplicate definition" name))))
@@ -869,7 +908,10 @@ tail position."
     (when (hash-ref module-definitions modname)
       (error "duplicate module" modname))
     (define defs
-      (make-module-definitions (make-hash-table) (make-hash-table)))
+      (make-module-definitions (make-hash-table)
+                               (make-hash-table)
+                               (make-hash-table)
+                               (make-hash-table)))
     (hash-set! module-definitions modname defs)
     defs)
   (define (lookup-module-definitions modname)
@@ -878,29 +920,37 @@ tail position."
           (missing-library modname)
           (error "unknown module" modname))))
 
-  (define (add-definition! defs name public? duplicate-handler value)
+  (define (add-definition! defs from name public? duplicate-handler value)
     (match defs
-      (($ <module-definitions> private public)
-       (let* ((t (if public? public private))
-              (existing (hashq-ref t name))
-              (value (if existing
-                         (duplicate-handler name existing value)
-                         value)))
+      (($ <module-definitions> private public _ provenance)
+       (let ((t (if public? public private)))
          (match (hashq-ref t name)
-           (#f (hashq-set! t name value))
+           (#f
+            (hashq-set! t name value)
+            (hashq-set! provenance value from))
+           ;; TODO: Need to get modules where bindings came from.
            (existing
-            (hashq-set! t name (duplicate-handler name existing value))))))))
+            (let* ((from* (hashq-ref provenance existing))
+                   (winner (duplicate-handler name from* existing from value)))
+              (unless (eq? winner existing)
+                (hashq-set! t name winner)
+                (hashq-set! provenance winner from)))))))))
   (define (lookup-definition defs name public?)
     (match defs
       (($ <module-definitions> private public)
        (hashq-ref (if public? public private) name))))
+
+  (define (add-replacement! defs name)
+    (match defs
+      (($ <module-definitions> _ _ replacements)
+       (hashq-set! replacements name #t))))
 
   ;; Add definitions from primitive module.
   (when primitives
     (let ((defs (add-module-definitions! primitives)))
       (module-for-each
        (lambda (name box)
-         (add-definition! defs name #t #f
+         (add-definition! defs #f name #t #f
                           (match (primitive-for-variable box)
                             (#f (make-host-primitive name))
                             (name (make-primitive name)))))
@@ -978,7 +1028,7 @@ tail position."
     (make-module-set src (annotate-modname mod) name public? val))
 
   (define (make-expand-time-module modname filename version imports exports
-                                   duplicate-handler)
+                                   replacements duplicate-handler)
     "Create the host module in which to store compile-time library
 definitions.  The module may import other host libraries."
     (define imports-by-module (make-hash-table))
@@ -1012,30 +1062,40 @@ definitions.  The module may import other host libraries."
       (let ()
         (define imports-by-name (make-hash-table))
         (for-each (match-lambda
-                    ((and import ($ <import> _ _ imported))
+                    ((and import ($ <import> import-modname _ imported))
                      (match (hashq-ref imports-by-name imported)
                        (#f (hashq-set! imports-by-name imported import))
-                       (existing
+                       ((and existing ($ <import> existing-modname))
                         (hashq-set! imports-by-name imported
-                                    (duplicate-handler imported existing import))))))
+                                    (duplicate-handler
+                                     imported
+                                     (lookup-module-definitions existing-modname)
+                                     existing
+                                     (lookup-module-definitions import-modname)
+                                     import))))))
                   imports)
         (partition (match-lambda
-                     ((local . public) (not (hashq-ref imports-by-name local))))
+                     ((local . public)
+                      (or (not (hashq-ref imports-by-name local))
+                          ;; Replacements of imported bindings should
+                          ;; not be considered re-exports.
+                          (assq-ref replacements local))))
                    exports)))
     (define-module* (annotate-modname modname)
       #:filename filename
       #:pure #t
+      #:declarative? #t
       #:version version
       #:imports module-import-decls
       #:exports module-export-decls
       #:re-exports module-re-export-decls
-      #:declarative? #t))
+      #:replacements replacements))
 
   (define (tree-il-for-each f exp)
     (define fold (make-tree-il-folder))
     (fold exp (lambda (exp) (values)) f))
 
-  (define (tree-il->reversed-bindings exp modname imports exports
+  (define (tree-il->reversed-bindings exp modname imports exports replacements
                                       duplicate-handler
                                       add-definition add-statement
                                       bindings)
@@ -1054,11 +1114,11 @@ procedure is called to resolve issues of duplicate definitions."
     ;; Add definitions for imports.
     (for-each (match-lambda
                 (($ <import> imod exported imported)
-                 (match (lookup-definition (lookup-module-definitions imod)
-                                           exported #t)
-                   (#f (error "unknown import?" imod exported))
-                   (value (add-definition! defs imported #f duplicate-handler
-                                           value)))))
+                 (let ((from (lookup-module-definitions imod)))
+                   (match (lookup-definition from exported #t)
+                     (#f (error "unknown import?" imod exported))
+                     (value (add-definition! defs from imported #f
+                                             duplicate-handler value))))))
               imports)
 
     ;; Prohibit set! to imports.  Check module on expanded toplevel defs
@@ -1084,7 +1144,7 @@ procedure is called to resolve issues of duplicate definitions."
     ;; Record local definitions and allocate lexicals for them.
     (tree-il-for-each (match-lambda
                         (($ <toplevel-define> src mod name exp)
-                         (add-definition! defs name #f duplicate-handler
+                         (add-definition! defs defs name #f duplicate-handler
                                           (make-lexical (gensym "top")))
                          (values))
                         (_ (values)))
@@ -1114,10 +1174,16 @@ procedure is called to resolve issues of duplicate definitions."
                       (error "missing definition for export"
                              modname local exported))
                     (let ((val (make-expand-time-value)))
-                      (add-definition! defs local #f duplicate-handler val)
-                      (add-definition! defs exported #t duplicate-handler val)))
-                   (val (add-definition! defs exported #t duplicate-handler val)))))
-              exports)
+                      (add-definition! defs defs local #f duplicate-handler val)
+                      (add-definition! defs defs exported #t duplicate-handler val)))
+                   (val (add-definition! defs defs exported #t duplicate-handler val)))))
+              (append exports replacements))
+
+    ;; Register replacement bindings.
+    (for-each (match-lambda
+                ((_ . exported)
+                 (add-replacement! defs exported)))
+              replacements)
 
     ;; Resolve references to local definitions to lexical-ref or
     ;; primitive-ref.
@@ -1206,11 +1272,11 @@ procedure is called to resolve issues of duplicate definitions."
       (#(filename line column) filename)))
 
   (define (module->reversed-bindings src modname version imports exports
-                                     duplicate-handler body expand)
+                                     replacements duplicate-handler body expand)
     (define filename (srcv-filename src))
     (define ctmod
       (make-expand-time-module modname filename version imports exports
-                               duplicate-handler))
+                               replacements duplicate-handler))
     (define expanded
       (expand call-with-target ctmod #`(begin . #,body)
                       #:residualize-syntax-transformers?
@@ -1221,7 +1287,7 @@ procedure is called to resolve issues of duplicate definitions."
                             make-namespaced-module-ref
                             make-namespaced-module-set))
     (lower
-     (tree-il->reversed-bindings expanded modname imports exports
+     (tree-il->reversed-bindings expanded modname imports exports replacements
                                  duplicate-handler
                                  add-statement add-definition
                                  (lift '()))))
@@ -1233,10 +1299,10 @@ of the library within that module.  Collect residual definitions and
 statements into a reversed list."
     (match library
       (($ <library> src modname version trusted? duplicate-handler exports
-          isets body)
+          replacements isets body)
        (define imports (parse-isets isets trusted?))
        (append (module->reversed-bindings src modname version imports exports
-                                          duplicate-handler body
+                                          replacements duplicate-handler body
                                           expand-library)
                bindings))))
 
@@ -1248,7 +1314,7 @@ module with a fresh name will be defined for the purposes of expanding"
       (($ <program> src trusted? duplicate-handler isets body)
        (define modname (list (gensym "library-group-program")))
        (define imports (parse-isets isets trusted?))
-       (append (module->reversed-bindings src modname '() imports '()
+       (append (module->reversed-bindings src modname '() imports '() '()
                                           duplicate-handler body
                                           expand-program)
                bindings))))
