@@ -158,6 +158,13 @@ function instantiate_streaming(path, imports) {
     return WebAssembly.instantiate(bytes, imports);
 }
 
+function instantiate(source, imports) {
+  if (typeof source === "string") {
+    return instantiate_streaming(source, imports);
+  }
+  return WebAssembly.instantiate(source, imports);
+}
+
 class IterableWeakSet {
     #array;
     #set;
@@ -895,7 +902,7 @@ class SchemeModule {
             debug_str_scm(x, y) { console.log(`debug: ${x}: #<scm>`); },
         };
     }
-    static async fetch_and_instantiate(path, { abi, reflect_wasm_dir = '.',
+    static async fetch_and_instantiate(path_or_data, { abi, reflect_wasm_dir = '.',
                                                user_imports = {} }) {
         await load_wtf8_helper_module(reflect_wasm_dir);
         let io = {
@@ -954,8 +961,9 @@ class SchemeModule {
           rt: SchemeModule.#rt,
           abi, debug, io, ffi, finalization, ...user_imports
         };
-        let { module, instance } = await instantiate_streaming(path, imports);
-        let mod = new SchemeModule(instance);
+        var mod = null;
+        let { module, instance } = await instantiate(path_or_data, imports);
+        mod = new SchemeModule(instance);
         return mod;
     }
     set_io_handler(h) { this.#io_handler = h; }
