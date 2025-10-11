@@ -33,4 +33,4 @@
   (write-char char port))
 
 (define* (put-string port str #:optional (start 0) (count (- (string-length str) start)))
-  (write-string (substring str start (+ start count))))
+  (write-string (substring str start (+ start count)) port))
