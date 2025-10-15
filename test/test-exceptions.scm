@@ -163,7 +163,7 @@
                          (procedure->external
                           (lambda () (error "uh oh")))))
                       #:unwind? #t))
-                 #:imports `(,@%default-program-imports
+                 #:imports `((scheme base)
                              (hoot exceptions)
                              (hoot ffi))
                  #:wasm-imports

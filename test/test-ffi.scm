@@ -34,7 +34,7 @@
   (test-equal name
               expected
               (compile-value 'source
-                             #:imports (cons '(hoot ffi) %default-program-imports)
+                             #:imports '((hoot ffi) (scheme base))
                              #:wasm-imports imports)))
 
 (test-ffi
