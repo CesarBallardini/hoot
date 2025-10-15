@@ -522,6 +522,8 @@ module bindings (private and exported) to be mutated at run-time."
 
   (define group
     (syntax-case forms ()
+      (()
+       (syntax-violation 'compile "empty program" forms))
       (((library-group . _))
        (symbolic-match? library-group)
        (parse-library-group (car forms) #:include-file include-file
@@ -536,9 +538,10 @@ module bindings (private and exported) to be mutated at run-time."
       (((use-modules . imports) . body)
        (symbolic-match? use-modules)
        (parse-library-group #'(library-group (use-modules . imports) . body)))
-      (_
-       (parse-library-group
-        `(library-group (import . ,%default-program-imports) . ,forms)))))
+      ((exp . _)
+       (syntax-violation 'compile
+                         "program must begin with import or use-modules"
+                         #'exp))))
 
   (compile group
            #:import-abi? import-abi?
