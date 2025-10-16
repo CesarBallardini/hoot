@@ -110,24 +110,23 @@
     (($ <iset-library> name version) name)))
 
 (define (id? x) (symbol? x))
-(define (name-component? x) (id? x))
 (define (version-component? x) (and (exact-integer? x) (not (negative? x))))
 (define (name-matches? stx sym)
   (eq? (syntax->datum stx) sym))
 (define-syntax-rule (symbolic-match? name)
   (name-matches? #'name 'name))
 
-(define parse-name+version
-  (match-lambda
-    (((? name-component? name) ... ((? version-component? version) ...))
-     (values name version))
-    (((? name-component? name) ...)
-     (values name '()))))
-
 (define (includes-forbidden filename)
   (error "library-group include clause forbidden" filename))
 
-(define (parse-imports import-sets)
+(define (parse-r6rs-name+version name+version)
+  (match name+version
+    (((? id? name) ... ((? version-component? version) ...))
+     (values name version))
+    (((? id? name) ...)
+     (values name '()))))
+
+(define (parse-r6rs-imports import-sets)
   (define parse-import-set
     (match-lambda
       ((head . tail)
@@ -152,7 +151,7 @@
              (match tail
                ((name+version)
                 (call-with-values (lambda ()
-                                    (parse-name+version name+version))
+                                    (parse-r6rs-name+version name+version))
                   (lambda (name version)
                     (make-iset-library name version))))))
          (_
@@ -193,13 +192,51 @@ imports and exports to a @code{library}."
        (define src
          (and (syntax? #'library) (syntax-sourcev #'library)))
        (define-values (modname version)
-         (parse-name+version (syntax->datum #'(name ...))))
+         (parse-r6rs-name+version (syntax->datum #'(name ...))))
        (define exports
          (parse-exports (syntax->datum #'(export-spec ...))))
        (define imports
-         (parse-imports (syntax->datum #'(import-spec ...))))
+         (parse-r6rs-imports (syntax->datum #'(import-spec ...))))
        (make-library src modname version trusted? forbid-duplicate-bindings
                      exports '() imports #'(body ...))))))
+
+(define (parse-r7rs-name name)
+  (match name
+    (((? id? name) ...)
+     name)))
+
+(define (parse-r7rs-imports import-sets)
+  (define parse-import-set
+    (match-lambda
+      ((head . tail)
+       (match head
+         ('only
+          (match tail
+            ((iset (? id? select) ...)
+             (make-iset-only (parse-import-set iset) select))))
+         ('except
+          (match tail
+            ((iset (? id? hide) ...)
+             (make-iset-except (parse-import-set iset) hide))))
+         ('prefix
+          (match tail
+            ((iset (? id? prefix))
+             (make-iset-prefix (parse-import-set iset) prefix))))
+         ('rename
+          (match tail
+            ((iset ((? id? from) (? id? to)) ...)
+             (make-iset-rename (parse-import-set iset) (map cons from to)))))
+         ('library
+             (match tail
+               ((name)
+                (make-iset-library (parse-r7rs-name name) '()))))
+         (_
+          (parse-import-set `(library (,head . ,tail))))))))
+  (map (match-lambda
+         ;; Strip level.
+         (('for iset level ...) (parse-import-set iset))
+         (iset                  (parse-import-set iset)))
+       import-sets))
 
 (define (parse-r7rs-library form trusted? include-file features)
   "Given the R7RS library @var{form}, as a syntax object, parse out the
@@ -248,13 +285,12 @@ imports and exports to a @code{library}."
   (syntax-case form ()
     ((define-library (name ...) clause ...)
      (symbolic-match? define-library)
-     (let ((src (and (syntax? #'library) (syntax-sourcev #'library))))
-       (define-values (modname version)
-         (parse-name+version (syntax->datum #'(name ...))))
+     (let ((modname (parse-r7rs-name (syntax->datum #'(name ...))))
+           (src (and (syntax? #'library) (syntax-sourcev #'library))))
        (let lp ((clauses #'(clause ...)) (exports '()) (imports '()) (body '()))
          (syntax-case clauses ()
            (()
-            (make-library src modname version trusted? forbid-duplicate-bindings
+            (make-library src modname '() trusted? forbid-duplicate-bindings
                           exports '() imports body))
            (((export spec ...) . clauses)
             (symbolic-match? export)
@@ -266,7 +302,7 @@ imports and exports to a @code{library}."
             (symbolic-match? import)
             (lp #'clauses
                 exports
-                (append (parse-imports (syntax->datum #'(spec ...)))
+                (append (parse-r7rs-imports (syntax->datum #'(spec ...)))
                         imports)
                 body))
            (((begin form ...) . clauses)
@@ -686,7 +722,7 @@ program."
           (values (reverse libraries)
                   (list
                    (make-program #f trusted? forbid-duplicate-bindings
-                                 (parse-imports
+                                 (parse-r7rs-imports
                                   (syntax->datum #'(import-spec ...)))
                                  #'forms))))
          ((use-modules import-spec ...)
