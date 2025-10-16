@@ -25,12 +25,14 @@
           fluid-ref
           fluid-set!
           with-fluid*
-          with-fluids)
+          with-fluids
+          with-fluids*)
   (import (only (hoot primitives)
                 %fluid-ref %fluid-set! %with-fluid*
                 guile:make-fluid guile:fluid?)
           (hoot cond-expand)
           (hoot inline-wasm)
+          (hoot match)
           (hoot syntax))
 
   (cond-expand
@@ -75,4 +77,16 @@
            #`(let ((fluid-tmp fluid) ...)
                (let ((val-tmp val) ...)
                  #,(emit-with-fluids #'((fluid-tmp val-tmp) ...)
-                                     #'(let () exp exp* ...))))))))))
+                                     #'(let () exp exp* ...)))))))))
+
+  (define (with-fluids* fluids values thunk)
+    (match fluids
+      (()
+       (match values
+         (() (thunk))))
+      ((fluid . fluids)
+       (match values
+         ((value . values)
+          (with-fluid* fluid value
+            (lambda ()
+              (with-fluids* fluids values thunk)))))))))

@@ -58,4 +58,13 @@
                      (e (fluid-ref fluid)))
                 (list a c d e)))))
 
+(with-additional-imports
+  ((hoot fluids))
+  (test-call "3"
+             (lambda ()
+               (let* ((fluid1 (make-fluid 42))
+                      (fluid2 (make-fluid 77)))
+                 (with-fluids* (list fluid1 fluid2) (list 10 7)
+                   (lambda () (- (fluid-ref fluid1) (fluid-ref fluid2))))))))
+
 (test-end* "test-fluids")

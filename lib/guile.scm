@@ -1350,7 +1350,6 @@
     warn
     with-continuation-barrier
     with-ellipsis
-    with-fluids*
     xsubstring))
 
 (library (guile)
@@ -1866,6 +1865,7 @@
           with-exception-handler
           with-fluid*
           with-fluids
+          with-fluids*
           with-input-from-file
           with-input-from-port
           with-input-from-string
