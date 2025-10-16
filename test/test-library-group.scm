@@ -216,6 +216,20 @@
           (import (hoot primitives))
           (define bar 42))))
 
+;; R7RS style module with integer in the name.
+(test-library-group
+ (library-group
+  (include "foo")
+  (import (foo 1))
+  bar)
+ (let ()
+   (define bar 42)
+   bar)
+ ("foo" (define-library (foo 1)
+           (export bar)
+           (import (hoot primitives))
+           (begin (define bar 42)))))
+
 ;; Basic guile module.
 (test-library-group
  (library-group

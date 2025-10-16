@@ -211,9 +211,13 @@ imports and exports to a @code{library}."
                      exports '() imports #'(body ...))))))
 
 (define (parse-r7rs-name name)
-  (match name
-    (((? id? name) ...)
-     name)))
+  (define (exact-non-negative-integer? x)
+    (and (exact-integer? x) (not (negative? x))))
+  (map (match-lambda
+         ((? id? id) id)
+         ((? exact-non-negative-integer? x)
+          (string->symbol (number->string x))))
+       name))
 
 (define (parse-r7rs-imports import-sets)
   (define parse-import-set
