@@ -120,11 +120,21 @@
   (error "library-group include clause forbidden" filename))
 
 (define (parse-r6rs-name+version name+version)
+  (define (parse-srfi-n n)
+    (let ((s (symbol->string n)))
+      (if (eqv? (string-ref s 0) #\:)
+          (string->symbol (string-append "srfi-" (string-drop s 1)))
+          n)))
+  (define (parse-name name)
+    (match name
+      (('srfi n . rest) ; canonicalize SRFI names
+       `(srfi ,(parse-srfi-n n) ,@rest))
+      (_ name)))
   (match name+version
     (((? id? name) ... ((? version-component? version) ...))
-     (values name version))
+     (values (parse-name name) version))
     (((? id? name) ...)
-     (values name '()))))
+     (values (parse-name name) '()))))
 
 (define (parse-r6rs-imports import-sets)
   (define parse-import-set
