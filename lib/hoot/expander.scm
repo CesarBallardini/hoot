@@ -46,7 +46,7 @@
 ;;; Code:
 
 (library (hoot expander)
-  (export (rename macroexpand expand-syntax)
+  (export (rename (macroexpand expand-syntax))
           initialize-core-syntax!)
   (import (hoot apply)
           (hoot assoc)

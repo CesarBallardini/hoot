@@ -31,7 +31,7 @@
           port-conversion-strategy
           set-port-encoding!
           set-port-conversion-strategy!
-          (rename %port-read-buffering port-read-buffering)
+          (rename (%port-read-buffering port-read-buffering))
           get-output-bytevector
           open-output-bytevector
           open-input-bytevector

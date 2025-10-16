@@ -1,5 +1,6 @@
 ;;; Library-group expander
 ;;; Copyright (C) 2024, 2025 Igalia, S.L.
+;;; Copyright (C) 2025 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -167,10 +168,18 @@
 imports and exports to a @code{library}."
   (define (parse-exports exports)
     ;; -> ((local . public) ...)
-    (map (match-lambda
-           ((? id? id) (cons id id))
-           (('rename (? id? from) (? id? to)) (cons from to)))
-         exports))
+    (match exports
+      (() '())
+      ((spec . exports)
+       (match spec
+         ((? id? id)
+          (cons (cons id id) (parse-exports exports)))
+         (('rename . renames)
+          (let lp ((renames renames))
+            (match renames
+              (() (parse-exports exports))
+              ((((? id? from) (? id? to)) . renames)
+               (cons (cons from to) (lp renames))))))))))
 
   (syntax-case form ()
     ((library (name ...)

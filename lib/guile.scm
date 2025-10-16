@@ -1553,7 +1553,7 @@
           euclidean-remainder
           euclidean/
           even?
-          (rename inexact exact->inexact)
+          (rename (inexact exact->inexact))
           exact-integer-sqrt
           exact-integer?
           exact?
@@ -1618,11 +1618,11 @@
           if
           imag-part
           include-from-path
-          (rename exact inexact->exact)
+          (rename (exact inexact->exact))
           inet-pton
           inexact?
           inf
-          (rename infinite? inf?)
+          (rename (infinite? inf?))
           input-port?
           integer->char
           integer?
@@ -1675,7 +1675,7 @@
           make-regexp
           make-shared-array
           make-string
-          (rename make-box make-variable)
+          (rename (make-box make-variable))
           make-vector
           make-weak-key-hash-table
           make-weak-value-hash-table
@@ -1841,9 +1841,9 @@
           unsyntax
           unsyntax-splicing
           values
-          (rename box-ref variable-ref)
-          (rename box-set! variable-set!)
-          (rename box? variable?)
+          (rename (box-ref variable-ref))
+          (rename (box-set! variable-set!))
+          (rename (box? variable?))
           vector
           vector->list
           vector-copy

@@ -20,7 +20,7 @@
 ;;; Code:
 
 (library (hoot values)
-  (export call-with-values (rename %values values)
+  (export call-with-values (rename (%values values))
           define-values let-values let*-values)
   (import (only (hoot primitives)
                 %values %call-with-values
