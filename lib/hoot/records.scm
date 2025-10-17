@@ -52,6 +52,27 @@
           (hoot match)
           (hoot bitwise))
 
+  ;; Initialize root vtable printer in the main module.
+  (cond-expand
+   (guile-vm)
+   (hoot-main
+    (let ()
+      (define (print-record-type vtable port write-field)
+        (write-string "#<record-type" port)
+        (match (%vtable-name vtable)
+          (#f (values))
+          (name
+           (write-char #\space port)
+           (write-string (symbol->string name) port)))
+        (write-char #\> port))
+      (%inline-wasm
+       '(func (param $proc (ref eq))
+         (struct.set $vtable-vtable $printer
+                     (global.get $root-vtable)
+                     (local.get $proc)))
+       print-record-type)))
+   (hoot-aux))
+
   (define-syntax-rule (%make-vtable nfields field-names printer name
                                     constructor properties parents
                                     mutable-fields compare applicable?)
@@ -101,6 +122,15 @@
                           (local.get $applicable?)))
        nfields printer name constructor properties parents mutable-fields
        compare applicable?))))
+  (define (%vtable-name vtable)
+    (cond-expand
+     (guile-vm
+      (struct-vtable-name vtable))
+     (hoot
+      (%inline-wasm
+       '(func (param $vtable (ref $vtable)) (result (ref eq))
+              (struct.get $vtable $name (local.get $vtable)))
+       vtable))))
   (define (%vtable-applicable? vtable)
     (cond-expand
      ;; Unsure what to do here because Guile's record types cannot be
