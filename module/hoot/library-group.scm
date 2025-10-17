@@ -71,6 +71,13 @@
   (iset iset-prefix-iset)
   (prefix iset-prefix-prefix))
 
+;; For define-module which allows procedural renaming.
+(define-record-type <iset-rename-proc>
+  (make-iset-rename-proc iset proc)
+  iset-rename-proc?
+  (iset iset-rename-proc-iset)
+  (proc iset-rename-prox-proc))
+
 (define-record-type <library>
   (make-library src name version trusted? duplicate-handler exports
                 replacements isets body)
@@ -107,6 +114,7 @@
     (($ <iset-except> iset hide) (imported-library-name iset))
     (($ <iset-rename> iset renamings) (imported-library-name iset))
     (($ <iset-prefix> iset prefix) (imported-library-name iset))
+    (($ <iset-rename-proc> iset proc) (imported-library-name iset))
     (($ <iset-library> name version) name)))
 
 (define (id? x) (symbol? x))
@@ -365,10 +373,10 @@ imports and exports to a @code{library}."
 
 (define (parse-guile-import ispec)
   (define (parse-args args)
-    (let lp ((args args) (select #f) (hide #f) (prefix #f) (version #f))
+    (let lp ((args args) (select #f) (hide #f) (renamer #f) (version #f))
       (match args
         (()
-         (values select (or hide '()) prefix (or version '())))
+         (values select (or hide '()) (or renamer identity) (or version '())))
         (((= convert-sloppy-keyword kw) . args)
          (unless (keyword? kw)
            (syntax-violation 'use-module "expected a keyword argument" ispec
@@ -386,7 +394,7 @@ imports and exports to a @code{library}."
                      (_
                       (syntax-violation 'use-module "bad #:select declaration"
                                         ispec val)))
-                   hide prefix version))
+                   hide renamer version))
               (#:hide
                (when hide
                  (syntax-violation 'use-module "too many #:hide clauses"
@@ -397,27 +405,28 @@ imports and exports to a @code{library}."
                      (_
                       (syntax-violation 'use-module "bad #:select declaration"
                                         ispec val)))
-                   prefix version))
+                   renamer version))
               (#:renamer
-               (when prefix
+               (when renamer
                  (syntax-violation 'use-module "too many #:renamer/#:prefix clauses"
                                    ispec))
                (lp args select hide
-                   (match val
-                     (#f #f)
-                     (('symbol-prefix-proc ('quote prefix)) prefix)
-                     (else
-                      (syntax-violation 'use-module "unsupported #:renamer clause"
-                                        ispec val)))
+                   (let ((module (make-module))
+                         (root (resolve-module '() #f)))
+                     (module-use! module the-scm-module)
+                     (let ((renamer (eval val module)))
+                       ;; Remove temporary module from global module tree.
+                       (hashq-remove! (module-submodules root) (module-name module))
+                       renamer))
                    version))
               (#:prefix
-               (when prefix
+               (when renamer
                  (syntax-violation 'use-module "too many #:renamer/#:prefix clauses"
                                    ispec))
                (lp args select hide
                    (match val
                      (#f #f)
-                     ((? id?) val)
+                     ((? id?) (lambda (name) (symbol-append val name)))
                      (else
                       (syntax-violation 'use-module "invalid #:prefix"
                                         ispec val)))
@@ -426,7 +435,7 @@ imports and exports to a @code{library}."
                (when version
                  (syntax-violation 'use-module "too many #:version clauses"
                                    ispec))
-               (lp args select hide prefix
+               (lp args select hide renamer
                    (match val
                      (((? version-component?) ...) val)
                      (else
@@ -443,7 +452,7 @@ imports and exports to a @code{library}."
      (make-iset-library mod '()))
     ((((? id? mod) ...) arg ...)
      (call-with-values (lambda () (parse-args arg))
-       (lambda (select hide prefix version)
+       (lambda (select hide renamer version)
          (let* ((iset (make-iset-library mod version))
                 (iset (if (null? hide)
                           iset
@@ -461,8 +470,8 @@ imports and exports to a @code{library}."
                            iset
                            (filter pair? select))
                           iset))
-                (iset (if prefix
-                          (make-iset-prefix iset prefix)
+                (iset (if renamer
+                          (make-iset-rename-proc iset renamer)
                           iset)))
            iset))))
     (_
@@ -1040,6 +1049,12 @@ tail position."
                  (define renamed
                    (or (assq-ref renamings imported) imported))
                  (make-import mod-name exported renamed)))
+              (parse-iset iset)))
+        (($ <iset-rename-proc> iset proc)
+         (map (match-lambda
+                (($ <import> mod-name exported imported)
+                 (let ((renamed (proc imported)))
+                   (make-import mod-name exported renamed))))
               (parse-iset iset)))
         (($ <iset-library> modname version)
          (unless (null? version)

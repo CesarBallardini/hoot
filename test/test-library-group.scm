@@ -310,7 +310,7 @@
     #:export (bar))
   (base:define bar (base:+ 42 69))))
 
-;; symbol-prefix-proc
+;; Renamer.
 (test-library-group
  (library-group
   (include "foo")
