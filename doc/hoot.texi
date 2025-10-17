@@ -513,7 +513,11 @@ The available options are documented below.
 @table @code
 @item  --load-path=@var{dir}
 @itemx -L @var{dir}
-Add @var{dir} to the front of the module load path.
+Add @var{dir} to the front of Hoot's module load path.  The
+directories are searched in the order given on the command line and
+before any directories in the @env{HOOT_LOAD_PATH} environment
+variable.  Note that this flag does @emph{not} modify Guile's load
+path.
 
 @item  --output=@var{out-file}
 @itemx -o @var{out-file}
@@ -667,6 +671,24 @@ Print a debugging representation of the generated WebAssembly code.
 Emit a WebAssembly name section for debugging.  For example, this
 allows browser developer tools to show human-readable Wasm function
 and type names.
+
+@end table
+
+The following environment variables are supported:
+
+@table @code
+
+@item HOOT_LOAD_PATH
+@vindex HOOT_LOAD_PATH
+
+This variable may be used to augment the path that is searched for
+Scheme module source code.  Its value should be a colon-separated list
+of directories.
+
+@example
+$ export HOOT_LOAD_PATH="/path/to/modules:/some/other/modules"
+$ guild compile-wasm -o example.wasm example.scm
+@end example
 
 @end table
 
