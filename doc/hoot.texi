@@ -76,7 +76,7 @@ than the web browser?
 @url{https://spritely.institute/goblins/,Goblins}, Spritely's
 distributed object programming environment, is primarily written in
 Guile.  So, to meet users where they are at @emph{and} not use
-JavaScript at the same time, Spritely needs a Guile to Wasm compiler!
+JavaScript at the same time, Spritely needs a Guile to Wasm compiler.
 
 A secondary goal of Hoot is to advocate for all dynamic programming
 languages' (Python, Ruby, etc.) rightful place on the client-side web.
@@ -104,23 +104,26 @@ standard for all dynamic languages.
 @node Supported platforms
 @section Supported platforms
 
-Hoot's Scheme binaries are supported on the following Wasm runtimes:
+Hoot's binaries conform to the Wasm 3.0 specification and are
+supported on the following Wasm runtimes:
 
 @itemize
-@item Mozilla Firefox 121 or later
-@item Google Chrome 119 or later
-@item Apple Safari 18.2 or later
+@item Firefox 121 or later
+@item Chrome 119 or later
+@item Safari 26 or later
 @item NodeJS 22.3.0 or later
 @end itemize
+
+Hoot is currently @emph{unsupported} on WASI runtimes.
 
 @node Status
 @section Status
 
-Hoot is still in an early phase of active development and its API
-should be considered unstable and subject to change in future
-releases.  Hoot currently supports most of the R7RS-small Scheme
-specification, a bit of R6RS, along with some Guile-specific
-functionality such as @inlinefmtifelse{html,
+Hoot is still in active development and its API should be considered
+unstable and subject to change in future releases.  Hoot currently
+supports nearly all of the R7RS-small Scheme specification, a bit of
+R6RS, along with a subset of Guile-specific functionality such as
+@inlinefmtifelse{html,
 @url{https://www.gnu.org/software/guile/manual/html_node/Prompts.html,
 prompts}, @ref{Prompts,,,Guile Reference}}.
 
@@ -130,23 +133,24 @@ which would allow for runtime interpretation of Scheme.  Future
 releases will add support for all of R7RS-small and eventually full
 Guile-flavored Scheme.
 
-To compile Scheme to Wasm, Hoot takes advantage of several new Wasm
-proposals.  The most important of these new features are tail calls
-and GC reference types.  The @code{return_call} family of instructions
-has made the implementation of Scheme's tail recursive procedure call
-semantics relatively straightforward.  GC reference type instructions
-allow for heap allocated objects (and immediates via the @code{i31}
-type) that are managed by the Wasm runtime.  This allows Hoot to take
-advantage of production garbage collectors already present in web
-browsers, obviating the need to implement and ship our own which would
-be both inferior to the host's and a major source of binary bloat.
+To compile Scheme to Wasm, Hoot takes advantage of the features in the
+Wasm 3.0 specification.  The most important of these features are tail
+calls and GC reference types.  The @code{return_call} family of
+instructions has made the implementation of Scheme's tail recursive
+procedure call semantics relatively straightforward.  GC reference
+type instructions allow for heap allocated objects (and immediates via
+the @code{i31} type) that are managed by the Wasm runtime.  This
+allows Hoot to take advantage of production garbage collectors already
+present in web browsers, obviating the need to implement and ship a GC
+which would be both inferior to the host's and a major source of
+binary bloat.
 
 There's an additional Wasm proposal that Hoot has been built on that
 has, unfortunately, not found its way into the core Wasm
-specification: stringref.  We still emit stringref, but it is reduced
-to being an intermediate form.  A lowering pass replaces stringref
-instructions with something resembling the JS String Builtins
-proposal.
+specification: stringref.  We still emit stringref instructions as it
+is useful in the compilation pipeline but it is reduced to being an
+intermediate form.  A lowering pass replaces stringref instructions
+with something resembling the JS String Builtins proposal.
 
 @node Installation
 @section Installation
@@ -4206,7 +4210,7 @@ be filed and pull requests can be submitted on
 @node License
 @chapter License
 
-@emph{(C) 2023 David Thompson}
+@emph{(C) 2023-2025 David Thompson}
 
 @emph{Both Guile Hoot and this manual are released under the terms of
 the following license:}
