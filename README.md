@@ -234,7 +234,6 @@ instead:
 The binaries can be saved to disk, too, of course:
 
 ```
-echo 42 > 42.scm
 ./pre-inst-env guild compile-wasm -o 42.wasm 42.scm
 ```
 
