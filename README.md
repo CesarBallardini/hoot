@@ -2,49 +2,64 @@
 
 ![Hoot logo](./hoot.png)
 
-Hoot is the codename for the [Guile->WebAssembly
-project](https://spritely.institute/news/guile-on-web-assembly-project-underway.html)
-launched by the [Spritely Institute](https://spritely.institute/).  In
-addition to the compiler, Hoot contains a full WebAssembly toolchain
-with a WAT parser, an assembler, a disassembler, an interpreter, etc.
+Hoot is an ahead-of-time, whole-program compiler for [Guile
+Scheme](https://gnu.org/software/guile) to WebAssembly (aka Wasm)
+developed by the [Spritely Institute](https://spritely.institute/).
+In addition to the compiler, Hoot contains a full WebAssembly
+toolchain with an assembler, a disassembler, a linker, an interpreter,
+etc.  Hoot produces binaries that conform to the Wasm 3.0
+specification which features tail calls and heap-allocated reference
+types with garbage collection.
+
+## Compatibility
+
+Hoot is compatible with the following Wasm runtimes:
+
+- Firefox 121+
+- Chrome 119+
+- Safari 26+
+- NodeJS 22+
+
+Hoot is currently *unsupported* on WASI runtimes.
+
+## Compilation and runtime
+
+A whole-program compilation approach has been chosen in order to
+create smaller binaries at the expense of increased compilation time.
+As we implement more of Scheme, we hope to preserve this "small
+programs compile to small files" property, rather than having every
+compiled program include the whole of Guile's standard library.
+
+Despite whole-program compilation, it's possible for multiple Hoot
+modules to be bound together and interoperate.  Hoot makes a
+distinction between main and auxilary modules.  Main modules include
+the full Scheme runtime and export their ABI whereas auxilary modules
+exclude the runtime and import their ABI from a main module.
+
+To run Hoot binaries on web browsers there is an associated JavaScript
+module that handles booting the Wasm modules with the necessary host
+imports and translates Scheme values to/from JavaScript.  Some non-web
+targets are hosted by JavaScript implementations (e.g. NodeJS) and
+those can make use of the same support module.
+
+## Project status
+
+Hoot has not yet achieved maximum Guile compatibility, but [R7RS-small
+Scheme](https://small.r7rs.org/) is well supported.  Despite gaps in
+compatibility, Guile libraries such as [Spritely
+Goblins](https://spritely.institute/goblins/) are known to compile and
+run on Hoot.
+
+All Wasm features that Hoot relies upon are available in all major web
+browsers and NodeJS.
+
+To build and run Hoot, a bleeding-edge Guile built from the `main`
+branch in Git is required, as several necessary changes that have been
+upstreamed to Guile have not made it into a stable release yet.
 
 For a fuller picture of project status, including known limitations,
 see the ["Status" section of our
 documentation.](https://spritely.institute/files/docs/guile-hoot/latest/Status.html).
-
-## Project goals and timeframe
-
-Hoot aims to be an ahead-of-time compiler for all of [R7RS-small
-Scheme](https://small.r7rs.org/) to WebAssembly (aka Wasm).  Hoot uses
-several Wasm extensions such as tail calls and garbage collection.
-The good news is that these extensions are already available in major
-browsers such as Mozilla Firefox and Google Chrome, and will soon be
-making their way into stable browser releases everywhere!
-
-After completing R7RS-small support, we will move on to supporting all
-of Guile.  We are keeping this end-goal in mind as we build the early
-deliverable.
-
-Resulting code should all run on stock Guile.  Currently, we require a
-Guile built from the main branch of Git as we have upstreamed several
-changes to Guile that have not yet been released.
-
-## The shape of things
-
-In the end we expect to be able to compile Scheme programs to single
-WebAssembly files.  To deploy on web browsers there is an associated
-JavaScript module.  Some non-web targets are hosted by JavaScript
-implementations (e.g. node); those are similar to web browsers.
-Otherwise on WASI hosts we expect to have a WASI-specific support
-module eventually.
-
-The minimal compiled module size is some tens of kilobytes,
-uncompressed.  The auxiliary WebAssembly module to do impedance
-matching with JavaScript is about four kilobytes uncompressed, and the
-generic JS library is about 500 lines of unminified JS.  As we
-implement more of Scheme, we hope to preserve this "small programs
-compile to small files" property, rather than having every compiled
-program include the whole of Guile's standard library.
 
 ## But... why the name "Hoot"?
 
@@ -53,11 +68,7 @@ everyone at the time agreed an owl was nice, and Christine
 Lemmer-Webber had recently just drawn up this owl pixel art, and so it
 became the mascot.  The name naturally flowed from there.
 
-## Project updates
-
-See the [log file](design/log.md).
-
-## Installing Hoot's stable releases
+## Installing from a stable release
 
 Note that at the time of writing, Hoot requires a development version
 of Guile.  This may not be the case at your time of reading!
@@ -71,6 +82,9 @@ Hoot is already available in [Guix](https://guix.gnu.org/):
 ```
 guix shell --pure guile-next guile-hoot
 ```
+
+(The `--pure` flag is to reduce the likelihood of failure due to
+system-specific configuration.  You may not need this flag.)
 
 ### On macOS (Homebrew)
 
@@ -116,9 +130,7 @@ guix shell
 ./bootstrap.sh && ./configure && make
 ```
 
-The `guix shell` step will take a while to build because we're using a
-custom version of Guile and a bleeding edge version of V8.
-If everything worked okay you can now run `make check`:
+If everything went okay then you can now run `make check`:
 
 ```
 make check
@@ -143,25 +155,34 @@ cd hoot
 ```
 
 To run the test suite against a production Wasm host, you will need a
-recent version of V8 or a V8 distribution such as NodeJS 22+.  NodeJS
-is the easiest route.
+V8 distribution such as NodeJS 22+ or a standalone V8 build.  NodeJS
+is recommended.
 
-Building V8 is annoying.  You need to have `depot_tools` installed;
-see https://v8.dev/docs/source-code.  Once you have that see
-https://v8.dev/docs/build to build.  You will end up with a `d8`
-binary in `out/x64.release` (if you are on an x86-64 platform).
+Building V8 is annoying, to say the least.  You need to have
+`depot_tools` installed; see https://v8.dev/docs/source-code.  Once
+you have that see https://v8.dev/docs/build to build.  You will end up
+with a `d8` binary in `out/x64.release` (if you are on an x86-64
+platform).  We discourage this route except in the very unlikely case
+that you are developing a Hoot feature that requires a fresher V8 than
+NodeJS provides.
 
-If all that works you should be able to `make check`:
+If all that works you should be able to run the test suite:
 
 ```
 make check
 ```
 
-If you want to skip the V8 stuff, you can run the test suite against
-our own Wasm interpreter instead:
+By default, the test suite runs against both V8 (either NodeJS or V8's
+`d8` tool) and Hoot's Wasm interpreter.  If you want to run the test
+suite with just one or the other, you can use the `WASM_HOST`
+environment variable:
 
 ```
 make check WASM_HOST=hoot
+# OR
+make check WASM_HOST=node
+# OR
+make check WASM_HOST=d8
 ```
 
 ## Try it out
@@ -193,8 +214,24 @@ scheme@(guile-user)> (hello "world")
 $7 = #<hoot ("hello" "world")>
 ```
 
-Hoot also introduces the `guild compile-wasm` subcommand which can be
-used to compile a Scheme file to Wasm via the CLI or a build script:
+Hoot also extends Guile's build tool `guild` with the `guild
+compile-wasm` subcommand which can be used to compile and (optionally)
+run a Scheme file:
+
+```
+echo 42 > 42.scm
+./pre-inst-env guild compile-wasm --run 42.scm
+```
+
+The above command compiles `42.scm` to Wasm and runs the resulting
+binary in Hoot's Wasm interpreter.  Here's how to run it with NodeJS
+instead:
+
+```
+./pre-inst-env guild compile-wasm --run=node 42.scm
+```
+
+The binaries can be saved to disk, too, of course:
 
 ```
 echo 42 > 42.scm
@@ -202,26 +239,9 @@ echo 42 > 42.scm
 ```
 
 To actually load `42.wasm` you could use the Hoot VM as mentioned
-above or use a production WebAssembly implementation such as a web
-browser.  Hoot is compatible with Firefox 121+ and Chrome 119+.
-WebKit-based browsers such as Safari are not currently compatible as
-WebKit does not yet have the Wasm GC and tail call features that Hoot
-relies upon.
-
-The generated WebAssembly doesn't depend on a web browser/JavaScript,
-but it does take some capabilities from the host system, such as the
-BigInt implementation.  For web browsers, these facilities are
-provided by [`reflect.js`](./reflect-js/reflect.js).  This reflection
-library requires two auxiliary WebAssembly modules:
-
-1) `reflect.wasm`, which is compiled from
-[`reflect.wat`](./reflect-wasm/reflect.wat)
-
-2) `wtf8.wasm`, which is compiled from
-[`wtf8.wat`](./reflect-wasm/wtf8.wat).
-
-See the manual for a more in-depth tutorial and full API
-documentation!
+above or use a production Wasm implementation such as a web browser.
+See the manual for further instructions on production deployment and
+full API documentation.
 
 ## Examples
 
@@ -229,9 +249,18 @@ For quickly getting started with a new project, see
 `examples/project-template/README.md` for an explanation of how to use
 our project template.
 
-For more examples of using Hoot, check out a couple of our other
-repos:
+For more examples of using Hoot, check out a some of our other repos:
 
 * https://codeberg.org/spritely/hoot-ffi-demo
 * https://codeberg.org/spritely/hoot-repl
 * https://codeberg.org/spritely/hoot-game-jam-template
+
+## Contributing
+
+Hoot's Git repository is hosted on Codeberg:
+https://codeberg.org/spritely/hoot
+
+Bug reports and other issues can be filed here:
+https://codeberg.org/spritely/hoot/issues
+
+Pull requests are very much welcome!
