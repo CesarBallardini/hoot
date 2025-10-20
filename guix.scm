@@ -41,7 +41,7 @@
 
 (package
   (name "guile-hoot")
-  (version "0.6.1-git")
+  (version "0.7.0-git")
   (source (git-checkout (url (dirname (current-filename)))))
   (build-system gnu-build-system)
   (arguments
