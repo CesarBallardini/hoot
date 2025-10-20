@@ -23,21 +23,24 @@
              (gnu packages texinfo)
              (gnu packages version-control))
 
-(define guile-next-next
-  (let ((commit "c8a169d38825d5a21da5392b355ca5fc9f33fa55")
-        (revision "1"))
-    (package
-     (inherit guile-next)
-     (version (git-version "3.0.10" revision commit))
-     (source
-      (origin
-       (method git-fetch)
-       (uri (git-reference
-             (url "https://codeberg.org/guile/guile.git")
-             (commit commit)))
-       (file-name (git-file-name "guile" version))
-       (sha256
-        (base32 "01gqf6c9rnr5l8qralfwq23xmfxbnim1kqppgrd2l42pak3rm9c2")))))))
+;; Uncomment and update when we need a fresher Guile than what Guix
+;; provides.
+;;
+;; (define guile-next-next
+;;   (let ((commit "c8a169d38825d5a21da5392b355ca5fc9f33fa55")
+;;         (revision "1"))
+;;     (package
+;;      (inherit guile-next)
+;;      (version (git-version "3.0.10" revision commit))
+;;      (source
+;;       (origin
+;;        (method git-fetch)
+;;        (uri (git-reference
+;;              (url "https://codeberg.org/guile/guile.git")
+;;              (commit commit)))
+;;        (file-name (git-file-name "guile" version))
+;;        (sha256
+;;         (base32 "01gqf6c9rnr5l8qralfwq23xmfxbnim1kqppgrd2l42pak3rm9c2")))))))
 
 (package
   (name "guile-hoot")
