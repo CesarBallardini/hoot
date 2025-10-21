@@ -860,9 +860,11 @@ program, and initialize reflection.
 A Scheme runtime environment.
 @end deftp
 
-@defop {Static method} Scheme load_main path [abi] [reflect_wasm_dir "."] [user_imports @{@}]
-Fetch and execute the Hoot Wasm binary at the URL @var{path} and
+@defop {Static method} Scheme load_main source [abi] [reflect_wasm_dir "."] [user_imports @{@}]
+Fetch and execute the Hoot Wasm binary at the URL @var{source} and
 return an array of Scheme values produced by the program.
+Alternatively, @var{source} may be a typed array or @code{ArrayBuffer}
+containing the Wasm binary data.
 
 The reflection library requires the assistance of some Wasm helper
 modules, which are looked up in @var{reflect_wasm_dir}.
