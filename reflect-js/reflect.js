@@ -158,13 +158,6 @@ function instantiate_streaming(path, imports) {
     return WebAssembly.instantiate(bytes, imports);
 }
 
-function instantiate(source, imports) {
-  if (typeof source === "string") {
-    return instantiate_streaming(source, imports);
-  }
-  return WebAssembly.instantiate(source, imports);
-}
-
 class IterableWeakSet {
     #array;
     #set;
@@ -286,14 +279,14 @@ class Scheme {
         let proc = new Procedure(this, mod.get_export('$load').value);
         return proc.call();
     }
-    static async load_main(path, opts = {}) {
-        let mod = await SchemeModule.fetch_and_instantiate(path, opts);
+    static async load_main(source, opts = {}) {
+        let mod = await SchemeModule.fetch_and_instantiate(source, opts);
         let reflect = await mod.reflect(opts);
         return reflect.#init_module(mod);
     }
-    async load_extension(path, opts = {}) {
+    async load_extension(source, opts = {}) {
         opts = Object.assign({ abi: this.#abi }, opts);
-        let mod = await SchemeModule.fetch_and_instantiate(path, opts);
+        let mod = await SchemeModule.fetch_and_instantiate(source, opts);
         return this.#init_module(mod);
     }
 
@@ -902,8 +895,14 @@ class SchemeModule {
             debug_str_scm(x, y) { console.log(`debug: ${x}: #<scm>`); },
         };
     }
-    static async fetch_and_instantiate(path_or_data, { abi, reflect_wasm_dir = '.',
-                                               user_imports = {} }) {
+    static async fetch_and_instantiate(source, { abi, reflect_wasm_dir = '.',
+                                                 user_imports = {} }) {
+        function instantiate(imports) {
+            if (typeof source === "string") {
+                return instantiate_streaming(source, imports);
+            }
+            return WebAssembly.instantiate(source, imports);
+        }
         await load_wtf8_helper_module(reflect_wasm_dir);
         let io = {
             write_stdout(str) { mod.#io_handler.write_stdout(str); },
@@ -962,7 +961,7 @@ class SchemeModule {
           abi, debug, io, ffi, finalization, ...user_imports
         };
         var mod = null;
-        let { module, instance } = await instantiate(path_or_data, imports);
+        let { module, instance } = await instantiate(imports);
         mod = new SchemeModule(instance);
         return mod;
     }
