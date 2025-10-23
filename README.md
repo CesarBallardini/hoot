@@ -263,3 +263,15 @@ Bug reports and other issues can be filed here:
 https://codeberg.org/spritely/hoot/issues
 
 Pull requests are very much welcome!
+
+## Licenses
+
+Hoot's source code and documentation is licensed under Apache 2.0
+unless otherwise noted in a source file.  See `COPYING` for the full
+license text and see the license headers in each source file for
+individual copyright information.
+
+The owl mascot graphic (`hoot.png`, `hoot.ase`) is (C) 2023 Christine
+Lemmer-Webber and the Spritely Networked Communities Institute and
+released under the [Creative Commons Attribution 4.0 International
+license](https://creativecommons.org/licenses/by/4.0/)
