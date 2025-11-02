@@ -271,6 +271,9 @@ unless otherwise noted in a source file.  See `COPYING` for the full
 license text and see the license headers in each source file for
 individual copyright information.
 
+Several files are licensed under the GNU Lesser General Public License
+version 3 or later, see `COPYING.LESSERv3`.
+
 The owl mascot graphic (`hoot.png`, `hoot.ase`) is (C) 2023 Christine
 Lemmer-Webber and the Spritely Networked Communities Institute and
 released under the [Creative Commons Attribution 4.0 International
