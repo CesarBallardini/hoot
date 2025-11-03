@@ -125,6 +125,7 @@ EXTRA_DIST = 					\
   bootstrap.sh					\
   guix.scm					\
   COPYING					\
+  COPYING.LESSERv3				\
   hoot.png					\
   README.md					\
   test/basic-types.wat				\
