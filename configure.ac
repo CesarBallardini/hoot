@@ -3,6 +3,7 @@ dnl -*- Autoconf -*-
 AC_INIT(guile-hoot, 0.7.0)
 AC_CONFIG_SRCDIR(module)
 AC_CONFIG_AUX_DIR([build-aux])
+AC_CONFIG_MACRO_DIRS([m4])
 AM_INIT_AUTOMAKE([1.12 foreign silent-rules subdir-objects  color-tests parallel-tests -Woverride -Wno-portability])
 AM_SILENT_RULES([yes])
 
