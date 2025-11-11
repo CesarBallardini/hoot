@@ -547,6 +547,10 @@ of available warnings.
 Specify optimization passes to run; use @code{-Ohelp} for a list of
 available optimizations
 
+@item -g, -g@var{n}, -g@var{opt}
+Control level and kind of debugging code; use @var{-ghelp} for a list
+of available options.
+
 @item --mode=@var{mode}
 Compile the Wasm in @var{mode}.
 
@@ -670,11 +674,6 @@ generating WebAssembly.
 
 @item --dump-wasm
 Print a debugging representation of the generated WebAssembly code.
-
-@item --emit-names
-Emit a WebAssembly name section for debugging.  For example, this
-allows browser developer tools to show human-readable Wasm function
-and type names.
 
 @end table
 
