@@ -485,33 +485,52 @@
 
   (define-syntax-rule (define-minmax-expansion f %f compare)
     (begin
-      (define %f
-        (case-lambda
-          ((x) x)
-          ((x y) (if (compare x y) x y))
-          ((x . rest)
-           (let lp ((m x)
-                    (rest rest))
-             (match rest
-               (() m)
-               ((x . rest)
-                (if (compare x m)
-                    (lp x rest)
-                    (lp m rest))))))))
       (define-syntax f
         (lambda (stx)
           (syntax-case stx ()
             (f (identifier? #'f) #'%f)
-            ((_ x) #'x)
-            ((_ x y)
-             #'(let ((x* x)
-                     (y* y))
-                 (if (compare x* y*) x* y*)))
+            ((_ x)
+             #'(let ((x* x))
+                 (check-type x* real? 'f)
+                 ;; Normalize exact zeroes.
+                 (if (eq? x* -0) 0 x*)))
             ((_ x . y)
-             #'(f x (f . y))))))))
+             #'(let ((x* x))
+                 (check-type x* real? 'f)
+                 (let ((y* (f . y)))
+                   (if (inexact? x*)
+                       ;; NaN always wins.
+                       (if (nan? x*)
+                           x*
+                           (let ((y* (inexact y*)))
+                             (if (compare x* y*) x* y*)))
+                       (if (inexact? y*)
+                           (let ((x* (inexact x*)))
+                             (if (compare x* y*) x* y*))
+                           (if (compare x* y*)
+                               ;; Normalize exact zeroes.
+                               (if (eq? x* -0) 0 x*)
+                               y*)))))))))
+      (define %f
+        (case-lambda
+          ((x) (f x))
+          ((x y) (f x y))
+          ((x y . args)
+           (let lp ((result (f x y))
+                    (args args))
+             (match args
+               (() result)
+               ((x . args)
+                (lp (f result x) args)))))))))
 
-  (define-minmax-expansion min %min <)
-  (define-minmax-expansion max %max >)
+  (define-minmax-expansion min %min
+    (lambda (x y)
+      (or (and (eqv? x -0.0) (eqv? y 0.0))
+          (< x y))))
+  (define-minmax-expansion max %max
+    (lambda (x y)
+      (or (and (eqv? x 0.0) (eqv? y -0.0))
+          (> x y))))
 
   (define (negative? x) (< x 0))
   (define (positive? x) (> x 0))
