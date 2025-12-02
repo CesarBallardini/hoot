@@ -1976,11 +1976,29 @@
                         (identifier? stx)
                         #'proc-name)))))))))))
 
-  ;; FIXME: Doesn't support break/continue due to compiler bug.
-  ;;
-  ;; See https://gitlab.com/spritely/guile-hoot/-/issues/316
   (define-syntax-rule (while cond body ...)
-    (let lp () (and cond (begin body ... (lp)))))
+    (call/cc
+     (lambda (k)
+       (let lp ()
+         (call/cc
+          (lambda (k*)
+            (letrec-syntax ((expand-elem
+                             (syntax-rules ___ (break continue)
+                               ((_ (break args ___))
+                                (k args ___))
+                               ((_ (continue))
+                                (k*))
+                               ((_ (proc () arg ___)) ;handle (lambda () ...)
+                                (proc () (expand-elem arg) ___))
+                               ((_ (proc arg ___))
+                                (proc (expand-elem arg) ___))
+                               ((_ val)
+                                val))))
+              (and (expand-elem cond)
+                   (begin
+                     (expand-elem body)
+                     ...)))))
+         (lp)))))
 
   (define (identity x) x)
 
