@@ -58,6 +58,7 @@ SOURCES = 					\
   hoot/read.scm					\
   hoot/records.scm				\
   hoot/regexps.scm				\
+  hoot/repl.scm					\
   hoot/strings.scm				\
   hoot/symbols.scm				\
   hoot/syntax.scm				\
