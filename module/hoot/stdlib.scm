@@ -2261,10 +2261,13 @@
                       (i32.sub (global.get $scm-sp)
                                (struct.get $dynprompt $scm-sp
                                            (local.get $prompt))))
+           ;; Subtract 1 to account for the unwind continuation.
            (local.set $ret-sp-adjust
-                      (i32.sub (global.get $ret-sp)
-                               (struct.get $dynprompt $ret-sp
-                                           (local.get $prompt))))
+                      (i32.sub
+                       (i32.sub (global.get $ret-sp)
+                                (struct.get $dynprompt $ret-sp
+                                            (local.get $prompt)))
+                       (i32.const 1)))
            (local.set $args
                       (call $collect-rest-args (local.get $nargs)
                             (local.get $arg0)

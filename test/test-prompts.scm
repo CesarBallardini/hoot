@@ -73,6 +73,23 @@
 
  (test-call "5"
             (lambda ()
-              (+ 1 (% (+ 1 (call/cc (lambda (k) (+ 2 (k 3))))))))))
+              (+ 1 (% (+ 1 (call/cc (lambda (k) (+ 2 (k 3)))))))))
+
+ (test-call "(1 2 3 4)"
+            (lambda (tag-a tag-b tag-c head)
+              (call-with-prompt tag-a
+                (lambda ()
+                  (call-with-prompt tag-b
+                    (lambda ()
+                      (call-with-prompt tag-c
+                        (lambda ()
+                          (list head
+                                (abort-to-prompt tag-a)
+                                (abort-to-prompt tag-b)
+                                (abort-to-prompt tag-c)))
+                        (lambda (k) (k 4))))
+                    (lambda (k) (k 3))))
+                (lambda (k) (k 2))))
+            "a" "b" "c" 1))
 
 (test-end* "test-prompts")
