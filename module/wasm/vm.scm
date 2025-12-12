@@ -35,6 +35,7 @@
   #:export (validate-wasm
             load-and-validate-wasm
             validated-wasm?
+            validated-wasm-info
             validated-wasm-ref
 
             make-wasm-global
@@ -166,9 +167,16 @@
 ;;;
 
 (define-record-type <validated-wasm>
-  (make-validated-wasm wasm)
+  (make-validated-wasm info wasm)
   validated-wasm?
+  (info validated-wasm-info)
   (wasm validated-wasm-ref))
+
+(set-record-type-printer! <validated-wasm>
+                          (lambda (x port)
+                            (format port "#<validated-wasm ~a ~a>"
+                                    (validated-wasm-ref x)
+                                    (object-address x))))
 
 (define-exception-type &wasm-error &error
   make-wasm-error
@@ -432,7 +440,7 @@
   (for-each validate-func (wasm-funcs wasm))
   (for-each validate-data (wasm-datas wasm))
   (for-each validate-elem (wasm-elems wasm))
-  (make-validated-wasm wasm))
+  (make-validated-wasm wasm-info wasm))
 
 (define (load-and-validate-wasm obj)
   "Load and validate the WASM module within OBJ.  OBJ may be a <wasm>
@@ -910,6 +918,7 @@ binary, or an input port from which a WASM binary is read."
     (assoc-ref (or (assoc-ref imports mod) '()) name))
   (match module
     (($ <validated-wasm>
+        wasm-info
         ($ <wasm> id types wasm-imports funcs tables memories globals exports
                   start elems datas tags strings custom))
      (define (count-imports kind)
