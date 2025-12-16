@@ -304,6 +304,15 @@ be rewritten to continue to the tail's ktail."
                 (letk kterm ($kargs () () ,term))
                 (build-term ($continue kterm #f
                               ($primcall 'drop reprs ())))))
+             ;; The original $prompt term still shows up in the join
+             ;; continuation case.
+             (($ $kargs _ _ ($ $prompt k kh))
+              (call-with-values (lambda () (compute-saved-vars fresh-names kh))
+                (lambda (reprs vars)
+                  (with-cps cps
+                    (letk kterm ($kargs () () ,term))
+                    (build-term ($continue kterm #f
+                                           ($primcall 'drop reprs ())))))))
              (_ (with-cps cps term)))))
      (else
       ;; Not an unwinding term.

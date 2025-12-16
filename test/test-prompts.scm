@@ -90,6 +90,17 @@
                         (lambda (k) (k 4))))
                     (lambda (k) (k 3))))
                 (lambda (k) (k 2))))
-            "a" "b" "c" 1))
+            "a" "b" "c" 1)
+
+ ;; Regression test for rewriting unwinds in join continuations in the
+ ;; tailify pass.
+ (test-call "42"
+            (lambda (tag)
+              (let lp ((thunk (lambda () (abort-to-prompt tag 42))))
+                (call-with-prompt tag
+                  thunk
+                  (lambda (_k x)
+                    (lp (lambda () x))))))
+            "hey"))
 
 (test-end* "test-prompts")
