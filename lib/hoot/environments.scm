@@ -51,7 +51,7 @@
        (runtime-modules
         (error "No root module even though -gruntime-modules, WTF?"))
        (else
-        (error "No run-time module registry; recompile with -g"))))
+        (error "No run-time module registry; recompile with -gruntime-modules"))))
     (define (id? x) (symbol? x))
     (define (name-component? x) (id? x))
     (define (version-component? x) (and (exact-integer? x) (not (negative? x))))
