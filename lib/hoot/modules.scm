@@ -27,6 +27,7 @@
           module-export!
           module-import!
           module-exported-names
+          module-imported-modules
           module-variable
           module-local-variable
           module-bound?
@@ -128,6 +129,16 @@
   (define (module-exported-names mod)
     (check-type mod module? 'module-exported-names)
     (hashtable-keys (module-exports mod)))
+
+  (define (module-imported-modules mod)
+    (let ((imports (make-eq-hashtable)))
+      (hashtable-for-each
+       (lambda (name def)
+         (match def
+           (#(_ mod _)
+            (hashtable-set! imports mod #t))))
+       (module-defs mod))
+      (hashtable-keys imports)))
 
   (define (module-local-variable mod name)
     (check-type mod module? 'module-local-variable)
