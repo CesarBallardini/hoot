@@ -450,20 +450,30 @@ REPRS holds the representation of each var."
                (append (map (lambda (var) (intmap-ref reprs var)) vars)
                        reprs'))
              (define meta `((arg-representations . ,join-reprs) . ,join-meta))
+             (define (finish cps ktail kargs kfun)
+               ;; If 'head' is an unwind then we need to update
+               ;; 'winds' to note the new label.
+               ;;
+               ;; XXX: Using set! is gross but there's not currently
+               ;; an easy way to thread 'winds' through everything.
+               (when (intmap-ref winds head (lambda (_) #f))
+                 (set! winds (intmap-add winds kargs (intmap-ref winds head))))
+               (values
+                cps
+                (intmap-add entries head kfun)
+                (let ((added (intset kfun kargs ktail))
+                      (removed (intset head)))
+                  (intmap-add (intmap-remove tails head)
+                              kfun
+                              (intset-subtract (intset-union body added)
+                                               removed)))))
              (let*-values (((cps body term)
                             (restore-constants cps body term)))
                (with-cps cps
                  (letk ktail ($ktail))
                  (letk kargs ($kargs join-names join-vars ,term))
                  (letk kfun ($kfun (cont-source head) meta #f ktail kargs))
-                 ($ (values
-                     (intmap-add entries head kfun)
-                     (let ((added (intset kfun kargs ktail))
-                           (removed (intset head)))
-                       (intmap-add (intmap-remove tails head)
-                                   kfun
-                                   (intset-subtract (intset-union body added)
-                                                    removed))))))))))))
+                 ($ (finish ktail kargs kfun)))))))))
      (else
       (match (intmap-ref cps head)
         (($ $kfun)

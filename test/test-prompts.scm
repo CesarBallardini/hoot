@@ -101,6 +101,20 @@
                   thunk
                   (lambda (_k x)
                     (lp (lambda () x))))))
+            "hey")
+
+ ;; Regression test for unwind primcalls in a join point.
+ (test-call "42"
+            (lambda (tag)
+              (let loop ((k (lambda () (abort-to-prompt tag 42))))
+                (call-with-prompt tag
+                  (lambda ()
+                    (call-with-prompt tag
+                      k
+                      (lambda (k val)
+                        (abort-to-prompt tag k val))))
+                  (lambda (_k new-k val)
+                    (loop (lambda () val))))))
             "hey"))
 
 (test-end* "test-prompts")
