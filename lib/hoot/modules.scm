@@ -55,6 +55,7 @@
           (hoot syntax-objects)
           (hoot values)
           (hoot vectors)
+          (hoot write)
           (ice-9 match)
           (only (hoot primitives)
                 guile:syntax-module-bindings))
@@ -73,6 +74,10 @@
     make-immutable-import-error immutable-import-error?)
 
   (define-record-type <module>
+    #:printer (lambda (module port)
+                (display "#<module " port)
+                (display (module-name module) port)
+                (display ">" port))
     (%make-module name exports defs submodules state root)
     module?
     ;; list of name-component
