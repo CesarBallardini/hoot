@@ -24,6 +24,7 @@
           %set-port-fold-case?!
 
           make-port
+          make-soft-port
           port-filename
           port-line
           port-column
@@ -326,38 +327,36 @@
                #:r/w-random-access? #t
                #:repr "bytevector"))
 
-  ;; FIXME: kwargs
-  (define (make-soft-port repr %read-string %write-string input-waiting? close)
+  (define* (make-soft-port repr #:key read-string write-string input-waiting? close)
     (check-type repr string? 'make-soft-port)
-    (define (make-reader read-string)
-      (define buffer #f)
-      (define buffer-pos 0)
-      (lambda (bv start count)
-        (unless (and buffer (< buffer-pos (bytevector-length buffer)))
-          (let* ((str (%read-string)))
-            (set! buffer (string->utf8 str))
-            (set! buffer-pos 0)))
-
-        (let* ((to-copy (min count (- (bytevector-length buffer) buffer-pos)))
-               (next-pos (+ buffer-pos to-copy)))
-          (bytevector-copy! bv start buffer buffer-pos next-pos)
-          (if (= (bytevector-length buffer) next-pos)
-              (set! buffer #f)
-              (set! buffer-pos next-pos))
-          to-copy)))
-
-    (define (make-writer write-string)
-      (lambda (bv start count)
-        ;; FIXME: If the writer is binary, that could split a codepoint in
-        ;; two, resulting in badness.  Shouldn't happen with textual
-        ;; writers but it's worth noting.
-        (%write-string (utf8->string bv start (+ start count)))
-        count))
-
-    (make-port #:read (and read-string (make-reader read-string))
-               #:write (and write-string (make-writer write-string))
-               #:input-waiting? input-waiting?
-               #:repr repr))
+    (define reader
+      (and read-string
+           (let ((buffer #f)
+                 (buffer-pos 0))
+             (lambda (bv start count)
+               (unless (and buffer (< buffer-pos (bytevector-length buffer)))
+                 (let* ((str (read-string)))
+                   (set! buffer (string->utf8 str))
+                   (set! buffer-pos 0)))
+               (let* ((to-copy (min count (- (bytevector-length buffer) buffer-pos)))
+                      (next-pos (+ buffer-pos to-copy)))
+                 (bytevector-copy! bv start buffer buffer-pos next-pos)
+                 (if (= (bytevector-length buffer) next-pos)
+                     (set! buffer #f)
+                     (set! buffer-pos next-pos))
+                 to-copy)))))
+    (define writer
+      (and write-string
+           (lambda (bv start count)
+             ;; FIXME: If the writer is binary, that could split a codepoint in
+             ;; two, resulting in badness.  Shouldn't happen with textual
+             ;; writers but it's worth noting.
+             (write-string (utf8->string bv start (+ start count)))
+             count)))
+    (make-port #:repr repr
+               #:read reader
+               #:write writer
+               #:input-waiting? input-waiting?))
 
   (define (open-input-string str)
     (open-input-bytevector (string->utf8 str)))
@@ -931,6 +930,7 @@
 
   (define (standard-input-port)
     (make-soft-port "stdin"
+                    #:read-string
                     (lambda ()
                       (cond-expand
                        (guile-vm
@@ -940,11 +940,10 @@
                          '(func (result (ref eq))
                                 (struct.new $string
                                             (i32.const 0)
-                                            (call $read-stdin)))))))
-                    #f #f #f))
+                                            (call $read-stdin)))))))))
   (define (standard-output-port)
     (make-soft-port "stdout"
-                    #f
+                    #:write-string
                     (lambda (str)
                       (cond-expand
                        (guile-vm
@@ -953,11 +952,10 @@
                         (%inline-wasm
                          '(func (param $str (ref string))
                                 (call $write-stdout (local.get $str)))
-                         str))))
-                    #f #f))
+                         str))))))
   (define (standard-error-port)
     (make-soft-port "stderr"
-                    #f
+                    #:write-string
                     (lambda (str)
                       (cond-expand
                        (guile-vm
@@ -966,8 +964,7 @@
                         (%inline-wasm
                          '(func (param $str (ref string))
                                 (call $write-stderr (local.get $str)))
-                         str))))
-                    #f #f))
+                         str))))))
 
   (cond-expand
    (guile-vm
