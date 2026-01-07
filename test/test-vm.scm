@@ -29,6 +29,7 @@
              (wasm wat)
              (wasm lower)
              (wasm assemble)
+             (wasm validate)
              (wasm vm))
 
 (define s32-overflow (@@ (wasm vm) s32-overflow))

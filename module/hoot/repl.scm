@@ -32,6 +32,7 @@
   #:use-module (system repl repl)
   #:use-module (wasm dump)
   #:use-module (wasm types)
+  #:use-module (wasm validate)
   #:use-module (wasm vm))
 
 

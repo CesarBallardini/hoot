@@ -22,6 +22,7 @@ SOURCES = 					\
   wasm/canonical-types.scm			\
   wasm/stack.scm				\
   wasm/symbolify.scm				\
+  wasm/validate.scm				\
   wasm/vm.scm					\
   hoot/backend.scm				\
   hoot/config.scm				\

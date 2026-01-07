@@ -39,6 +39,7 @@
   #:use-module (wasm canonical-types)
   #:use-module (wasm parse)
   #:use-module (wasm types)
+  #:use-module (wasm validate)
   #:use-module (wasm vm)
   #:export (hoot-object?
             hoot-complex?
