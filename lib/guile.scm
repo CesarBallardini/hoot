@@ -2033,17 +2033,6 @@
 
   (define (->bool x) (if x #t #f))
 
-  (define (and-map f l)
-    (match l
-      (() #t)
-      ((x . l)
-       (and (f x) (and-map f l)))))
-  (define (or-map f l)
-    (match l
-      (() #f)
-      ((x . l)
-       (or (f x) (or-map f l)))))
-
   (define (filter pred l)
     (match l
       (() '())

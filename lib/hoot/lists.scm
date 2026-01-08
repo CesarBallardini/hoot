@@ -25,7 +25,8 @@
           list?
           make-list
           reverse append list-copy
-          map for-each fold
+          map or-map and-map
+          for-each fold
           acons
           sort)
   (import (only (hoot primitives) %append)
@@ -126,6 +127,21 @@
           ((x . l1)
            (cons (apply f x (map car rest))
                  (lp l1 (map cdr rest)))))))))
+
+  (define (and-map f l)
+    (let lp ((l l) (last #t))
+      (match l
+        (() last)
+        ((x . l)
+         (match (f x)
+           (#f #f)
+           (y (lp l y)))))))
+
+  (define (or-map f l)
+    (match l
+      (() #f)
+      ((x . l)
+       (or (f x) (or-map f l)))))
 
   (define for-each
     (case-lambda
