@@ -39,9 +39,11 @@
           submodule-ref
           submodule-define!
           resolve-module
-          current-module)
+          current-module
+          current-module-loader)
   (import (hoot cond-expand)
           (hoot eq)
+          (hoot equal)
           (hoot errors)
           (hoot exceptions)
           (hoot hashtables)
@@ -303,7 +305,12 @@
         name*
         root))))
 
-  (define* (resolve-module mod name #:key require-bound?)
+  (define current-module-loader
+    (make-parameter
+     (lambda (root name)
+       (error "no module loader installed"))))
+
+  (define* (resolve-module mod name #:key load? define?)
     (check-type name valid-module-name? 'resolve-module)
     (define (find-relative-tail a b)
       (match a
@@ -313,11 +320,23 @@
            ((b . b*)
             (and (eq? a b) (find-relative-tail a* b*)))
            (() #f)))))
+    (define (submodule-ref* mod name)
+      (or (submodule-ref mod name)
+          (cond
+           (load?
+            (let ((mod ((current-module-loader) mod name)))
+              (and mod
+                   (equal? (module-name mod) name)
+                   mod)))
+           (define? (submodule-define! mod name))
+           (else #f))))
     (let ((tail (find-relative-tail (module-name mod) name)))
       (if tail
-          (submodule-ref mod tail)
+          (submodule-ref* mod tail)
           (let ((root (module-root mod)))
-            (and root (submodule-ref root name))))))
+            ;; TODO: What should happen if root is #f but define? is
+            ;; #t?
+            (and root (submodule-ref* root name))))))
 
   (define-syntax current-module
     (lambda (stx)
