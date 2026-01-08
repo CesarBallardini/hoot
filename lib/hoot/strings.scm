@@ -30,6 +30,7 @@
           string-append
           string-copy
           substring
+          string-drop
           string-copy!
           string-fill!
           string-for-each
@@ -140,6 +141,11 @@
 
   (define (substring str start end)
     (string-copy str start end))
+
+  (define (string-drop str n)
+    (check-type str string? 'string-drop)
+    (check-range n 0 (string-length str) 'string-drop)
+    (substring str n (string-length str)))
 
   (define* (string-copy! to at from #:optional (start 0) (end (string-length from)))
     (check-type to mutable-string? 'string-copy!)
