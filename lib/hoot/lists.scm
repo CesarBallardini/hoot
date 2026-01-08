@@ -26,7 +26,7 @@
           make-list
           reverse append list-copy
           map or-map and-map
-          for-each fold
+          for-each fold fold-right
           acons
           sort)
   (import (only (hoot primitives) %append)
@@ -97,6 +97,13 @@
       (match l
         (() seed)
         ((x . l) (lp (f x seed) l)))))
+
+  (define (fold-right f seed l)
+    (let lp ((seed seed) (l l))
+      (match l
+        (() seed)
+        ((x . l)
+         (f x (lp seed l))))))
 
   ;; Temp definitions!
   (define map
