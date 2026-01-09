@@ -2031,14 +2031,6 @@
 
   (define (->bool x) (if x #t #f))
 
-  (define (filter pred l)
-    (match l
-      (() '())
-      ((head . tail)
-       (if (pred head)
-           (cons head (filter pred tail))
-           (filter pred tail)))))
-
   (define* (iota count #:optional (start 0) (step 1))
     "Return a list of length @var{count} containing numbers starting with
 @var{start} and incrementing by @var{step}.  @var{start} defaults to 0 and

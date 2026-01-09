@@ -26,7 +26,9 @@
           make-list
           reverse append list-copy
           map or-map and-map
-          for-each fold fold-right
+          for-each
+          fold fold-right
+          filter
           acons
           sort)
   (import (only (hoot primitives) %append)
@@ -179,6 +181,14 @@
           ((x . l1)
            (apply f x (map car rest))
            (lp l1 (map cdr rest))))))))
+
+  (define (filter pred l)
+    (match l
+      (() '())
+      ((head . tail)
+       (if (pred head)
+           (cons head (filter pred tail))
+           (filter pred tail)))))
 
   (define (acons x y z) (cons (cons x y) z))
 
