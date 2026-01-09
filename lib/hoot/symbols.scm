@@ -22,10 +22,13 @@
 (library (hoot symbols)
   (export symbol?
           symbol->string
-          string->symbol)
+          string->symbol
+          symbol-append)
   (import (only (hoot primitives)
                 %symbol? %string? %string->symbol %symbol->string)
           (hoot errors)
+          (hoot lists)
+          (hoot strings)
           (hoot syntax))
 
   (define (symbol? x) (%symbol? x))
@@ -36,4 +39,11 @@
 
   (define (symbol->string sym)
     (check-type sym symbol? 'symbol->string)
-    (%symbol->string sym)))
+    (%symbol->string sym))
+
+  (define symbol-append
+    (case-lambda
+      ((a b)
+       (string->symbol (string-append (symbol->string a) (symbol->string b))))
+      (syms
+       (string->symbol (string-concatenate (map symbol->string syms)))))))

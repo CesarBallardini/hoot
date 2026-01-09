@@ -61,8 +61,6 @@
          (values name version))
         (((? name-component? name) ...)
          (values name '()))))
-    (define (symbol-append a b)
-      (string->symbol (string-append (symbol->string a) (symbol->string b))))
     (define (make-interface src)
       (make-empty-module #:name (module-name src) #:root root))
     (define parse-import-set

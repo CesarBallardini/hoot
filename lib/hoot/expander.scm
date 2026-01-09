@@ -836,8 +836,6 @@
     (let* ((r (cons '("placeholder" . (placeholder)) r))
            (ribcage (make-empty-ribcage))
            (w (make-wrap (wrap-marks w) (cons ribcage (wrap-subst w)))))
-      (define (symbol-append . syms)
-        (string->symbol (string-concatenate (map symbol->string syms))))
       (define (record-definition! id var)
         ;; Ribcages map symbol+marks to names, mostly for
         ;; resolving lexicals.  Here to add a mapping for toplevel
