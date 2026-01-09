@@ -49,9 +49,12 @@
           (only (hoot numbers) 1+)
           (only (hoot char)
                 char-downcase char-upcase
-                string-downcase string-upcase
                 char-alphabetic? char-lower-case? char-numeric?
-                char-upper-case? char-whitespace?))
+                char-upper-case? char-whitespace?
+                string-downcase string-upcase)
+          (only (hoot strings)
+                string-foldcase
+                string-ci<=? string-ci<? string-ci=? string-ci>=? string-ci>?))
 
   (define (char-foldcase char)
     (if (or (eqv? char #\460) (eqv? char #\461))
@@ -100,14 +103,4 @@
            (char-foldcase ch1) (char-foldcase ch2) (map char-foldcase ch*)))
   (define (char-ci>? ch1 ch2 . ch*)
     (apply char>?
-           (char-foldcase ch1) (char-foldcase ch2) (map char-foldcase ch*)))
-
-  (define (string-foldcase str)
-    (string-downcase (string-upcase str)))
-
-  ;; FIXME: We could use Intl.Collator instead of manually folding case.
-  (define (string-ci<?  . strs) (apply string<?  (map string-foldcase strs)))
-  (define (string-ci<=? . strs) (apply string<=? (map string-foldcase strs)))
-  (define (string-ci=?  . strs) (apply string=?  (map string-foldcase strs)))
-  (define (string-ci>=? . strs) (apply string>=? (map string-foldcase strs)))
-  (define (string-ci>?  . strs) (apply string>?  (map string-foldcase strs))))
+           (char-foldcase ch1) (char-foldcase ch2) (map char-foldcase ch*))))

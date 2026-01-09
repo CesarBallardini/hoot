@@ -1920,8 +1920,7 @@
           (ice-9 match)
           (only (scheme base) boolean?)
           (only (scheme char)
-                char-ci<? char-ci<=? char-ci=? char-ci>=? char-ci>?
-                string-ci<? string-ci<=? string-ci=? string-ci>=? string-ci>?)
+                char-ci<? char-ci<=? char-ci=? char-ci>=? char-ci>?)
           (only (scheme file)
                 open-input-file
                 open-output-file

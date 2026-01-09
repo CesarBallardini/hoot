@@ -41,6 +41,12 @@
           string=?
           string>=?
           string>?
+          string-ci<=?
+          string-ci<?
+          string-ci=?
+          string-ci>=?
+          string-ci>?
+          string-foldcase
           list->string
           string->list
           string-utf8-length
@@ -222,14 +228,20 @@
              ((z . strs) (and (pred y z) (lp z strs)))))))
 
   (define (string<?  x y . strs) (%string-compare* <  x y strs))
-
   (define (string<=? x y . strs) (%string-compare* <= x y strs))
-
   (define (string=?  x y . strs) (%string-compare* =  x y strs))
-
   (define (string>=? x y . strs) (%string-compare* >= x y strs))
-
   (define (string>?  x y . strs) (%string-compare* >  x y strs))
+
+  (define (string-foldcase str)
+    (string-downcase (string-upcase str)))
+
+  ;; FIXME: We could use Intl.Collator instead of manually folding case.
+  (define (string-ci<?  . strs) (apply string<?  (map string-foldcase strs)))
+  (define (string-ci<=? . strs) (apply string<=? (map string-foldcase strs)))
+  (define (string-ci=?  . strs) (apply string=?  (map string-foldcase strs)))
+  (define (string-ci>=? . strs) (apply string>=? (map string-foldcase strs)))
+  (define (string-ci>?  . strs) (apply string>?  (map string-foldcase strs)))
 
   (define (list->string chars)
     (define utf8-length
