@@ -28,6 +28,7 @@
           string
           make-string
           string-append
+          string-concatenate
           string-copy
           substring
           string-drop
@@ -122,6 +123,9 @@
 
   (define (string-append . strs)
     (utf8->string (bytevector-concatenate (map string->utf8 strs))))
+
+  (define (string-concatenate strs)
+    (apply string-append strs))
 
   (define* (string-copy str #:optional (start 0) (end (string-length str)))
     (cond-expand

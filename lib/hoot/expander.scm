@@ -79,7 +79,7 @@
           (hoot vectors)
           (only (hoot write) number->string)
           (only (guile)
-                string-join string-concatenate
+                string-join
                 object->string)
           (ice-9 match))
 

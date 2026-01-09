@@ -2207,9 +2207,6 @@
 
   (define (string-null? str) (string=? str ""))
 
-  (define (string-concatenate strs)
-    (apply string-append strs))
-
   (define (string-split str char-pred)
     (let ((char-pred (match char-pred
                        ((? char? a) (lambda (b) (char=? a b)))
