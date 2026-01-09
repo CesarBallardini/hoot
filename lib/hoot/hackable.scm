@@ -21,19 +21,39 @@
 
 (library (hoot hackable)
   (export boot-module-tree
-          declare-module!)
-  (import (hoot core-syntax)
-          (hoot primitives-module)
-          (hoot modules)
-          (hoot values)
-          (hoot lists)
+          declare-module!
+          load-module
+          current-load-path
+          load-path
+          add-to-load-path!)
+  (import (hoot assoc)
+          (hoot core-syntax)
+          (hoot core-syntax-helpers)
+          (hoot errors)
           (hoot expander)
           (hoot eq)
+          (hoot equal)
+          (hoot eval)
+          (hoot file)
+          (hoot library)
+          (hoot lists)
+          (hoot modules)
+          (hoot pairs)
+          (hoot parameters)
+          (hoot ports)
+          (hoot primitives-module)
+          (hoot procedures)
+          (hoot read)
+          (hoot strings)
+          (hoot symbols)
+          (hoot syntax-objects)
+          (hoot values)
           (ice-9 match))
 
   (define (boot-module-tree)
     (define root (make-empty-module))
     (the-root-module root)
+    (current-module-loader load-module-from-file-system)
     (initialize-core-syntax! (submodule-define! root '(hoot core-syntax)))
     (initialize-primitives! (submodule-define! root '(hoot primitives)))
     root)
@@ -55,5 +75,144 @@
       (for-each (match-lambda
                   ((local-name . exported-name)
                    (module-export! mod exported-name local-name)))
-                exports))
-    (values)))
+                exports)
+      mod))
+
+  (define base-hoot-features
+    '(r7rs exact-closed ieee-float full-unicode ratios wasm hoot hoot-1.0))
+
+  (define (make-interface src)
+    (make-empty-module #:name (module-name src) #:root (module-root src)))
+
+  (define (iset-only->interface src select)
+    (let ((dst (make-interface src)))
+      (for-each (lambda (id)
+                  (module-import! dst src id)
+                  (module-export! dst id))
+                select)
+      dst))
+
+  (define (iset-except->interface src hide)
+    (let ((dst (make-interface src)))
+      (for-each (lambda (id)
+                  (unless (memq id hide)
+                    (module-import! dst src id)
+                    (module-export! dst id)))
+                (module-exported-names src))
+      dst))
+
+  (define (iset-prefix->interface src prefix)
+    (let ((dst (make-interface src)))
+      (for-each (lambda (id)
+                  (module-import! dst src id)
+                  (module-export! dst (symbol-append prefix id) id))
+                (module-exported-names src))
+      dst))
+
+  (define (iset-rename->interface src renamings)
+    (let ((dst (make-interface src)))
+      (for-each (lambda (id)
+                  (module-import! dst src id)
+                  (module-export! dst (or (assq-ref renamings id) id) id))
+                (module-exported-names src))
+      dst))
+
+  (define (iset-rename-proc->interface src exp)
+    (let* ((dst (make-interface src))
+           (rename (eval exp dst)))
+      (unless (procedure? rename)
+        (error "renamer must be a procedure" exp))
+      (for-each (lambda (id)
+                  (module-import! dst src id)
+                  (module-export! dst (rename id) id))
+                (module-exported-names src))
+      dst))
+
+  (define (iset-library->interface modname version)
+    (unless (null? version)
+      (error "version references unsupported"))
+    (when (equal? modname '(hoot primitives))
+      (error "untrusted module cannot import primitives"))
+    (resolve-module (the-root-module) modname #:load? #t))
+
+  (define* (parse-isets isets #:key
+                        (parse-only iset-only->interface)
+                        (parse-except iset-except->interface)
+                        (parse-prefix iset-prefix->interface)
+                        (parse-rename iset-rename->interface)
+                        (parse-rename-proc iset-rename-proc->interface)
+                        (parse-library iset-library->interface))
+    (define parse-iset
+      (lambda (iset)
+        (match iset
+          (($ <iset-only> iset select)
+           (parse-only (parse-iset iset) select))
+          (($ <iset-except> iset hide)
+           (parse-except (parse-iset iset) hide))
+          (($ <iset-prefix> iset prefix)
+           (parse-prefix (parse-iset iset) prefix))
+          (($ <iset-rename> iset renamings)
+           (parse-rename (parse-iset iset) renamings))
+          (($ <iset-rename-proc> iset exp)
+           (parse-rename-proc (parse-iset iset) exp))
+          (($ <iset-library> modname version)
+           (parse-library modname version)))))
+    (map parse-iset isets))
+
+  (define (load-module root exp)
+    (let ((stx (if (syntax? exp) exp (datum->syntax #f exp))))
+      (match (parse-library stx #f #:features base-hoot-features)
+        (($ <library> src name version trusted? duplicates exports
+                      replacements isets body)
+         ;; Parse isets before defining the module so that the module
+         ;; remains undefined if loading a dependency fails.
+         (let* ((ifaces (parse-isets isets))
+                (mod (submodule-define! root name)))
+           (for-each (lambda (src)
+                       (for-each (lambda (id) (module-import! mod src id))
+                                 (module-exported-names src)))
+                     ifaces)
+           (for-each (lambda (exp) (eval exp mod)) body)
+           (for-each (match-lambda
+                       ((local-name . exported-name)
+                        (module-export! mod exported-name local-name)))
+                     exports)
+           mod)))))
+
+  (define local-load-path
+    (let ((load-path '()))
+      (case-lambda
+        (() load-path)
+        ((dir) (set! load-path (cons dir load-path))))))
+
+  ;; Allow for different load path implementations so we can, for
+  ;; example, have a server-hosted load path when using the REPL
+  ;; inside a web browser.
+  ;;
+  ;; TODO: Support removing from load path.
+  (define current-load-path (make-parameter local-load-path))
+  (define (load-path)
+    ((current-load-path)))
+  (define (add-to-load-path! dir)
+    ((current-load-path) dir))
+
+  (define (load-module-from-file-system root modname)
+    (define extensions '(".scm" ".sls"))
+    (define base-file-name (string-join (map symbol->string modname) "/"))
+    (define (try-extension base extension)
+      (with-exception-handler (lambda (exn) #f)
+        (lambda ()
+          (open-input-file
+           (string-append base extension)))
+        #:unwind? #t))
+    (define (try-load-path dir)
+      (let ((base (string-append dir "/" base-file-name)))
+        (or-map (lambda (ext) (try-extension base ext)) extensions)))
+    (define (read-exps port)
+      (match (read-syntax port)
+        ((? eof-object?)
+         (close-port port)
+         '())
+        (stx (cons stx (read-exps port)))))
+    (define port (or-map try-load-path (load-path)))
+    (and port (load-module root (read-exps port)))))
