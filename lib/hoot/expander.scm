@@ -78,9 +78,7 @@
           (hoot values)
           (hoot vectors)
           (only (hoot write) number->string)
-          (only (guile)
-                string-join
-                object->string)
+          (only (guile) object->string)
           (ice-9 match))
 
   (define expansion-environment (make-parameter #f))

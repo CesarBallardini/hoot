@@ -29,6 +29,7 @@
           make-string
           string-append
           string-concatenate
+          string-join
           string-copy
           substring
           string-drop
@@ -126,6 +127,30 @@
 
   (define (string-concatenate strs)
     (apply string-append strs))
+
+  (define* (string-join strs #:optional (delimiter " ") (grammar 'infix))
+    (define (prefix-join strs)
+      (match strs
+        (() '())
+        ((str . rest)
+         (cons* delimiter str (prefix-join rest)))))
+    (string-concatenate
+     (match grammar
+       ('infix
+        (match strs
+          (() '())
+          ((first . rest) (cons first (prefix-join rest)))))
+       ('strict-infix
+        (match strs
+          (() (error "strict-infix join with empty list"))
+          ((first . rest)
+           (cons first (prefix-join rest)))))
+       ('prefix (prefix-join strs))
+       ('suffix
+        (let lp ((strs strs))
+          (match strs
+            (() '())
+            ((str . rest) (cons* str delimiter (lp rest)))))))))
 
   (define* (string-copy str #:optional (start 0) (end (string-length str)))
     (cond-expand
