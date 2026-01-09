@@ -106,11 +106,16 @@ SOURCES = 					\
   srfi/srfi-14.scm
 
 GENERATED_SOURCES = 				\
-  hoot/char-prelude.scm
+  hoot/char-prelude.scm				\
+  hoot/library.scm
 
 hoot/char-prelude.scm: $(top_srcdir)/bin/generate-char-prelude.scm
 	$(AM_V_GEN)$(MKDIR_P) $(dir $@) && \
 	  $(top_builddir)/pre-inst-env $(GUILE) $< > "$@"
+
+hoot/library.scm: $(top_srcdir)/module/hoot/library.scm
+	$(AM_V_GEN)$(MKDIR_P) $(dir $@) && \
+	  cp "$<" "$@"
 
 CLEANFILES = $(GENERATED_SOURCES)
 EXTRA_DIST = $(SOURCES)

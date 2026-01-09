@@ -21,10 +21,11 @@
 ;;; Code:
 
 (define-module (hoot library-group)
+  #:use-module (hoot library)
   #:use-module (ice-9 match)
   #:use-module (language tree-il)
   #:use-module (language tree-il primitives)
-  #:use-module ((srfi srfi-1) #:select (append-map partition fold fold-right))
+  #:use-module ((srfi srfi-1) #:select (append-map partition fold))
   #:use-module (srfi srfi-9)
   #:use-module ((system syntax internal) #:select (syntax? syntax-sourcev))
   #:export (import?
@@ -32,72 +33,21 @@
             import-exported-name
             import-imported-name
             library-group?
-            parse-library
             parse-library-group
             concatenate-library-groups
             link-library-group
             expand-library-group
             make-statement statement?
             make-definition
-            trivial-residualize-handlers))
-
-(define-record-type <iset-library>
-  (make-iset-library name version)
-  iset-library?
-  (name iset-library-name)
-  (version iset-library-version))
-
-(define-record-type <iset-only>
-  (make-iset-only iset ids)
-  only?
-  (iset iset-only-iset)
-  (ids iset-only-ids))
-
-(define-record-type <iset-except>
-  (make-iset-except iset ids)
-  iset-except?
-  (iset iset-except-iset)
-  (ids iset-except-ids))
-
-(define-record-type <iset-rename>
-  (make-iset-rename iset renamings)
-  iset-rename?
-  (iset iset-rename-iset)
-  (renamings iset-rename-renamings))
-
-(define-record-type <iset-prefix>
-  (make-iset-prefix iset prefix)
-  iset-prefix?
-  (iset iset-prefix-iset)
-  (prefix iset-prefix-prefix))
-
-;; For define-module which allows procedural renaming.
-(define-record-type <iset-rename-proc>
-  (make-iset-rename-proc iset proc)
-  iset-rename-proc?
-  (iset iset-rename-proc-iset)
-  (proc iset-rename-prox-proc))
-
-(define-record-type <library>
-  (make-library src name version trusted? duplicate-handler exports
-                replacements isets body)
-  library?
-  (src library-src)
-  (name library-name)
-  (version library-version)
-  (trusted? library-trusted?)
-  (duplicate-handler library-duplicate-handler)
-  (exports library-exports)
-  (replacements library-replacements)
-  (isets library-isets)
-  (body library-body))
+            trivial-residualize-handlers)
+  #:re-export (parse-library))
 
 (define-record-type <program>
-  (make-program src trusted? duplicate-handler isets body)
+  (make-program src trusted? duplicates isets body)
   program?
   (src program-src)
   (trusted? program-trusted?)
-  (duplicate-handler program-duplicate-handler)
+  (duplicates program-duplicates)
   (isets program-isets)
   (body program-body))
 
@@ -108,381 +58,89 @@
   (libraries library-group-libraries)
   (programs library-group-programs))
 
+(define-record-type <import>
+  (make-import modname exported-name imported-name)
+  import?
+  (modname import-modname)
+  (exported-name import-exported-name)
+  (imported-name import-imported-name))
+
+(define-record-type <lexical>
+  (make-lexical sym)
+  lexical?
+  (sym lexical-sym))
+
+(define-record-type <primitive>
+  (make-primitive name)
+  primitive?
+  (name primitive-name))
+
+(define-record-type <host-primitive>
+  (make-host-primitive name)
+  host-primitive?
+  (name host-primitive-name))
+
+(define-record-type <expand-time-value>
+  (make-expand-time-value)
+  expand-time-value?)
+
+;; <value> := <lexical>
+;;          | <primitive>
+;;          | <host-primitive>
+;;          | <expand-time-value>
+(define-record-type <module-definitions>
+  (make-module-definitions private public replacements provenance)
+  module-definitions?
+  ;; Hash table of symbol -> <value>.
+  (private module-private-definitions)
+  ;; Hash table of symbol -> <value>.
+  (public module-public-definitions)
+  ;; The following fields are to support Guile-flavored modules which
+  ;; have complicated duplicate binding rules unlike standard Scheme
+  ;; which simply forbids them.
+  ;;
+  ;; Hash table of symbol -> boolean
+  (replacements module-replacements)
+  ;; Hash table of <value> -> <module-definitions>
+  (provenance module-provenance))
+
+(define-record-type <definition>
+  (make-definition name sym val)
+  definition?
+  (name definition-name)
+  (sym definition-sym)
+  (val definition-val))
+
+(define-record-type <statement>
+  (make-statement exp)
+  statement?
+  (exp statement-exp))
+
+(define (name-matches? stx sym)
+  (eq? (syntax->datum stx) sym))
+(define-syntax-rule (symbolic-match? name)
+  (name-matches? #'name 'name))
+
 (define imported-library-name
   (match-lambda
     (($ <iset-only> iset select) (imported-library-name iset))
     (($ <iset-except> iset hide) (imported-library-name iset))
     (($ <iset-rename> iset renamings) (imported-library-name iset))
     (($ <iset-prefix> iset prefix) (imported-library-name iset))
-    (($ <iset-rename-proc> iset proc) (imported-library-name iset))
+    (($ <iset-rename-proc> iset code) (imported-library-name iset))
     (($ <iset-library> name version) name)))
 
-(define (id? x) (symbol? x))
-(define (version-component? x) (and (exact-integer? x) (not (negative? x))))
-(define (name-matches? stx sym)
-  (eq? (syntax->datum stx) sym))
-(define-syntax-rule (symbolic-match? name)
-  (name-matches? #'name 'name))
+(define (lookup-replacement defs name)
+  (match defs
+    (($ <module-definitions> _ _ replacements)
+     (hashq-ref replacements name))))
 
-(define (includes-forbidden filename)
-  (error "library-group include clause forbidden" filename))
+(define (forbid-duplicate-bindings name old-defs old new-defs new)
+  (match old
+    ((? import?) (error "duplicate imports" old new))
+    (_ (error "duplicate definition" name))))
 
-(define (parse-r6rs-name+version name+version)
-  (define (parse-srfi-n n)
-    (let ((s (symbol->string n)))
-      (if (eqv? (string-ref s 0) #\:)
-          (string->symbol (string-append "srfi-" (string-drop s 1)))
-          n)))
-  (define (parse-name name)
-    (match name
-      (('srfi n . rest) ; canonicalize SRFI names
-       `(srfi ,(parse-srfi-n n) ,@rest))
-      (_ name)))
-  (match name+version
-    (((? id? name) ... ((? version-component? version) ...))
-     (values (parse-name name) version))
-    (((? id? name) ...)
-     (values (parse-name name) '()))))
-
-(define (parse-r6rs-imports import-sets)
-  (define parse-import-set
-    (match-lambda
-      ((head . tail)
-       (match head
-         ('only
-          (match tail
-            ((iset (? id? select) ...)
-             (make-iset-only (parse-import-set iset) select))))
-         ('except
-          (match tail
-            ((iset (? id? hide) ...)
-             (make-iset-except (parse-import-set iset) hide))))
-         ('prefix
-          (match tail
-            ((iset (? id? prefix))
-             (make-iset-prefix (parse-import-set iset) prefix))))
-         ('rename
-          (match tail
-            ((iset ((? id? from) (? id? to)) ...)
-             (make-iset-rename (parse-import-set iset) (map cons from to)))))
-         ('library
-             (match tail
-               ((name+version)
-                (call-with-values (lambda ()
-                                    (parse-r6rs-name+version name+version))
-                  (lambda (name version)
-                    (make-iset-library name version))))))
-         (_
-          (parse-import-set `(library (,head . ,tail))))))))
-  (map (match-lambda
-         ;; Strip level.
-         (('for iset level ...) (parse-import-set iset))
-         (iset                  (parse-import-set iset)))
-       import-sets))
-
-(define (parse-r6rs-library form trusted?)
-  "Given the R6RS library @var{form}, as a syntax object, parse out the
-imports and exports to a @code{library}."
-  (define (parse-exports exports)
-    ;; -> ((local . public) ...)
-    (match exports
-      (() '())
-      ((spec . exports)
-       (match spec
-         ((? id? id)
-          (cons (cons id id) (parse-exports exports)))
-         (('rename . renames)
-          (let lp ((renames renames))
-            (match renames
-              (() (parse-exports exports))
-              ((((? id? from) (? id? to)) . renames)
-               (cons (cons from to) (lp renames))))))))))
-
-  (syntax-case form ()
-    ((library (name ...)
-       (export export-spec ...)
-       (import import-spec ...)
-       body ...)
-     (and (symbolic-match? library)
-          (symbolic-match? export)
-          (symbolic-match? import))
-     (let ()
-       (define src
-         (and (syntax? #'library) (syntax-sourcev #'library)))
-       (define-values (modname version)
-         (parse-r6rs-name+version (syntax->datum #'(name ...))))
-       (define exports
-         (parse-exports (syntax->datum #'(export-spec ...))))
-       (define imports
-         (parse-r6rs-imports (syntax->datum #'(import-spec ...))))
-       (make-library src modname version trusted? forbid-duplicate-bindings
-                     exports '() imports #'(body ...))))))
-
-(define (parse-r7rs-name name)
-  (define (exact-non-negative-integer? x)
-    (and (exact-integer? x) (not (negative? x))))
-  (map (match-lambda
-         ((? id? id) id)
-         ((? exact-non-negative-integer? x)
-          (string->symbol (number->string x))))
-       name))
-
-(define (parse-r7rs-imports import-sets)
-  (define parse-import-set
-    (match-lambda
-      ((head . tail)
-       (match head
-         ('only
-          (match tail
-            ((iset (? id? select) ...)
-             (make-iset-only (parse-import-set iset) select))))
-         ('except
-          (match tail
-            ((iset (? id? hide) ...)
-             (make-iset-except (parse-import-set iset) hide))))
-         ('prefix
-          (match tail
-            ((iset (? id? prefix))
-             (make-iset-prefix (parse-import-set iset) prefix))))
-         ('rename
-          (match tail
-            ((iset ((? id? from) (? id? to)) ...)
-             (make-iset-rename (parse-import-set iset) (map cons from to)))))
-         ('library
-             (match tail
-               ((name)
-                (make-iset-library (parse-r7rs-name name) '()))))
-         (_
-          (parse-import-set `(library (,head . ,tail))))))))
-  (map (match-lambda
-         ;; Strip level.
-         (('for iset level ...) (parse-import-set iset))
-         (iset                  (parse-import-set iset)))
-       import-sets))
-
-(define (parse-r7rs-library form trusted? include-file features)
-  "Given the R7RS library @var{form}, as a syntax object, parse out the
-imports and exports to a @code{library}."
-  (define (parse-exports exports)
-    ;; -> ((local . public) ...)
-    (map (match-lambda
-           ((? id? id) (cons id id))
-           (('rename (? id? from) (? id? to)) (cons from to)))
-         exports))
-
-  (define (include-files filenames tail)
-    (fold-right (lambda (filename tail)
-                  (append (include-file filename) tail))
-                tail
-                filenames))
-
-  (define (resolve-cond-expand form)
-    (define (has-req? req)
-      (match req
-        (('and req ...)
-         (and-map has-req? req))
-        (('or req ...)
-         (or-map has-req? req))
-        (('not req)
-         (not (has-req? req)))
-        (('library lib-name)
-         ;; FIXME: No libraries, for the time being.
-         #f)
-        ((? symbol? req)
-         (memq req features))))
-    (syntax-case form ()
-      ((_ ce-clause ...)
-       (let lp ((clauses #'(ce-clause ...)))
-         (syntax-case clauses ()
-           (()
-            (syntax-violation 'cond-expand "Unfulfilled cond-expand" #'form))
-           (((else decl ...))
-            (symbolic-match? else)
-            #'(decl ...))
-           (((req decl ...) . clauses)
-            (if (has-req? (syntax->datum #'req))
-                #'(decl ...)
-                (lp #'clauses))))))))
-
-  (syntax-case form ()
-    ((define-library (name ...) clause ...)
-     (symbolic-match? define-library)
-     (let ((modname (parse-r7rs-name (syntax->datum #'(name ...))))
-           (src (and (syntax? #'library) (syntax-sourcev #'library))))
-       (let lp ((clauses #'(clause ...)) (exports '()) (imports '()) (body '()))
-         (syntax-case clauses ()
-           (()
-            (make-library src modname '() trusted? forbid-duplicate-bindings
-                          exports '() imports body))
-           (((export spec ...) . clauses)
-            (symbolic-match? export)
-            (lp #'clauses
-                (append (parse-exports (syntax->datum #'(spec ...))) exports)
-                imports
-                body))
-           (((import spec ...) . clauses)
-            (symbolic-match? import)
-            (lp #'clauses
-                exports
-                (append (parse-r7rs-imports (syntax->datum #'(spec ...)))
-                        imports)
-                body))
-           (((begin form ...) . clauses)
-            (symbolic-match? begin)
-            (lp #'clauses
-                exports
-                imports
-                #`(form ... . #,body)))
-           (((include filename ...) . clauses)
-            (and (symbolic-match? include)
-                 (and-map string? #'(filename ...)))
-            (lp #'clauses
-                exports
-                imports
-                (include-files (syntax->datum #'(filename ...)) body)))
-           (((include-ci filename ...) . clauses)
-            (and (symbolic-match? include-ci)
-                 (and-map string? #'(filename ...)))
-            (lp #'clauses
-                exports
-                imports
-                ;; FIXME: Actually be case-insensitive!
-                (include-files (syntax->datum #'(filename ...)) body)))
-           (((include-library-definitions filename ...) . clauses)
-            (and (symbolic-match? include-library-definitions)
-                 (and-map string? #'(filename ...)))
-            (lp (include-files (syntax->datum #'(filename ...)) #'clauses)
-                exports
-                imports
-                body))
-           (((cond-expand . ce-clauses) . clauses)
-            (symbolic-match? cond-expand)
-            (lp (append (resolve-cond-expand #'(cond-expand . ce-clauses))
-                        #'clauses)
-                exports
-                imports
-                body))))))))
-
-(define (convert-sloppy-keyword x)
-  (if (symbol? x)
-      (let ((str (symbol->string x)))
-        (if (string-prefix? ":" str)
-            (symbol->keyword (string->symbol (substring str 1)))
-            x))
-      x))
-
-(define (parse-guile-import ispec)
-  (define (parse-args args)
-    (let lp ((args args) (select #f) (hide #f) (renamer #f) (version #f))
-      (match args
-        (()
-         (values select (or hide '()) (or renamer identity) (or version '())))
-        (((= convert-sloppy-keyword kw) . args)
-         (unless (keyword? kw)
-           (syntax-violation 'use-module "expected a keyword argument" ispec
-                             (datum->syntax ispec kw)))
-         (match args
-           ((val . args)
-            (match kw
-              (#:select
-               (when select
-                 (syntax-violation 'use-module "too many #:select clauses"
-                                   ispec))
-               (lp args
-                   (match val
-                     (((or (? id?) ((? id?) . (? id?))) ...) val)
-                     (_
-                      (syntax-violation 'use-module "bad #:select declaration"
-                                        ispec val)))
-                   hide renamer version))
-              (#:hide
-               (when hide
-                 (syntax-violation 'use-module "too many #:hide clauses"
-                                   ispec))
-               (lp args select
-                   (match val
-                     (((or (? id?) ((? id?) . (? id?))) ...) val)
-                     (_
-                      (syntax-violation 'use-module "bad #:select declaration"
-                                        ispec val)))
-                   renamer version))
-              (#:renamer
-               (when renamer
-                 (syntax-violation 'use-module "too many #:renamer/#:prefix clauses"
-                                   ispec))
-               (lp args select hide
-                   (let ((module (make-module))
-                         (root (resolve-module '() #f)))
-                     (module-use! module the-scm-module)
-                     (let ((renamer (eval val module)))
-                       ;; Remove temporary module from global module tree.
-                       (hashq-remove! (module-submodules root) (module-name module))
-                       renamer))
-                   version))
-              (#:prefix
-               (when renamer
-                 (syntax-violation 'use-module "too many #:renamer/#:prefix clauses"
-                                   ispec))
-               (lp args select hide
-                   (match val
-                     (#f #f)
-                     ((? id?) (lambda (name) (symbol-append val name)))
-                     (else
-                      (syntax-violation 'use-module "invalid #:prefix"
-                                        ispec val)))
-                   version))
-              (#:version
-               (when version
-                 (syntax-violation 'use-module "too many #:version clauses"
-                                   ispec))
-               (lp args select hide renamer
-                   (match val
-                     (((? version-component?) ...) val)
-                     (else
-                      (syntax-violation 'use-module "invalid #:version"
-                                        ispec val)))))
-              (_
-               (syntax-violation 'use-module "unrecognized keyword arg"
-                                 ispec kw))))
-           (_
-            (syntax-violation 'use-module "missing keyword argument" ispec
-                              kw)))))))
-  (match (syntax->datum ispec)
-    (((? id? mod) ...)
-     (make-iset-library mod '()))
-    ((((? id? mod) ...) arg ...)
-     (call-with-values (lambda () (parse-args arg))
-       (lambda (select hide renamer version)
-         (let* ((iset (make-iset-library mod version))
-                (iset (if (null? hide)
-                          iset
-                          (make-iset-except iset hide)))
-                (iset (if select
-                          (make-iset-only
-                           iset
-                           (map (match-lambda
-                                  ((from . to) from)
-                                  (var var))
-                                select))
-                          iset))
-                (iset (if (and select (or-map pair? select))
-                          (make-iset-rename
-                           iset
-                           (filter pair? select))
-                          iset))
-                (iset (if renamer
-                          (make-iset-rename-proc iset renamer)
-                          iset)))
-           iset))))
-    (_
-     (syntax-violation 'use-module "invalid guile module import" ispec))))
-
-(define* (finish-guile-imports imports #:key pure?)
-  (if pure?
-      imports
-      (cons (make-iset-library '(guile) '()) imports)))
-
-(define (make-guile-duplicate-handler duplicates)
+(define (make-duplicate-handler duplicates)
   (define (symbol->duplicate-handler sym)
     (match sym
       ('check
@@ -498,14 +156,14 @@ imports and exports to a @code{library}."
        (lambda (name old-defs old new-defs new prev)
          #f))
       ('replace
-       (lambda (name old-defs old new-defs new prev)
-         (let ((old-replace? (lookup-replacement old-defs name))
-               (new-replace? (lookup-replacement new-defs name)))
-           (if old-replace?
-               (if new-replace?
-                   new
-                   (or prev old))
-               new))))
+          (lambda (name old-defs old new-defs new prev)
+            (let ((old-replace? (lookup-replacement old-defs name))
+                  (new-replace? (lookup-replacement new-defs name)))
+              (if old-replace?
+                  (if new-replace?
+                      new
+                      (or prev old))
+                  new))))
       ;; FIXME: Print warnings.  As of writing, warnings will be
       ;; printed *twice* due to how library compilation works.
       ;; Also, we don't have the necessary data to know if we are
@@ -523,179 +181,20 @@ imports and exports to a @code{library}."
       ('merge-accessors
        (lambda (name old-defs old new-defs new prev)
          (error "GOOPS is unsupported")))))
-  (let ((handlers (map symbol->duplicate-handler duplicates)))
-    (lambda (name old-defs old new-defs new)
-      (let lp ((prev #f) (handlers handlers))
-        (match handlers
-          (() (or prev (error "unresolved duplicate definition" name)))
-          ((handler . rest)
-           (match (handler name old-defs old new-defs new prev)
-             (#f (lp prev rest))
-             (binding (lp binding rest)))))))))
+  (if duplicates
+      (let ((handlers (map symbol->duplicate-handler duplicates)))
+        (lambda (name old-defs old new-defs new)
+          (let lp ((prev #f) (handlers handlers))
+            (match handlers
+              (() (or prev (error "unresolved duplicate definition" name)))
+              ((handler . rest)
+               (match (handler name old-defs old new-defs new prev)
+                 (#f (lp prev rest))
+                 (binding (lp binding rest))))))))
+      forbid-duplicate-bindings))
 
-(define %default-guile-duplicate-handlers '(replace warn-override-core warn last))
-
-(define (parse-guile-library head body trusted?)
-  (define (parse-exports val prev)
-    (syntax-case val ()
-      ((spec ...)
-       (fold
-        (lambda (spec prev)
-          (syntax-case spec ()
-            (id
-             (id? (syntax->datum #'id))
-             (acons (syntax->datum #'id) (syntax->datum #'id)
-                    prev))
-            ((from . to)
-             (and (id? (syntax->datum #'from))
-                  (id? (syntax->datum #'to)))
-             (acons (syntax->datum #'from) (syntax->datum #'to)
-                    prev))
-            (_
-             (syntax-violation 'define-module "invalid export"
-                               head spec))))
-        prev #'(spec ...)))
-      (_
-       (syntax-violation 'define-module "invalid export list"
-                         head #'val))))
-
-  (define (parse-autoload modname bindings)
-    (match (syntax->datum modname)
-      (((? id? modname) ...)
-       (match (syntax->datum bindings)
-         (((? id? bindings) ...)
-          (make-iset-only (make-iset-library modname '()) bindings))
-         (_
-          (syntax-violation 'define-module "bad #:autoload bindings"
-                            head bindings))))
-      (_
-       (syntax-violation 'define-module "bad #:autoload module name"
-                         head modname))))
-
-  (define (duplicate-resolver? x)
-    (memq x '(check first last noop replace warn warn-override-core
-                    merge-generics merge-accessors)))
-
-  (define (parse-define-module-args args)
-    (let parse ((args args)
-                (imports '()) (exports '()) (replacements '())
-                (version #f) (pure? #f)
-                (duplicates %default-guile-duplicate-handlers))
-      (syntax-case args ()
-        (()
-         (values (finish-guile-imports (reverse imports) #:pure? pure?)
-                 (reverse exports)
-                 (reverse replacements)
-                 version
-                 (make-guile-duplicate-handler duplicates)))
-        ((kw . args)
-         (match (convert-sloppy-keyword (syntax->datum #'kw))
-           (#:pure
-            (parse #'args imports exports replacements version #t duplicates))
-           (#:no-backtrace
-            ;; Ignore.
-            (parse #'args imports exports replacements version pure? duplicates))
-           ((? keyword? kw')
-            (syntax-case #'args ()
-              ((val . args)
-               (match kw'
-                 (#:version
-                  (when version
-                    (syntax-violation 'define-module "duplicate #:version"
-                                      head #'val))
-                  (match (syntax->datum #'val)
-                    (((? version-component? version) ...)
-                     (parse #'args imports exports replacements
-                            version pure? duplicates))
-                    (_
-                     (syntax-violation 'define-module "invalid #:version"
-                                       head #'val))))
-                 (#:duplicates
-                  (match (syntax->datum #'val)
-                    ((and ((? duplicate-resolver?) ..1) duplicates)
-                     (parse #'args imports exports replacements
-                            version pure? duplicates))
-                    (_
-                     (syntax-violation 'define-module "invalid #:duplicates"
-                                       head #'val))))
-                 (#:filename
-                  ;; Ignore.
-                  (parse #'args imports exports replacements
-                         version pure? duplicates))
-                 (#:declarative?
-                  (syntax-case #'val ()
-                    (#t
-                     (parse #'args imports exports replacements
-                            version pure? duplicates))
-                    (_
-                     (syntax-violation
-                      'define-module
-                      "library-group only supports modules with #:declarative? #t"
-                      head #'val))))
-                 (#:use-module
-                  (let ((ispec (parse-guile-import #'val)))
-                    (parse #'args (cons ispec imports) exports replacements
-                           version pure? duplicates)))
-                 (#:use-syntax
-                  (syntax-violation 'define-module "#:use-syntax not supported"
-                                    head #'val))
-                 ((or #:export #:re-export
-                      #:export-syntax #:re-export-syntax)
-                  (parse #'args imports (parse-exports #'val exports) replacements
-                         version pure? duplicates))
-                 ((or #:replace #:replace-syntax
-                      #:re-export-and-replace)
-                  (parse #'args imports exports (parse-exports #'val replacements)
-                         version pure? duplicates))
-                 (#:autoload
-                  (syntax-case #'args ()
-                    ((bindings . args)
-                     (let ((ispec (parse-autoload #'val #'bindings)))
-                       (parse #'args (cons ispec imports) exports replacements
-                              version pure? duplicates)))
-                    (_
-                     (syntax-violation 'define-module "missing #:autoload bindings"
-                                       head #'(val . args)))))
-                 (_
-                  (syntax-violation 'define-module "unrecognized keyword arg"
-                                    head #'kw))))
-              (_
-               (syntax-violation 'define-module "missing value for keyword arg"
-                                 head #'kw))))
-           (_
-            (syntax-violation 'define-module "expected a keyword arg"
-                              head #'kw))))
-        (_ (syntax-violation 'define-module "invalid form" head)))))
-
-  (syntax-case head ()
-    ((define-module (modname ...) arg ...)
-     (and-map id? (syntax->datum #'(modname ...)))
-     (call-with-values (lambda () (parse-define-module-args #'(arg ...)))
-       (lambda (imports exports replacements version duplicate-handler)
-         (define src
-           (and (syntax? #'define-module) (syntax-sourcev #'define-module)))
-         (make-library src (syntax->datum #'(modname ...)) version trusted?
-                       duplicate-handler exports replacements imports body))))
-    (_
-     (syntax-violation 'define-module "invalid define-module form" head))))
-
-(define* (parse-library forms trusted? #:key (include-file includes-forbidden)
-                        (features '()))
-  "Parse @var{forms} to a @code{<library>} record."
-  (syntax-case forms ()
-    (((library . body))
-     (symbolic-match? library)
-     (parse-r6rs-library #'(library . body) trusted?))
-    (((define-library . body))
-     (symbolic-match? define-library)
-     (parse-r7rs-library #'(define-library . body) trusted? include-file
-                         features))
-    (((define-module modname . modargs) . body)
-     (symbolic-match? define-module)
-     (parse-guile-library #'(define-module modname . modargs) #'body
-                          trusted?))
-    (_
-     (error "invalid module forms" forms))))
+(define (includes-forbidden filename)
+  (error "library-group include clause forbidden" filename))
 
 (define* (parse-library-group form #:key (include-file includes-forbidden)
                               (features '()))
@@ -744,7 +243,7 @@ program."
           (symbolic-match? import)
           (values (reverse libraries)
                   (list
-                   (make-program #f trusted? forbid-duplicate-bindings
+                   (make-program #f trusted? #f
                                  (parse-r7rs-imports
                                   (syntax->datum #'(import-spec ...)))
                                  #'forms))))
@@ -752,9 +251,7 @@ program."
           (symbolic-match? use-modules)
           (values (reverse libraries)
                   (list
-                   (make-program #f trusted?
-                                 (make-guile-duplicate-handler
-                                  %default-guile-duplicate-handlers)
+                   (make-program #f trusted? %default-guile-duplicates
                                  (finish-guile-imports
                                   (map parse-guile-import #'(import-spec ...))
                                   #:pure? #f)
@@ -816,74 +313,6 @@ program."
                  (for-each link-import! (program-isets program)))
                programs)
      (make-library-group src (reverse linked) programs))))
-
-(define-record-type <import>
-  (make-import modname exported-name imported-name)
-  import?
-  (modname import-modname)
-  (exported-name import-exported-name)
-  (imported-name import-imported-name))
-
-(define-record-type <lexical>
-  (make-lexical sym)
-  lexical?
-  (sym lexical-sym))
-
-(define-record-type <primitive>
-  (make-primitive name)
-  primitive?
-  (name primitive-name))
-
-(define-record-type <host-primitive>
-  (make-host-primitive name)
-  host-primitive?
-  (name host-primitive-name))
-
-(define-record-type <expand-time-value>
-  (make-expand-time-value)
-  expand-time-value?)
-
-;; <value> := <lexical>
-;;          | <primitive>
-;;          | <host-primitive>
-;;          | <expand-time-value>
-(define-record-type <module-definitions>
-  (make-module-definitions private public replacements provenance)
-  module-definitions?
-  ;; Hash table of symbol -> <value>.
-  (private module-private-definitions)
-  ;; Hash table of symbol -> <value>.
-  (public module-public-definitions)
-  ;; The following fields are to support Guile-flavored modules which
-  ;; have complicated duplicate binding rules unlike standard Scheme
-  ;; which simply forbids them.
-  ;;
-  ;; Hash table of symbol -> boolean
-  (replacements module-replacements)
-  ;; Hash table of <value> -> <module-definitions>
-  (provenance module-provenance))
-
-(define-record-type <definition>
-  (make-definition name sym val)
-  definition?
-  (name definition-name)
-  (sym definition-sym)
-  (val definition-val))
-
-(define-record-type <statement>
-  (make-statement exp)
-  statement?
-  (exp statement-exp))
-
-(define (lookup-replacement defs name)
-  (match defs
-    (($ <module-definitions> _ _ replacements)
-     (hashq-ref replacements name))))
-
-(define (forbid-duplicate-bindings name old-defs old new-defs new)
-  (match old
-    ((? import?) (error "duplicate imports" old new))
-    (_ (error "duplicate definition" name))))
 
 ;; FIXME: Get this exported from (language tree-il primitives).
 (define (primitive-for-variable box)
@@ -1050,12 +479,17 @@ tail position."
                    (or (assq-ref renamings imported) imported))
                  (make-import mod-name exported renamed)))
               (parse-iset iset)))
-        (($ <iset-rename-proc> iset proc)
-         (map (match-lambda
-                (($ <import> mod-name exported imported)
-                 (let ((renamed (proc imported)))
-                   (make-import mod-name exported renamed))))
-              (parse-iset iset)))
+        (($ <iset-rename-proc> iset exp)
+         (let ((module (make-module))
+               (root (resolve-module '() #f)))
+           (module-use! module the-scm-module)
+           (let ((rename (eval exp module)))
+             ;; Remove temporary module from global module tree.
+             (hashq-remove! (module-submodules root) (module-name module))
+             (map (match-lambda
+                    (($ <import> mod-name exported imported)
+                     (make-import mod-name exported (rename imported))))
+                  (parse-iset iset)))))
         (($ <iset-library> modname version)
          (unless (null? version)
            (error "version references unsupported"))
@@ -1372,9 +806,10 @@ imports and exports, create a compile-time module, and expand the body
 of the library within that module.  Collect residual definitions and
 statements into a reversed list."
     (match library
-      (($ <library> src modname version trusted? duplicate-handler exports
-          replacements isets body)
+      (($ <library> src modname version trusted? duplicates exports
+                    replacements isets body)
        (define imports (parse-isets isets trusted?))
+       (define duplicate-handler (make-duplicate-handler duplicates))
        (append (module->reversed-bindings src modname version imports exports
                                           replacements duplicate-handler body
                                           expand-library)
@@ -1385,12 +820,12 @@ statements into a reversed list."
 @var{imports} is already parsed, as a list of @code{<import>}.  A new
 module with a fresh name will be defined for the purposes of expanding"
     (match program
-      (($ <program> src trusted? duplicate-handler isets body)
+      (($ <program> src trusted? duplicates isets body)
        (define modname (list (gensym "library-group-program")))
        (define imports (parse-isets isets trusted?))
+       (define duplicate-handler (make-duplicate-handler duplicates))
        (append (module->reversed-bindings src modname '() imports '() '()
-                                          duplicate-handler body
-                                          expand-program)
+                                          duplicate-handler body expand-program)
                bindings))))
 
   (define (resolve-references bindings)

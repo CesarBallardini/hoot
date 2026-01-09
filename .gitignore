@@ -17,6 +17,7 @@
 /lib/Makefile
 /lib/Makefile.in
 /lib/hoot/char-prelude.scm
+/lib/hoot/library.scm
 /module/Makefile
 /module/Makefile.in
 /module/hoot/config.scm
