@@ -2298,22 +2298,6 @@
 
   (define string-index-right string-rindex)
 
-  (define (%string-prefix? s1 s2 start1 end1 start2 end2 string-equal?)
-    (let ((k (- end1 start1)))
-      (and (<= k (- end2 start2))
-           (string-equal? (substring s1 start1 end1)
-                          (substring s2 start2 (+ start2 k))))))
-
-  (define* (string-prefix? s1 s2 #:optional
-                           (start1 0) (end1 (string-length s1))
-                           (start2 0) (end2 (string-length s2)))
-    (%string-prefix? s1 s2 start1 end1 start2 end2 string=?))
-
-  (define* (string-prefix-ci? s1 s2 #:optional
-                              (start1 0) (end1 (string-length s1))
-                              (start2 0) (end2 (string-length s2)))
-    (%string-prefix? s1 s2 start1 end1 start2 end2 string-ci=?))
-
   (define (%string-suffix? s1 s2 start1 end1 start2 end2 string-equal?)
     (let ((k (- end1 start1)))
       (and (<= k (- end2 start2))

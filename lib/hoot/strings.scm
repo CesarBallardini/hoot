@@ -46,6 +46,8 @@
           string-ci=?
           string-ci>=?
           string-ci>?
+          string-prefix?
+          string-prefix-ci?
           string-foldcase
           list->string
           string->list
@@ -242,6 +244,18 @@
   (define (string-ci=?  . strs) (apply string=?  (map string-foldcase strs)))
   (define (string-ci>=? . strs) (apply string>=? (map string-foldcase strs)))
   (define (string-ci>?  . strs) (apply string>?  (map string-foldcase strs)))
+
+  (define-syntax-rule (define-string-prefix-predicate name string-equal?)
+    (define* (name s1 s2 #:optional
+                   (start1 0) (end1 (string-length s1))
+                   (start2 0) (end2 (string-length s2)))
+      (let ((k (- end1 start1)))
+        (and (<= k (- end2 start2))
+             (string-equal? (substring s1 start1 end1)
+                            (substring s2 start2 (+ start2 k)))))))
+
+  (define-string-prefix-predicate string-prefix? string=?)
+  (define-string-prefix-predicate string-prefix-ci? string-ci=?)
 
   (define (list->string chars)
     (define utf8-length
