@@ -35,6 +35,7 @@ SOURCES = 					\
   hoot/expander.scm				\
   hoot/external.scm				\
   hoot/ffi.scm					\
+  hoot/file.scm					\
   hoot/finalization.scm				\
   hoot/fluids.scm				\
   hoot/gensym.scm				\
