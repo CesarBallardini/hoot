@@ -765,11 +765,13 @@
                            (line (string-append line "\n")))))
       ("file_exists" . ,file-exists?)
       ("open_input_file" . ,(lambda (filename)
-                              (list (open-input-file filename)
-                                    (make-bytevector 1024))))
+                              (false-if-exception
+                               (list (open-input-file filename)
+                                     (make-bytevector 1024)))))
       ("open_output_file" . ,(lambda (filename)
-                              (list (open-output-file filename)
-                                    (make-bytevector 1024))))
+                              (false-if-exception
+                               (list (open-output-file filename)
+                                     (make-bytevector 1024)))))
       ("close_file" . ,(match-lambda
                          ((port _) (close-port port))))
       ("read_file" . ,(lambda (handle count)

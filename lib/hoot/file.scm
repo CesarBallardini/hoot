@@ -34,8 +34,10 @@
   (import (hoot apply)
           (hoot bytevectors)
           (hoot errors)
+          (hoot external)
           (hoot inline-wasm)
           (hoot match)
+          (hoot not)
           (hoot numbers)
           (hoot parameters)
           (hoot syntax)
@@ -113,6 +115,7 @@
                           (i32.const 0)
                           (call $open-input-file (local.get $filename))))
        filename))
+    (assert (not (external-null? handle)) 'open-binary-input-file)
     (define (file-buffer-ref i)
       (%inline-wasm
        '(func (param $handle (ref $extern-ref)) (param $i i64) (result i64)
@@ -154,6 +157,7 @@
                           (i32.const 0)
                           (call $open-output-file (local.get $filename))))
        filename))
+    (assert (not (external-null? handle)) 'open-binary-output-file)
     (define handle-buffer-size (%file-buffer-size handle))
     (define (file-buffer-set! i x)
       (%inline-wasm

@@ -733,7 +733,7 @@ class SchemeModule {
         SchemeModule.#all_modules.add(this);
         this.#instance = instance;
         let open_file_error = (filename) => {
-            throw new Error('No file system access');
+            return null;
         };
         if (typeof printErr === 'function') { // v8/sm dev console
             // On the console, try to use 'write' (v8) or 'putstr' (sm),
@@ -816,19 +816,27 @@ class SchemeModule {
                 },
                 file_exists: fs.existsSync.bind(fs),
                 open_input_file: (filename) => {
-                    let fd = fs.openSync(filename, 'r');
-                    return {
-                        fd,
-                        buf: Buffer.alloc(bufLength),
-                        pos: 0
+                    try {
+                        let fd = fs.openSync(filename, 'r');
+                        return {
+                            fd,
+                            buf: Buffer.alloc(bufLength),
+                            pos: 0
+                        };
+                    } catch(e) {
+                        return null;
                     };
                 },
                 open_output_file: (filename) => {
-                    let fd = fs.openSync(filename, 'w');
-                    return {
-                        fd,
-                        buf: Buffer.alloc(bufLength),
-                        pos: 0
+                    try {
+                        let fd = fs.openSync(filename, 'w');
+                        return {
+                            fd,
+                            buf: Buffer.alloc(bufLength),
+                            pos: 0
+                        };
+                    } catch(e) {
+                        return null;
                     };
                 },
                 close_file: (handle) => {

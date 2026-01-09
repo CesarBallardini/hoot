@@ -1211,7 +1211,7 @@
      (func $file-exists? (import "io" "file_exists")
            (param (ref string)) (result i32))
      (func $open-input-file (import "io" "open_input_file")
-           (param (ref string)) (result (ref extern)))
+           (param (ref string)) (result (ref null extern)))
      (func $open-output-file (import "io" "open_output_file")
            (param (ref string)) (result (ref extern)))
      (func $close-file (import "io" "close_file") (param (ref extern)))
