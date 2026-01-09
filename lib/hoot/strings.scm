@@ -151,7 +151,7 @@
                                                           (local.get $start)))))
        str start end))))
 
-  (define (substring str start end)
+  (define* (substring str start #:optional (end (string-length str)))
     (string-copy str start end))
 
   (define (string-drop str n)
