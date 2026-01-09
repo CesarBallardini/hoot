@@ -29,6 +29,7 @@
           for-each
           fold fold-right
           filter
+          every
           acons
           sort)
   (import (only (hoot primitives) %append)
@@ -189,6 +190,12 @@
        (if (pred head)
            (cons head (filter pred tail))
            (filter pred tail)))))
+
+  (define (every pred lst)
+    (match lst
+      (() #t)
+      ((x . lst)
+       (and (pred x) (every pred lst)))))
 
   (define (acons x y z) (cons (cons x y) z))
 
