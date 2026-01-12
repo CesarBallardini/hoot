@@ -27,3 +27,5 @@
 /doc/.dirstamp
 /examples/project-template/hello.wasm
 /examples/repl/repl.wasm
+/bin/hoot
+/repl/repl.wasm

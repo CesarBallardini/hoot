@@ -26,6 +26,7 @@
             %js-runner-dir
             %reflect-js-dir
             %reflect-wasm-dir
+            %repl-dir
             %stdlib-path
             %node
             %d8))
@@ -46,6 +47,10 @@
 (define %reflect-wasm-dir
   (or (getenv "HOOT_REFLECT_WASM_DIR")
       (in-vicinity %datadir "reflect-wasm")))
+
+(define %repl-dir
+  (or (getenv "HOOT_REPL_DIR")
+      (in-vicinity %datadir "repl")))
 
 (define %stdlib-path
   (cond

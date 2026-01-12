@@ -17,7 +17,14 @@ REFLECT_WAT = \
   reflect-wasm/reflect.wat \
   reflect-wasm/wtf8.wat
 reflect_wasm_DATA = $(REFLECT_WAT:%.wat=%.wasm)
-CLEANFILES = $(reflect_wasm_DATA)
+
+repldir = $(pkgdatadir)/$(VERSION)/repl
+repl_DATA = repl/repl.wasm
+
+bin_SCRIPTS =					\
+  bin/hoot
+
+CLEANFILES = $(reflect_wasm_DATA) $(top_builddir)/repl/repl.wasm
 SUFFIXES = .wat .wasm
 
 # The mkdir is necessary for 'make distcheck' since it's building in a
@@ -31,6 +38,11 @@ $(top_builddir)/reflect-wasm/reflect.wasm: reflect-wasm/reflect.wat module/hoot/
 	$(AM_V_GEN)$(MKDIR_P) $(dir $@) && \
 	  $(top_builddir)/pre-inst-env $(GUILD) assemble-wasm \
 	    --stdlib="((@ (hoot stdlib) compute-stdlib) #t)" -o "$@" "$<"
+
+$(top_builddir)/repl/repl.wasm: repl/repl.scm
+	$(AM_V_GEN)$(MKDIR_P) $(dir $@) && \
+	  $(top_builddir)/pre-inst-env $(GUILD) compile-wasm -gruntime-modules \
+	    -o "$@" "$<"
 
 TEST_EXTENSIONS = .scm
 SCM_LOG_COMPILER = $(top_builddir)/pre-inst-env $(GUILE)
@@ -135,6 +147,7 @@ EXTRA_DIST = 					\
   test/fixtures/hello				\
   doc/build-html.scm				\
   doc/hoot.css					\
+  repl/repl.scm					\
   examples/project-template/hello.js		\
   examples/project-template/hello.scm		\
   examples/project-template/index.html		\

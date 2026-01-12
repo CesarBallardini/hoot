@@ -1,0 +1,46 @@
+#!@GUILE@ --no-auto-compile
+-*- scheme -*-
+!#
+
+(use-modules (hoot config)
+             (ice-9 match)
+             (srfi srfi-1)
+             (srfi srfi-37))
+
+(define %options
+  (list (option '(#\v "version") #f #f
+                (lambda (opt name arg result)
+                  (exit 0)))
+        (option '(#\h "help") #f #f
+                (lambda (opt name arg result)
+                  (exit 0)))
+        (option '(#\L) #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'load-path arg result)))))
+
+(define (parse-args args)
+  (args-fold args %options
+             (lambda (opt name arg result)
+               (format (current-error-port) "~A: unrecognized option~%" name)
+	       (exit 1))
+             (lambda (arg result)
+               (format (current-error-port) "~A: unrecognized option~%" arg))
+             '()))
+
+(define (collect alist key)
+  (match alist
+    (() '())
+    (((k . v) . alist)
+     (if (eq? k key)
+         (cons v (collect alist key))
+         (collect alist key)))))
+
+(match (command-line)
+  ((_ "repl" . args)
+   (define opts (parse-args args))
+   (define load-path (collect opts 'load-path))
+   (define node (or %node "node"))
+   (define runner (in-vicinity %repl-dir "repl.js"))
+   (define repl-wasm (in-vicinity %repl-dir "repl.wasm"))
+   (apply execlp node node runner "--"
+          %reflect-js-dir %reflect-wasm-dir repl-wasm load-path)))
