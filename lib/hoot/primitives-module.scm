@@ -23,6 +23,7 @@
   (export initialize-primitives!)
   (import (hoot modules)
           (hoot errors)
+          (hoot values)
           (hoot primitives))
 
   (define (install-primitive-definitions! m)
@@ -86,7 +87,7 @@
     (install/3! %bytevector-u8-set!)
     (install/1! %bytevector?)
     (install/3! %call-with-prompt)
-    (install-placeholder! %call-with-values) ; /2
+    (install! %call-with-values call-with-values)
     (install/1! %car)
     (install/1! %cdr)
     (install/1! %ceiling)
