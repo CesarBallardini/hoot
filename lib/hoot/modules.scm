@@ -191,12 +191,12 @@
       ((or 'detached 'open) #t)
       ((or 'attached 'closed) #f)))
 
-  (define* (module-export! mod name #:optional (src-name name))
+  (define* (module-export! mod name #:optional (src-name name) #:key replace?)
     (check-type mod module? 'module-export!)
     (check-type mod module-accepts-definitions? 'module-export!)
     (check-type name symbol? 'module-export!)
     (check-type src-name symbol? 'module-export!)
-    (when (hashtable-ref (module-exports mod) name)
+    (when (and (not replace?) (hashtable-ref (module-exports mod) name))
       (raise (make-export-exists-error mod name)))
     ;; Lazily resolve the var, so as to allow for forward declaration of
     ;; exports.
