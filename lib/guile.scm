@@ -574,7 +574,6 @@
     define!
     define-library
     define-macro
-    define-module
     define-module*
     define-once
     define-option-interface
@@ -1529,6 +1528,7 @@
           define
           define*
           define-inlinable
+          define-module
           define-syntax
           define-syntax-rule
           define-values
@@ -1937,6 +1937,8 @@
   (define-syntax-rule (cond-expand-provide module feature)
     (values))
 
+  (define-syntax-rule (define-module . args)
+    (syntax-error "define-module must be the first expression"))
   ;; FIXME: @@ is unsupported, but there are modules in Guile that we
   ;; want to be able to import and expand even if they are partially
   ;; unusable at runtime.  So, we don't throw an error at expansion
