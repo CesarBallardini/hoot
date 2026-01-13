@@ -21,6 +21,7 @@
 
 (library (hoot hackable)
   (export boot-module-tree
+          install-module-api!
           declare-module!
           load-module
           current-load-path
@@ -57,6 +58,17 @@
     (initialize-core-syntax! (submodule-define! root '(hoot core-syntax)))
     (initialize-primitives! (submodule-define! root '(hoot primitives)))
     root)
+
+  (define (install-module-api!)
+    (let* ((this-mod (current-module))
+           (guile-mod (resolve-module this-mod '(guile))))
+      (define (make-variable val)
+        (case-lambda
+          (() val)
+          ((new-val) (set! val new-val))))
+      (module-add! guile-mod 'define-module
+                   (make-variable
+                    (module-ref this-mod 'define-module #:private? #t)))))
 
   (define (declare-module! root modname imports def-names def-vars
                            exports)
@@ -158,6 +170,52 @@
           (($ <iset-library> modname version)
            (parse-library modname version)))))
     (map parse-iset isets))
+
+  (define (define-module* modname ifaces exports)
+    (let ((mod (resolve-module (the-root-module) modname #:define? #t)))
+      (for-each (lambda (src)
+                  (for-each (lambda (id) (module-import! mod src id))
+                            (module-exported-names src)))
+                ifaces)
+      (for-each (match-lambda
+                  ((local-name . exported-name)
+                   (module-export! mod exported-name local-name #:replace? #t)))
+                exports)
+      mod))
+
+  (define-syntax define-module
+    (lambda (stx)
+      (define (datums->syntax lst)
+        (map (lambda (x) (datum->syntax stx x)) lst))
+      (define (parse-isets/syntax isets)
+        (parse-isets
+         isets
+         #:parse-only
+         (lambda (src select)
+           #`(iset-only->interface #,src '(#,@(datums->syntax select))))
+         #:parse-except
+         (lambda (src hide)
+           #`(iset-except->interface #,src '(#,@(datums->syntax hide))))
+         #:parse-prefix
+         (lambda (src prefix)
+           #`(iset-prefix->interface #,src '#,(datum->syntax stx prefix)))
+         #:parse-rename
+         (lambda (src renamings)
+           #`(iset-rename->interface #,src '(#,@(datums->syntax renamings))))
+         #:parse-rename-proc
+         (lambda (src exp)
+           #`(iset-rename-proc->interface #,src (quote-syntax #,exp)))
+         #:parse-library
+         (lambda (modname version)
+           #`(iset-library->interface '#,(datum->syntax stx modname)
+                                      '#,(datum->syntax stx version)))))
+      (match (parse-guile-library stx #'() #f)
+        (($ <library> src name version trusted? duplicates exports
+                      replacements isets body)
+         (with-syntax (((name ...) (datum->syntax stx name))
+                       ((iface ...) (parse-isets/syntax isets))
+                       ((export ...) (datum->syntax stx exports)))
+           #'(define-module* '(name ...) (list iface ...) '(export ...)))))))
 
   (define (load-module root exp)
     (let ((stx (if (syntax? exp) exp (datum->syntax #f exp))))
