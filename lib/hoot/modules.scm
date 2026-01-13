@@ -24,6 +24,7 @@
           the-root-module
           make-empty-module
           module-name
+          module-root
           module-export!
           module-import!
           module-exported-names
