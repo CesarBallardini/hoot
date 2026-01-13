@@ -229,7 +229,7 @@
            (let ((nreq+rest (length syms)))
              (lambda (env)
                (lambda (a b c . d)
-                 (let ((env (make-vector nreq+rest env)))
+                 (let ((env (make-vector (1+ nreq+rest) env)))
                    (vector-set! env 1 a)
                    (vector-set! env 2 b)
                    (vector-set! env 3 c)
