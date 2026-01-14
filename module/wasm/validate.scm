@@ -28,7 +28,6 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-9 gnu)
-  #:use-module (wasm canonical-types)
   #:use-module (wasm parse)
   #:use-module (wasm stack)
   #:use-module (wasm types)
@@ -141,6 +140,19 @@
           (validation-error "mutable global reference in constant" idx))
         (validation-error "uninitialized global reference in constant" idx)))
   (define num-globals (vector-length (wasm-info-globals wasm-info)))
+  (define (intern-heap-type ht)
+    (match ht
+      ((? symbol?) ht)
+      ((? exact-integer?)
+       (vector-ref (wasm-info-type-mapping wasm-info) ht))))
+  (define (intern-ref-type rt)
+    (match rt
+      (($ <ref-type> nullable? ht)
+       (make-ref-type nullable? (intern-heap-type ht)))))
+  (define (intern-val-type type)
+    (match type
+      ((? symbol?) type) ; extern, i32, etc
+      (_ (intern-ref-type type))))
   (define* (validate-const type instrs #:optional (global-count num-globals))
     (define (validate-instr ctx instr)
       (match (apply-stack-effect ctx (compute-stack-effect ctx instr))
@@ -202,8 +214,13 @@
          (match bt
            (#f (make-func-sig '() '()))
            ((? exact-integer? idx) (lookup-type idx))
-           (($ <type-use> _ sig) sig)
-           (type (make-func-sig '() (list type)))))
+           (($ <type-use> #f
+               ($ <func-sig>
+                  (($ <param> _ (= intern-val-type ptype)) ...)
+                  ((= intern-val-type rtype) ...)))
+            (make-func-sig ptype rtype))
+           (val-type
+            (make-func-sig '() (list (intern-val-type val-type))))))
        (define (push-block* ctx type bt)
          (match bt
            (($ <func-sig> (($ <param> _ params) ...) results)

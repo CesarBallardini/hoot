@@ -1,5 +1,5 @@
 ;;; Stack effects for instruction validation
-;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025, 2026 Igalia, S.L.
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -26,16 +26,19 @@
   #:use-module ((srfi srfi-1) #:select (append-map filter-map))
   #:use-module (srfi srfi-9)
   #:use-module (wasm canonical-types)
+  #:use-module (wasm subtyping)
   #:use-module (wasm types)
   #:export (<wasm-info>
             make-wasm-info
             wasm-info?
+            wasm-info-type-mapping
             wasm-info-types
             wasm-info-funcs
             wasm-info-globals
             wasm-info-memories
             wasm-info-tables
             wasm-info-tags
+            wasm-info-canonicalization
 
             <ctx>
             ctx?
@@ -76,24 +79,30 @@
             fallthrough))
 
 (define-record-type <wasm-info>
-  (%make-wasm-info types funcs globals memories tables tags)
+  (%make-wasm-info type-mapping types funcs globals memories tables tags
+                   canonicalization)
   wasm-info?
+  (type-mapping wasm-info-type-mapping)
   (types wasm-info-types)
   (funcs wasm-info-funcs)
   (globals wasm-info-globals)
   (memories wasm-info-memories)
   (tables wasm-info-tables)
-  (tags wasm-info-tags))
+  (tags wasm-info-tags)
+  (canonicalization wasm-info-canonicalization))
 
 (define-record-type <func-info>
-  (%make-func-info types funcs globals tables tags locals)
+  (%make-func-info type-mapping types funcs globals tables tags locals
+                   canonicalization)
   func-info?
+  (type-mapping func-info-type-mapping)
   (types func-info-types)
   (funcs func-info-funcs)
   (globals func-info-globals)
   (tables func-info-tables)
   (tags func-info-tags)
-  (locals func-info-locals))
+  (locals func-info-locals)
+  (canonicalization func-info-canonicalization))
 
 (define-record-type <ctx>
   (make-ctx func-info block stack)
@@ -137,75 +146,123 @@
   ;; types and nothing else below them.
   (block-end? stack-effect-block-end?))
 
-(define (make-wasm-info wasm)
+(define* (make-wasm-info wasm #:key (canonicalization
+                                     (current-canonicalization)))
+  (define type-mapping
+    (canonicalize-types! canonicalization (wasm-types wasm)))
   (define types
     (list->vector
-     (map (match-lambda
-            (($ <type> id type)
-             (cons id type)))
-          (canonicalize-types! (wasm-types wasm)))))
+     (map
+      (lambda (id canonical-idx)
+        (cons id (canonical-type-ref canonicalization canonical-idx)))
+      (append-map (match-lambda
+                    (($ <type> id type) (list id))
+                    (($ <rec-group> (($ <type> id type) ...)) id))
+                  (wasm-types wasm))
+      (vector->list type-mapping))))
+
+  (define (intern-heap-type ht)
+    (match ht
+      ((? symbol?) ht)
+      ((? exact-integer?) (vector-ref type-mapping ht))))
+  (define (intern-ref-type rt)
+    (match rt
+      (($ <ref-type> nullable? ht)
+       (make-ref-type nullable? (intern-heap-type ht)))))
+  (define (intern-val-type typ)
+    (match typ
+      ((? symbol?) typ)
+      (_ (intern-ref-type typ))))
+  (define (intern-func-sig sig)
+    (match sig
+      (($ <func-sig> (($ <param> pid ptype) ...) (rtype ...))
+       (make-func-sig
+        (map make-param pid (map intern-val-type ptype))
+        (map intern-val-type rtype)))))
+  (define (intern-type-use use)
+    (match use
+      (($ <type-use> (? exact-integer? typid) sig)
+       (make-type-use (vector-ref type-mapping typid)
+                      (intern-func-sig sig)))))
+  (define (intern-global-type gt)
+    (match gt
+      (($ <global-type> mutable? type)
+       (make-global-type mutable? (intern-val-type type)))))
+  (define (intern-table-type tt)
+    (match tt
+      (($ <table-type> limits elem-type)
+       (make-table-type limits (intern-val-type elem-type)))))
+  (define (intern-tag-type tag)
+    (match tag
+      (($ <tag-type> tid type-use)
+       (make-tag-type tid (intern-type-use type-use)))))
+
   (define (select-imports kind)
     (filter-map (lambda (import)
                   (and (eq? (import-kind import) kind)
                        (cons (import-id import) (import-type import))))
                 (wasm-imports wasm)))
-  (define funcs
-    (list->vector
-     (append (select-imports 'func)
-             (map (lambda (def)
-                    (cons (func-id def) (func-type def)))
-                  (wasm-funcs wasm)))))
-  (define globals
-    (list->vector
-     (append (select-imports 'global)
-             (map (lambda (def)
-                    (cons (global-id def) (global-type def)))
-                  (wasm-globals wasm)))))
-  (define memories
-    (list->vector
-     (append (select-imports 'memory)
-             (map (lambda (def)
-                    (cons (memory-id def) (memory-type def)))
-                  (wasm-memories wasm)))))
-  (define tables
-    (list->vector
-     (append (select-imports 'table)
-             (map (lambda (def)
-                    (cons (table-id def) (table-type def)))
-                  (wasm-tables wasm)))))
-  (define tags
-    (list->vector
-     (append (select-imports 'tag)
-             (map (lambda (def)
-                    (cons (tag-id def) (tag-type def)))
-                  (wasm-tags wasm)))))
-  (%make-wasm-info types funcs globals memories tables tags))
 
-(define (make-func-info wasm-info func)
-  (define locals
-    (match func
-      (($ <func>
-          id
-          ($ <type-use>
-             _
-             ($ <func-sig>
-                (($ <param> param-id param-type) ...)
-                (result-type ...)))
-          (($ <local> local-id local-type) ...)
-          body)
-       (list->vector
-        (append (map cons param-id param-type)
-                (map cons local-id local-type))))))
-  (match wasm-info
-    (($ <wasm-info> types funcs globals memories tables tags)
-     (%make-func-info types funcs globals tables tags locals))))
+  (define (intern import-kind get-defs def-id def-type intern-type)
+    (list->vector
+     (map (match-lambda ((id . x) (cons id (intern-type x))))
+          (append (select-imports import-kind)
+                  (map (lambda (def)
+                         (cons (def-id def) (def-type def)))
+                       (get-defs wasm))))))
+
+  (define funcs
+    (intern 'func wasm-funcs func-id func-type intern-type-use))
+  (define globals
+    (intern 'global wasm-globals global-id global-type intern-global-type))
+  (define memories
+    (intern 'memory wasm-memories memory-id memory-type identity))
+  (define tables
+    (intern 'table wasm-tables table-id table-type intern-table-type))
+  (define tags
+    (intern 'tag wasm-tags tag-id tag-type intern-tag-type))
+
+  (%make-wasm-info type-mapping types funcs globals memories tables tags
+                   canonicalization))
 
 (define (initial-ctx wasm-info func)
-  (match func
-    (($ <func> _ ($ <type-use> _ ($ <func-sig> _ results)))
-     (make-ctx (make-func-info wasm-info func)
-               (make-block 'func #f results results #f)
-               '()))))
+  (match wasm-info
+    (($ <wasm-info> type-mapping types funcs globals memories tables tags
+        canonicalization)
+     (define (intern-heap-type ht)
+       (match ht
+         ((? symbol?) ht)
+         ((? exact-integer?) (vector-ref type-mapping ht))))
+     (define (intern-ref-type typ)
+       (match typ
+         (($ <ref-type> nullable? ht)
+          (make-ref-type nullable? (intern-heap-type ht)))))
+     (define (intern-val-type typ)
+       (match typ
+         ((? symbol?) typ)
+         (_ (intern-ref-type typ))))
+
+     (match func
+       (($ <func> _
+           ($ <type-use> _
+              ($ <func-sig>
+                 (($ <param> param-id param-type) ...)
+                 (result-type ...))
+              )
+           (($ <local> local-id local-type) ...)
+           body)
+        (define locals
+          (list->vector
+           (append (map cons param-id (map intern-val-type param-type))
+                   (map cons local-id (map intern-val-type local-type)))))
+        (define results
+          (map intern-val-type result-type))
+
+        (make-ctx
+         (%make-func-info type-mapping types funcs globals tables tags locals
+                          canonicalization)
+         (make-block 'func #f results results #f)
+         '()))))))
 
 (define (push-block ctx id type param-types result-types)
   (match ctx
@@ -266,18 +323,28 @@
 (define (lookup-local ctx def)
   (ctx-info-lookup ctx func-info-locals def))
 
+(define (lookup-type-mapping ctx use-idx)
+  (vector-ref (func-info-type-mapping
+               (match ctx
+                 (($ <ctx> info) info)
+                 (($ <unreachable-ctx> info) info)))
+              use-idx))
+
 (define (lookup-func-sig ctx def)
   (match (lookup-type ctx def)
     (($ <sub-type> _ _ (and sig ($ <func-sig>))) sig)
     ((and sig ($ <func-sig>)) sig)
     (x (error "unexpected type" def x))))
 
+(define (storage-type->val-type typ)
+  (case typ
+    ((i8 i16) 'i32)
+    (else typ)))
+
 (define (lookup-struct-fields ctx def)
   (match (lookup-type ctx def)
     (($ <sub-type> _ _ ($ <struct-type> fields)) fields)
     (($ <struct-type> fields) fields)))
-(define (lookup-struct-field-types ctx struct-type)
-  (map field-type (lookup-struct-fields ctx struct-type)))
 (define (lookup-struct-field-type ctx struct-type field)
   (match (lookup-struct-fields ctx struct-type)
     ((($ <field> id mutable? type) ...)
@@ -311,9 +378,6 @@
                   block
                   (lp parent)))))))))
 
-(define $i8-array (canonicalize-type! (make-array-type #t 'i8)))
-(define $i16-array (canonicalize-type! (make-array-type #t 'i16)))
-
 (define (ref-type-difference rt1 rt2)
   (match rt1
     (($ <ref-type> nullable1? ht1)
@@ -323,9 +387,37 @@
             (make-ref-type #f ht1)
             (make-ref-type nullable1? ht1)))))))
 
-(define (compute-stack-effect ctx inst)
+(define* (compute-stack-effect ctx inst)
   (define (-> params results)
     (make-stack-effect params results #f))
+  (define (intern-heap-type ht)
+    (match ht
+      ((? symbol?) ht)
+      ((? exact-integer?) (lookup-type-mapping ctx ht))))
+  (define (intern-ref-type rt)
+    (match rt
+      (($ <ref-type> nullable? ht)
+       (make-ref-type nullable? (intern-heap-type ht)))))
+  (define (intern-val-type typ)
+    (match typ
+      ((? symbol?) typ)
+      (($ <ref-type>) (intern-ref-type typ))))
+  (define (%lookup-func-sig type) (lookup-func-sig ctx type))
+  (define (%lookup-func-type-use type) (lookup-func-type-use ctx type))
+  (define (%lookup-struct-fields type) (lookup-struct-fields ctx type))
+  (define (%lookup-array-type type) (lookup-array-type ctx type))
+  (define (%lookup-tag tag) (lookup-tag ctx tag))
+  (define (%lookup-local local) (lookup-local ctx local))
+  (define (lookup-canonicalization ctx)
+    (match ctx
+      ((or ($ <ctx> info) ($ <unreachable-ctx> info))
+       (func-info-canonicalization info))))
+  (define (nullable-mutable-i8-array-type)
+    (make-ref-type #t (canonical-mutable-i8-array-heap-type
+                       (lookup-canonicalization ctx))))
+  (define (nullable-mutable-i16-array-type)
+    (make-ref-type #t (canonical-mutable-i16-array-heap-type
+                       (lookup-canonicalization ctx))))
   (define (branch-arg-types target)
     (block-branch-arg-types (lookup-block ctx target)))
   (define (block-stack-effect type)
@@ -334,16 +426,16 @@
       ;; Lookup signature by index in func info.
       ((? exact-integer? idx)
        (match ctx
-         ((or ($ <ctx> ($ <func-info> types))
-              ($ <unreachable-ctx> ($ <func-info> types)))
-          (match (vector-ref types idx)
+         ((or ($ <ctx> func-info)
+              ($ <unreachable-ctx> func-info))
+          (match (vector-ref (func-info-types func-info) idx)
             ((_ . ($ <func-sig> (($ <param> _ params) ...) results))
              (-> params results))))))
       (($ <type-use> _
           ($ <func-sig> (($ <param> _ params) ...) results))
-       (-> params results))
-      ((or (? symbol?) ($ <ref-type>))
-       (-> '() (list type)))))
+       (-> (map intern-val-type params) (map intern-val-type results)))
+      (_
+       (-> '() (list (intern-val-type type))))))
   (define (global-type global)
     (match (lookup-global ctx global)
       (($ <global-type> mutable? type) type)))
@@ -369,12 +461,11 @@
 
        ('throw
         (match args
-          ((tag)
-           (match (lookup-tag ctx tag)
-             (($ <tag-type>
-                 _ ($ <type-use>
-                      _ ($ <func-sig> (($ <param> _ type) ...))))
-                (-> type #f))))))
+          (((= %lookup-tag
+               ($ <tag-type>
+                  _ ($ <type-use>
+                       _ ($ <func-sig> (($ <param> _ type) ...))))))
+           (-> type #f))))
        ('rethrow
         (-> '() #f))
        ('br
@@ -395,63 +486,56 @@
 
        ('call
         (match args
-          ((callee)
-           (match (lookup-func-type-use ctx callee)
-             (($ <type-use> _
-                 ($ <func-sig> (($ <param> id type) ...) results))
-              (-> type results))))))
+          (((= %lookup-func-type-use
+               ($ <type-use> _
+                  ($ <func-sig> (($ <param> id type) ...) results))))
+           (-> type results))))
        ('call_indirect
         (match args
-          ((table type)
-           (match (lookup-func-sig ctx type)
-             (($ <func-sig> (($ <param> id type) ...) results)
-              (-> (append type '(i32)) results))))))
+          ((table (= %lookup-func-sig
+                     ($ <func-sig> (($ <param> id type) ...) results)))
+           (-> (append type '(i32)) results))))
        ('return_call
         (match args
-          ((callee)
-           (match (lookup-func-type-use ctx callee)
-             (($ <type-use> _
-                 ($ <func-sig> (($ <param> id type) ...) results))
-              (-> type #f))))))
+          (((= %lookup-func-type-use
+               ($ <type-use> _
+                 ($ <func-sig> (($ <param> id type) ...) results))))
+           (-> type #f))))
        ('return_call_indirect
         (match args
-          ((type)
-           (match (lookup-func-sig ctx type)
-             (($ <func-sig> (($ <param> id type) ...) results)
-              (-> (append type '(i32)) #f))))))
+          (((= %lookup-func-sig
+               ($ <func-sig> (($ <param> id type) ...) results)))
+           (-> (append type '(i32)) #f))))
        ('call_ref
         (match args
-          ((type)
-           (match (lookup-func-sig ctx type)
-             (($ <func-sig> (($ <param> id params) ...) results)
-              (-> (append params (list (make-ref-type #t type))) results))))))
+          (((and (= intern-heap-type ht)
+                 (= %lookup-func-sig
+                    ($ <func-sig> (($ <param> id params) ...) results))))
+           (-> (append params (list (make-ref-type #t ht))) results))))
        ('return_call_ref
         (match args
-          ((type)
-           (match (lookup-func-sig ctx type)
-             (($ <func-sig> (($ <param> id params) ...) results)
-              (-> (append params (list (make-ref-type #t type))) #f))))))
+          (((and (= intern-heap-type ht)
+                 (= %lookup-func-sig
+                    ($ <func-sig> (($ <param> id params) ...) results))))
+           (-> (append params (list (make-ref-type #t ht))) #f))))
 
        ('drop (-> (list (peek ctx)) '()))
        ('select (match args
                   (()
                    (let ((top (peek-under ctx)))
                      (-> (list top top 'i32) (list top))))
-                  ((types)
-                   (-> (append types types '(i32)) types))))
+                  ((((= intern-val-type type) ...))
+                   (-> (append type type '(i32)) type))))
 
        ('local.get (match args
-                     ((local)
-                      (let ((type (lookup-local ctx local)))
-                        (-> '() (list type))))))
+                     (((= %lookup-local type))
+                      (-> '() (list type)))))
        ('local.set (match args
-                     ((local)
-                      (let ((type (lookup-local ctx local)))
-                        (-> (list type) '())))))
+                     (((= %lookup-local type))
+                      (-> (list type) '()))))
        ('local.tee (match args
-                     ((local)
-                      (let ((type (lookup-local ctx local)))
-                        (-> (list type) (list type))))))
+                     (((= %lookup-local type))
+                      (-> (list type) (list type)))))
 
        ('global.get (match args
                       ((global)
@@ -588,7 +672,7 @@
 
        ('ref.null
         (match args
-          ((ht)
+          (((= intern-heap-type ht))
            (-> '() (list (make-ref-type #t ht))))))
        ((or 'ref.is_null 'ref.test)
         ;; FIXME: ref.is_null only valid on ref types
@@ -598,10 +682,8 @@
         (-> (list (make-ref-type #t 'eq) (make-ref-type #t 'eq)) '(i32)))
        ('ref.func
         (match args
-          ((callee)
-           (match (lookup-func-type-use ctx callee)
-             (($ <type-use> id sig)
-              (-> '() (list (make-ref-type #f id))))))))
+          (((= %lookup-func-type-use ($ <type-use> ht sig)))
+           (-> '() (list (make-ref-type #f ht))))))
        ('ref.as_non_null
         (match (peek ctx)
           ((and top ($ <ref-type> nullable? ht))
@@ -609,14 +691,13 @@
                (list (make-ref-type #f ht))))))
        ('ref.cast
         (match args
-          ((($ <ref-type> nullable? ht))
-           (match (peek ctx)
-             ((and top ($ <ref-type> nullable?* ht*))
-              ;; FIXME: assert that (nullable?,ht) <= (nullable?*,ht*)
-              (-> (list top) (list (make-ref-type nullable? ht))))))))
+          (((= intern-ref-type dst))
+           (let ((src (peek ctx)))
+             ;; FIXME: assert that dst <= src
+             (-> (list src) (list dst))))))
        ((or 'br_on_cast 'br_on_cast_fail)
         (match args
-          ((target rt1 rt2)
+          ((target (= intern-ref-type rt1) (= intern-ref-type rt2))
            ;; FIXME: assert that last type is rt1.
            (match (branch-arg-types target)
              ((first ... last)
@@ -627,78 +708,92 @@
 
        ('struct.get
         (match args
-          ((ht field)
+          (((and (= intern-heap-type ht) orig-idx) field)
            (-> (list (make-ref-type #t ht))
-               (list (lookup-struct-field-type ctx ht field))))))
+               (list (storage-type->val-type
+                      (lookup-struct-field-type ctx orig-idx field)))))))
        ((or 'struct.get_s 'struct.get_u)
         (match args
-          ((ht field)
+          (((= intern-heap-type ht) field)
            (-> (list (make-ref-type #t ht)) '(i32)))))
        ('struct.set
         (match args
-          ((ht field)
+          (((and (= intern-heap-type ht) orig-idx) field)
            (-> (list (make-ref-type #t ht)
-                     (lookup-struct-field-type ctx ht field))
+                     (storage-type->val-type
+                      (lookup-struct-field-type ctx orig-idx field)))
                '()))))
        ('struct.new
         (match args
-          ((ht)
-           (-> (lookup-struct-field-types ctx ht)
+          (((and (= intern-heap-type ht)
+                 (= %lookup-struct-fields
+                    ((= field-type (= storage-type->val-type field)) ...))))
+           (-> field
                (list (make-ref-type #f ht))))))
        ('struct.new_default
         (match args
-          ((ht)
+          (((= intern-heap-type ht))
            (-> '() (list (make-ref-type #f ht))))))
 
        ('array.get
         (match args
-          ((ht)
+          (((and (= intern-heap-type ht)
+                 (= %lookup-array-type (= storage-type->val-type field-type))))
            (-> (list (make-ref-type #t ht) 'i32)
-               (list (lookup-array-type ctx ht))))))
+               (list field-type)))))
        ((or 'array.get_s 'array.get_u)
         (match args
-          ((ht)
-           (-> (list (make-ref-type #t ht) 'i32) '(i32)))))
+          (((= intern-heap-type ht))
+           (-> (list (make-ref-type #t ht) 'i32)
+               '(i32)))))
        ('array.set
         (match args
-          ((ht)
-           (-> (list (make-ref-type #t ht) 'i32 (lookup-array-type ctx ht))
+          (((and (= intern-heap-type ht)
+                 (= %lookup-array-type (= storage-type->val-type field-type))))
+           (-> (list (make-ref-type #t ht) 'i32 field-type)
                '()))))
        ('array.fill
         (match args
-          ((ht)
-           (-> (list (make-ref-type #t ht) 'i32 (lookup-array-type ctx ht) 'i32)
+          (((and (= intern-heap-type ht)
+                 (= %lookup-array-type (= storage-type->val-type field-type))))
+           (-> (list (make-ref-type #t ht) 'i32 field-type 'i32)
                '()))))
        ('array.copy
         (match args
-          ((ht1 ht2)
-           (-> (list (make-ref-type #t ht1) 'i32
-                     (make-ref-type #t ht2) 'i32 'i32)
+          (((= intern-heap-type ht1) (= intern-heap-type ht2))
+           (-> (list
+                (make-ref-type #t ht1) 'i32 (make-ref-type #t ht2) 'i32 'i32)
                '()))))
        ('array.len
         (-> (list (make-ref-type #t 'array)) '(i32)))
        ('array.new
         (match args
-          ((ht)
-           (-> (list (lookup-array-type ctx ht) 'i32)
+          (((and (= intern-heap-type ht)
+                 (= %lookup-array-type (= storage-type->val-type field-type))))
+           (-> (list field-type 'i32)
                (list (make-ref-type #f ht))))))
        ('array.new_fixed
         (match args
-          ((ht len)
-           (-> (make-list len (lookup-array-type ctx ht))
+          (((and (= intern-heap-type ht)
+                 (= %lookup-array-type (= storage-type->val-type field-type)))
+            len)
+           (-> (make-list len field-type)
                (list (make-ref-type #f ht))))))
        ('array.new_default
         (match args
-          ((ht)
+          (((= intern-heap-type ht))
            (-> '(i32) (list (make-ref-type #f ht))))))
        ((or 'array.new_data 'array.new_elem)
+        ;; FIXME: Verify data/elem idx in bounds.
         (match args
-          ((ht idx)
+          (((= intern-heap-type ht) idx)
            (-> '(i32 i32) (list (make-ref-type #f ht))))))
        ((or 'array.init_data 'array.init_elem)
+        ;; FIXME: Verify data/elem idx in bounds.
         (match args
-          ((ht idx)
-           (-> (list (make-ref-type #t ht) 'i32 'i32 'i32) '()))))
+          (((= intern-heap-type ht) idx)
+           (-> (list (make-ref-type #t ht) 'i32 'i32 'i32)
+               '()))))
 
        ('ref.i31
         (-> '(i32) (list (make-ref-type #f 'i31))))
@@ -722,10 +817,10 @@
             (list (make-ref-type #f 'string))))
        ((or 'string.new_utf8_array 'string.new_lossy_utf8_array
             'string.new_wtf8_array)
-        (-> (list (make-ref-type #t $i8-array) 'i32 'i32)
+        (-> (list (nullable-mutable-i8-array-type) 'i32 'i32)
             (list (make-ref-type #f 'string))))
        ((or 'string.new_wtf16_array)
-        (-> (list (make-ref-type #t $i16-array) 'i32 'i32)
+        (-> (list (nullable-mutable-i16-array-type) 'i32 'i32)
             (list (make-ref-type #f 'string))))
        ((or 'string.measure_utf8 'string.measure_wtf8
             'string.measure_wtf16)
@@ -738,12 +833,12 @@
        ((or 'string.encode_utf8_array 'string.encode_lossy_utf8_array
             'string.encode_wtf8_array)
         (-> (list (make-ref-type #t 'string)
-                  (make-ref-type #t $i8-array)
+                  (nullable-mutable-i8-array-type)
                   'i32)
             '(i32)))
        ('string.encode_wtf16_array
         (-> (list (make-ref-type #t 'string)
-                  (make-ref-type #t $i16-array)
+                  (nullable-mutable-i16-array-type)
                   'i32)
             '(i32)))
        ('string.const
@@ -821,44 +916,6 @@
        (_ (error "unhandled instruction" op))))))
 
 (define (apply-stack-effect ctx effect)
-  (define (resolve-type x)
-    (match x
-      ((? promise?) (force x))
-      ((? exact-integer?) (lookup-type ctx x))
-      (_ x)))
-  (define (heap-type-sub-type? sub super)
-    (let ((sub (resolve-type sub))
-          (super (resolve-type super)))
-      (or (eq? sub super)
-          (let lp ((sub sub))
-            (match sub
-              ('any (eq? super 'any))
-              ('i31 (memq super '(i31 eq any)))
-              ('eq (memq super '(eq any)))
-              (($ <sub-type> _ ((= resolve-type supers) ...) (= resolve-type type))
-               (or (and supers (memq super supers))
-                   (lp type)))
-              (($ <array-type> mutable? type)
-               (memq super '(array eq any)))
-              (($ <struct-type>)
-               (memq super '(struct eq any)))
-              (($ <func-sig>)
-               (eq? super 'func)))))))
-  (define (is-subtype? sub super)
-    (cond
-     ((eq? sub super) #t)
-     ((and (eq? sub 'i32) (memq super '(i32 i16 i8))) #t)
-     ((and (ref-type? sub) (ref-type? super))
-      (and (or (ref-type-nullable? super)
-               (not (ref-type-nullable? sub)))
-           (heap-type-sub-type? (ref-type-heap-type sub)
-                                (ref-type-heap-type super))))
-     ;; The funcref type works for any function reference.
-     ((and (eq? super 'funcref) (ref-type? sub)
-           (heap-type-sub-type? (ref-type-heap-type sub) 'func))
-      #t)
-     (else #f)))
-
   (match ctx
     (($ <invalid-ctx>) ctx)
     (($ <unreachable-ctx> info block stack)
@@ -880,7 +937,7 @@
                ;; A proper type is on top of the stack, type checking
                ;; happens the same as in <ctx>.
                ((top . stack)
-                (if (is-subtype? top param)
+                (if (val-type<=? top param (func-info-canonicalization info))
                     (lp params stack)
                     (make-invalid-ctx
                      (format #f "expected ~a, got ~a" param top))))))
@@ -903,7 +960,7 @@
                 (make-invalid-ctx
                  (format #f "expected ~a, got empty stack" param)))
                ((top . stack)
-                (if (is-subtype? top param)
+                (if (val-type<=? top param (func-info-canonicalization info))
                     (lp params stack)
                     ;; FIXME: more info here.
                     (make-invalid-ctx

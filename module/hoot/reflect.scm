@@ -36,9 +36,7 @@
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-9 gnu)
   #:use-module ((srfi srfi-19) #:hide (current-time))
-  #:use-module (wasm canonical-types)
   #:use-module (wasm parse)
-  #:use-module (wasm types)
   #:use-module (wasm validate)
   #:use-module (wasm vm)
   #:export (hoot-object?
@@ -572,24 +570,11 @@
      obj)
     (_ (~ reflector "scm_from_extern" x))))
 
-(define $wtf8 (canonicalize-type! (make-array-type #t 'i8)))
-
 (define (wtf8->string wtf8)
-  (let* ((k (wasm-array-length wtf8))
-         (bv (make-bytevector k)))
-    (do ((i 0 (+ i 1)))
-        ((= i k))
-      (bytevector-u8-set! bv i (wasm-array-ref-unsigned wtf8 i)))
-    (utf8->string bv)))
+  (utf8->string (wasm-array->bytevector wtf8)))
 
 (define (string->wtf8 str)
-  (let* ((bv (string->utf8 str))
-         (k (bytevector-length bv))
-         (array (make-wasm-array $wtf8 k 0)))
-    (do ((i 0 (+ i 1)))
-        ((= i k))
-      (wasm-array-set! array i (bytevector-u8-ref bv i)))
-    array))
+  (bytevector->wasm-array (string->utf8 str)))
 
 (define (rsh a b)
   (ash a (- b)))
