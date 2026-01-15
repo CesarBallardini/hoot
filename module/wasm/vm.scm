@@ -1,5 +1,5 @@
 ;;; WebAssembly virtual machine
-;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
+;;; Copyright (C) 2023, 2026 David Thompson <dave@spritely.institute>
 ;;; Copyright (C) 2023 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,23 +21,22 @@
 ;;; Code:
 
 (define-module (wasm vm)
-  #:use-module (ice-9 binary-ports)
   #:use-module (ice-9 exceptions)
   #:use-module (ice-9 match)
   #:use-module (rnrs bytevectors)
+  #:use-module (rnrs bytevectors gnu)
   #:use-module (srfi srfi-1)
+  #:use-module (srfi srfi-4)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-9 gnu)
   #:use-module (wasm canonical-types)
-  #:use-module (wasm parse)
-  #:use-module (wasm stack)
+  #:use-module (wasm subtyping)
+  #:use-module ((wasm stack) #:select (wasm-info-type-mapping
+                                       wasm-info-types
+                                       wasm-info-canonicalization))
   #:use-module (wasm types)
-  #:export (validate-wasm
-            load-and-validate-wasm
-            validated-wasm?
-            validated-wasm-ref
-
-            make-wasm-global
+  #:use-module (wasm validate)
+  #:export (make-wasm-global
             wasm-global?
             wasm-global-ref
             wasm-global-set!
@@ -68,6 +67,8 @@
             wasm-struct?
 
             make-wasm-array
+            bytevector->wasm-array
+            wasm-array->bytevector
             wasm-array?
             wasm-array-element-type
             wasm-array-length
@@ -83,12 +84,6 @@
             wasm-instance-export-names
 
             current-instruction-listener
-
-            &wasm-error
-
-            &wasm-validation-error
-            wasm-validation-error?
-            wasm-validation-error-module
 
             &wasm-instance-error
             wasm-instance-error?
@@ -162,294 +157,6 @@
 
 
 ;;;
-;;; Validation
-;;;
-
-(define-record-type <validated-wasm>
-  (make-validated-wasm wasm)
-  validated-wasm?
-  (wasm validated-wasm-ref))
-
-(define-exception-type &wasm-error &error
-  make-wasm-error
-  wasm-error?)
-
-(define-exception-type &wasm-validation-error &wasm-error
-  make-wasm-validation-error
-  wasm-validation-error?
-  (wasm wasm-validation-error-wasm))
-
-;; TODO: Trace instruction position within function to give context to
-;; validation errors.
-(define (validate-wasm wasm)
-  (define wasm-info (make-wasm-info wasm))
-  (define elems (list->vector (wasm-elems wasm)))
-  (define strings (list->vector (wasm-strings wasm)))
-  (define (validation-error msg . irritants)
-    (raise-exception
-     (make-exception
-      (make-wasm-validation-error wasm)
-      (make-exception-with-message
-       (format #f "WASM validation error: ~a" msg))
-      (make-exception-with-irritants irritants))))
-  (define (assert-s32 x)
-    (unless (s32? x)
-      (validation-error "i32 constant out of range" x)))
-  (define (assert-s64 x)
-    (unless (s64? x)
-      (validation-error "i64 constant out of range" x)))
-  (define (assert-f32 x)
-    (unless (f32? x)
-      (validation-error "f32 constant out of range" x)))
-  (define (assert-f64 x)
-    (unless (f64? x)
-      (validation-error "f64 constant out of range" x)))
-  (define-syntax-rule (define-lookup name proc)
-    (define (name idx)
-      (cdr (vector-ref (proc wasm-info) idx))))
-  (define-lookup lookup-type wasm-info-types)
-  (define-lookup lookup-global-type wasm-info-globals)
-  (define-lookup lookup-tag wasm-info-tags)
-  (define-syntax-rule (check-vector vec idx msg)
-    (unless (< -1 idx (vector-length vec))
-      (validation-error msg idx)))
-  (define-syntax-rule (define-check name proc msg)
-    (define (name idx)
-      (check-vector (proc wasm-info) idx msg)))
-  (define-check check-func wasm-info-funcs "invalid function")
-  (define-check check-memory wasm-info-memories "invalid memory")
-  (define-check check-table wasm-info-tables "invalid table")
-  (define-check check-tag wasm-info-tags "invalid tag")
-  (define (check-elem id) (check-vector elems id "invalid element"))
-  (define (check-string id) (check-vector strings id "invalid string"))
-  (define (assert-preceding-and-immutable-global idx current-idx)
-    (if (< idx current-idx)
-        (when (global-type-mutable? (lookup-global-type idx))
-          (validation-error "mutable global reference in constant" idx))
-        (validation-error "uninitialized global reference in constant" idx)))
-  (define num-globals (vector-length (wasm-info-globals wasm-info)))
-  (define* (validate-const type instrs #:optional (global-count num-globals))
-    (define (validate-instr ctx instr)
-      (match (apply-stack-effect ctx (compute-stack-effect ctx instr))
-        (($ <invalid-ctx> reason)
-         (validation-error reason instr))
-        (ctx
-         (match instr
-           (('i32.const x) (assert-s32 x))
-           (('i64.const x) (assert-s64 x))
-           (('f32.const x) (assert-f32 x))
-           (('f64.const x) (assert-f64 x))
-           (('global.get idx)
-            (assert-preceding-and-immutable-global idx global-count))
-           (('string.const idx) (check-string idx))
-           (('ref.func f) (check-func f))
-           ((or ('ref.null _)
-                ('ref.i31)
-                ('struct.new _)
-                ('struct.new_default _)
-                ('array.new _)
-                ('array.new_default _)
-                ('array.new_fixed _ _)
-                ('extern.internalize)
-                ('extern.externalize))
-            #t)
-           (_ (validation-error "invalid constant instruction" instr)))
-         ctx)))
-    ;; We need to make a phony func object that represents the
-    ;; expected result type of the constant instructions.
-    (let* ((sig (make-func-sig '() (list type)))
-           (func (make-func #f (make-type-use #f sig) '() '())))
-      (let loop ((ctx (initial-ctx wasm-info func))
-                 (instrs instrs))
-        (match instrs
-          (() #t)
-          ((instr . rest)
-           (loop (validate-instr ctx instr) rest))))))
-  (define (validate-global global idx)
-    (match global
-      (($ <global> id ($ <global-type> _ type) instrs)
-       (validate-const type instrs idx))))
-  (define (validate-data data)
-    (match data
-      (($ <data> _ _ _ offset _)
-       (when offset
-         (validate-const 'i32 offset)))))
-  (define (validate-elem elem)
-    (match elem
-      (($ <elem> _ mode _ type offset inits)
-       (when (eq? mode 'active)
-         (validate-const 'i32 offset))
-       (for-each (lambda (init)
-                   (validate-const type init))
-                 inits))))
-  (define (validate-func func)
-    (match func
-      (($ <func> _ ($ <type-use> _ type) _ body)
-       (define (lookup-block-type bt)
-         (match bt
-           (#f (make-func-sig '() '()))
-           ((? exact-integer? idx) (lookup-type idx))
-           (($ <type-use> _ sig) sig)
-           (type (make-func-sig '() (list type)))))
-       (define (push-block* ctx type bt)
-         (match bt
-           (($ <func-sig> (($ <param> _ params) ...) results)
-            (push-block ctx #f type params results))))
-       (define (defaultable-type? type)
-         (match type
-           ((or 'i8 'i16 'i32 'i64 'f32 'f64) #t)
-           (($ <ref-type> #t) #t)
-           (_ #f)))
-       (define (validate-instr ctx instr)
-         (match (apply-stack-effect ctx (compute-stack-effect ctx instr))
-           (($ <invalid-ctx> reason)
-            (validation-error reason instr))
-           (ctx
-            (match instr
-              (('if _ (= lookup-block-type bt) consequent alternate)
-               (validate-branch (push-block* ctx 'if bt) consequent)
-               (validate-branch (push-block* ctx 'if bt) alternate))
-              (('block _ (= lookup-block-type bt) body)
-               (validate-branch (push-block* ctx 'block bt) body))
-              (('loop _ (= lookup-block-type bt) body)
-               (validate-branch (push-block* ctx 'loop bt) body))
-              (('try _ (= lookup-block-type bt) body catches catch-all)
-               (match bt
-                 (($ <func-sig> _ try-results)
-                  (validate-branch (push-block* ctx 'try bt) body)
-                  (for-each (match-lambda
-                              ((tag-idx . body)
-                               (check-tag tag-idx)
-                               (match (lookup-tag tag-idx)
-                                 (($ <tag-type>
-                                     _ ($ <type-use>
-                                          _ ($ <func-sig>
-                                               (($ <param> _ params) ...)
-                                               ())))
-                                  (let ((ctx (push-block ctx #f 'catch
-                                                         params
-                                                         try-results)))
-                                    (validate-branch ctx body)))
-                                 (type
-                                  (validation-error "invalid tag type" type)))))
-                            catches)
-                  (validate-branch (push-block ctx #f 'catch '() try-results)
-                                   catch-all))))
-              (('try_delegate _ (= lookup-block-type bt) body label)
-               (validate-branch (push-block* ctx 'try bt) body))
-              (('throw idx) (check-tag idx))
-              (('rethrow idx)
-               (match (lookup-block ctx idx)
-                 (($ <block> _ 'catch) #t)
-                 (($ <block> _ type)
-                  (validation-error "rethrow of a non-catch block" idx type))))
-              (('i32.const x) (assert-s32 x))
-              (('i64.const x) (assert-s64 x))
-              (('f32.const x) (assert-f32 x))
-              (('f64.const x) (assert-f64 x))
-              (('string.const idx) (check-string idx))
-              (('global.set idx)
-               (match (lookup-global-type idx)
-                 (($ <global-type> mutable? _)
-                  (unless mutable?
-                    (validation-error "global is immutable" idx)))))
-              (((or 'memory.size 'memory.grow) id)
-               (check-memory id))
-              (((or 'i32.load 'i32.load8_s 'i32.load8_u
-                    'i32.load16_s 'i32.load16_u
-                    'i64.load 'i64.load8_s 'i64.load8_u
-                    'i64.load16_s 'i64.load16_u 'i64.load32_s 'i64.load32_u
-                    'i32.store 'i32.store8 'i32.store16
-                    'i64.store 'i64.store8 'i64.store16 'i64.store32)
-                ($ <mem-arg> id _ _))
-               (check-memory id))
-              (((or 'table.set 'table.get 'table.size
-                    'table.grow 'table.fill) table)
-               (check-table table))
-              (('table.copy dst src)
-               (check-table dst)
-               (check-table src))
-              (('table.init table elem)
-               (check-table table)
-               (check-elem elem))
-              (('elem.drop table) (check-elem table))
-              (('ref.func f) (check-func f))
-              (('struct.new_default t)
-               ;; Validate that all fields have defaults.
-               (match (resolve-type (lookup-type t))
-                 ((and struct ($ <struct-type> (($ <field> _ _ types) ...)))
-                  (unless (every defaultable-type? types)
-                    (validation-error "struct type has non-defaultable fields"
-                                      struct)))))
-              (('struct.set t i)
-               (let* ((type (resolve-type (lookup-type t)))
-                      (field (list-ref (struct-type-fields type) i)))
-                 (unless (field-mutable? field)
-                   (validation-error "struct field is immutable" type field instr))))
-              (('array.new_default t)
-               (let ((array (resolve-type (lookup-type t))))
-                 (unless (defaultable-type? (array-type-type array))
-                   (validation-error "array type has non-defaultable element type"
-                                     array))))
-              ((or ('array.set t)
-                   ('array.init_data t _)
-                   ('array.init_elem t _))
-               (let ((type (resolve-type (lookup-type t))))
-                 (unless (array-type-mutable? type)
-                   (validation-error "array is immutable" type instr))))
-              ;; TODO: Validate array.get_s, ref.cast, etc.
-              (_ #t))
-            ctx)))
-       (define (validate-branch ctx instrs)
-         (let loop ((ctx ctx)
-                    (instrs* instrs))
-           (match instrs*
-             (()
-              (match (fallthrough ctx)
-                (($ <invalid-ctx> reason)
-                 (validation-error reason instrs))
-                (_ #t)))
-             ((instr . rest)
-              (loop (validate-instr ctx instr) rest)))))
-       (validate-branch (initial-ctx wasm-info func) body))))
-  ;; Because global.get is a valid constant expression, we need to
-  ;; track the index of the global that is currently being validated.
-  ;; Any global.get instructions that reference an index greater than
-  ;; or equal to the current global's index is invalid.
-  (let ((imported-globals-count
-         (fold (lambda (i sum)
-                 (match i
-                   (($ <import> _ _ 'global) (+ sum 1))
-                   (_ sum)))
-               0 (wasm-imports wasm))))
-    (let loop ((globals (wasm-globals wasm))
-               (i imported-globals-count))
-      (match globals
-        (() #t)
-        ((global . rest)
-         (validate-global global i)
-         (loop rest (+ i 1))))))
-  (for-each validate-func (wasm-funcs wasm))
-  (for-each validate-data (wasm-datas wasm))
-  (for-each validate-elem (wasm-elems wasm))
-  (make-validated-wasm wasm))
-
-(define (load-and-validate-wasm obj)
-  "Load and validate the WASM module within OBJ.  OBJ may be a <wasm>
-record produced by 'resolve-wasm', a bytevector containing a WASM
-binary, or an input port from which a WASM binary is read."
-  (validate-wasm
-   (cond
-    ((wasm? obj) obj)
-    ((bytevector? obj)
-     (call-with-input-bytevector obj parse-wasm))
-    ((port? obj)
-     (parse-wasm obj))
-    (else
-     (error "not a WASM object" obj)))))
-
-
-;;;
 ;;; Instances
 ;;;
 
@@ -502,61 +209,82 @@ binary, or an input port from which a WASM binary is read."
         result
         (loop (- n 1) (cons (stack-pop! stack) result)))))
 
-;; This is similar to what's in (wasm dump), but our runtime type
-;; canonicalization introduces promises for recursive type groups that
-;; need special handling.
-(define (type-repr type)
-  (define (params-repr params)
-    (match params
-      (() '())
-      ((($ <param> #f type) ...)
-       `((param ,@(map type-repr type))))
-      ((($ <param> id type) . params)
-       (cons `(param ,id ,(type-repr type))
-             (params-repr params)))))
-  (define (results-repr results)
-    `((result ,@(map type-repr results))))
-  (define (field-repr field)
-    (define (wrap mutable? repr)
-      (if mutable? `(mut ,repr) repr))
-    (match field
-      (($ <field> id mutable? type)
-       (let ((repr (wrap mutable? (type-repr type))))
-         (if id
-             `(field ,id ,repr)
-             repr)))))
+;; This is similar to what's in (wasm dump), but is for canonical type
+;; objects: no names, and heap type reference indices are canonical, not
+;; local.
+(define* (heap-type-repr type #:optional
+                         ;; Defaulting to the current canonicalization
+                         ;; is usually the right thing to do but if you
+                         ;; do actually have multiple canonicalizations,
+                         ;; this is a footgun: you might not resolve
+                         ;; references against the right
+                         ;; canonicalization.  Oh well.
+                         (canonicalization (current-canonicalization))
+                         (seen '()))
+  (define (sub-type-repr type seen)
+    (define (%heap-type-repr type)
+      (heap-type-repr type canonicalization seen))
+
+    (define (value-type-repr type)
+      (match type
+        (($ <ref-type> #t ht)
+         `(ref null ,(%heap-type-repr ht)))
+        (($ <ref-type> #f ht)
+         `(ref ,(%heap-type-repr ht)))
+        (_ type)))
+
+    (define (params-repr params)
+      (match params
+        (() '())
+        ((($ <param> #f type) ...)
+         `((param ,@(map value-type-repr type))))))
+
+    (define (results-repr results)
+      `((result ,@(map value-type-repr results))))
+
+    (define (field-repr field)
+      (define (wrap mutable? repr)
+        (if mutable? `(mut ,repr) repr))
+      (match field
+        (($ <field> #f mutable? type)
+         (wrap mutable? (value-type-repr type)))))
+
+    (define (base-type-repr type)
+      (match type
+        (($ <func-sig> params results)
+         `(func ,@(params-repr params) ,@(results-repr results)))
+        (($ <struct-type> fields)
+         `(struct ,@(map field-repr fields)))
+        (($ <array-type> mutable? type)
+         `(array ,(field-repr (make-field #f mutable? type))))))
+
+    (match type
+      (($ <sub-type> final? supers type)
+       `(sub ,@(if final? '(final) '())
+             ,@(map %heap-type-repr supers)
+             ,(base-type-repr type)))
+      (type (base-type-repr type))))
+
   (match type
-    (($ <func-sig> params results)
-     `(func ,@(params-repr params) ,@(results-repr results)))
-    (($ <sub-type> final? supers type)
-     `(sub ,@(if final? '(final) '())
-           ,@(map type-repr supers)
-           ,(type-repr type)))
-    (($ <struct-type> fields)
-     `(struct ,@(map field-repr fields)))
-    (($ <array-type> mutable? type)
-     `(array ,(field-repr (make-field #f mutable? type))))
-    (($ <ref-type> #t ht)
-     `(ref null ,(type-repr ht)))
-    (($ <ref-type> #f ht)
-     `(ref ,(type-repr ht)))
-    ;; TODO: Figure out how to display useful information about
-    ;; recursive types without cycles.
-    ((? promise?) '_)
-    (_ type)))
+    ((? symbol?) type)                  ; e.g. 'extern
+    ((? exact-integer?)
+     (if (memv type seen)
+         '_
+         (sub-type-repr (canonical-type-ref canonicalization type)
+                        (cons type seen))))))
 
 ;; TODO: Replace with global weak hash table that maps procedures to
 ;; signatures.
 (define-record-type <wasm-func>
-  (make-wasm-func proc sig)
+  (make-wasm-func proc type)
   wasm-func?
   (proc wasm-func-proc)
-  (sig wasm-func-sig))
+  (type wasm-func-type)) ; Canonical type index.
 
 (set-record-type-printer! <wasm-func>
                           (lambda (f port)
                             (format port "#<wasm-func ~a ~a>"
-                                    (type-repr (wasm-func-sig f))
+                                    (heap-type-repr (wasm-func-type f))
                                     (object-address f))))
 
 (define-record-type <wasm-global>
@@ -668,122 +396,174 @@ binary, or an input port from which a WASM binary is read."
 (set-record-type-printer! <wasm-null>
                           (lambda (struct port)
                             (format port "#<wasm-null ~a>"
-                                    (type-repr (wasm-null-type struct)))))
+                                    (heap-type-repr
+                                     (wasm-null-type struct)))))
 
 ;; TODO: Packed fields.
 (define-record-type <wasm-struct>
-  (%make-wasm-struct type fields)
+  (make-wasm-struct type fields)
   wasm-struct?
-  (type wasm-struct-type)
+  (type wasm-struct-type) ; Canonical type index.
   (fields wasm-struct-fields))
 
 (set-record-type-printer! <wasm-struct>
                           (lambda (struct port)
                             (format port "#<wasm-struct ~a ~a>"
-                                    (type-repr (wasm-struct-type struct))
+                                    (heap-type-repr
+                                     (wasm-struct-type struct))
                                     (object-address struct))))
 
-(define (make-wasm-struct type fields)
-  (%make-wasm-struct type (list->vector fields)))
-
-(define (wasm-struct-ref struct field)
-  (vector-ref (wasm-struct-fields struct) field))
-
-(define (wasm-struct-type-fields struct)
-  (struct-type-fields (resolve-type (wasm-struct-type struct))))
-
-(define (wasm-struct-ref-unsigned struct field)
-  (let ((x (wasm-struct-ref struct field)))
-    (match (field-type (list-ref (wasm-struct-type-fields struct) field))
-      ('i8 (s8->u8 x))
-      ('i16 (s16->u16 x)))))
-
-(define (wasm-struct-ref-signed struct field)
-  (let ((x (wasm-struct-ref struct field)))
-    (match (field-type (list-ref (wasm-struct-type-fields struct) field))
-      ('i8 (s8-overflow x))
-      ('i16 (s16-overflow x)))))
-
-(define (wasm-struct-set! struct field value)
-  (vector-set! (wasm-struct-fields struct) field value))
-
-;; TODO: Use bytevectors for packed arrays.
 (define-record-type <wasm-array>
   (%make-wasm-array type vector)
   wasm-array?
-  (type wasm-array-type)
-  (vector wasm-array-vector))
+  (type wasm-array-type) ; Canonical type index.
+  (vector wasm-array-vector)) ; Scheme vector, or typed array (s8vector, etc).
+
+(define (wasm-array->bytevector array)
+  (let ((v (wasm-array-vector array)))
+    (bytevector-slice v 0 (bytevector-length v))))
+
+(define (packed-data-width tag)
+  (match tag
+    ('s8 1)
+    ('s16 2)
+    ((or 's32 'f32) 4)
+    ((or 's64 'f64) 8)))
+
+(define (packed-data-copy! tag dst at src start length)
+  (let ((unit-size (packed-data-width tag)))
+    (bytevector-copy! src (* start unit-size)
+                      dst (* at unit-size) (* length unit-size))))
+
+(define (packed-data-copy tag src start length)
+  (let* ((dst (make-typed-array tag 0 length)))
+    (packed-data-copy! tag dst 0 src start length)
+    dst))
+
+(define* (bytevector->wasm-array bv #:optional
+                                 (canonicalization (current-canonicalization)))
+  (%make-wasm-array (canonical-mutable-i8-array-heap-type canonicalization)
+                    (packed-data-copy 's8 bv 0 (bytevector-length bv))))
 
 (set-record-type-printer! <wasm-array>
                           (lambda (array port)
                             (format port "#<wasm-array ~a ~a>"
-                                    (type-repr (wasm-array-type array))
+                                    (heap-type-repr
+                                     (wasm-array-type array))
                                     (object-address array))))
 
-(define* (make-wasm-array type k #:optional (fill *unspecified*))
-  (%make-wasm-array type (make-vector k fill)))
+(define (default-for-type type)
+  (match type
+    ((or 'i8 'i16 'i32 'i64) 0)
+    ((or 'f32 'f64) 0.0)
+    (($ <ref-type> nullable? ht)
+     ;; This function is used in validated contexts, which prevents null
+     ;; from actually flowing to wasm if nullable? is false.
+     (make-wasm-null ht))))
+
+(define* (make-wasm-array type field-type k #:optional
+                          (fill (default-for-type field-type)))
+  (%make-wasm-array type
+                    (match field-type
+                      ('i8 (make-s8vector k (s8-overflow fill)))
+                      ('i16 (make-s16vector k (s16-overflow fill)))
+                      ('i32 (make-s32vector k fill))
+                      ('i64 (make-s64vector k fill))
+                      ('f32 (make-f32vector k fill))
+                      ('f64 (make-f64vector k fill))
+                      (_ (make-vector k fill)))))
 
 (define (wasm-array-length array)
-  (vector-length (wasm-array-vector array)))
-
-(define (wasm-array-element-type array)
-  (array-type-type (resolve-type (wasm-array-type array))))
+  (let ((v (wasm-array-vector array)))
+    (if (vector? v)
+        (vector-length v)
+        (match (array-type v)
+          ('s8 (s8vector-length v))
+          ('s16 (s16vector-length v))
+          ('s32 (s32vector-length v))
+          ('s64 (s64vector-length v))
+          ('f32 (f32vector-length v))
+          ('f64 (f64vector-length v))))))
 
 (define (wasm-array-ref array i)
-  (vector-ref (wasm-array-vector array) i))
+  (let ((v (wasm-array-vector array)))
+    (if (vector? v)
+        (vector-ref v i)
+        (match (array-type v)
+          ('s8 (s8vector-ref v i))
+          ('s16 (s16vector-ref v i))
+          ('s32 (s32vector-ref v i))
+          ('s64 (s64vector-ref v i))
+          ('f32 (f32vector-ref v i))
+          ('f64 (f64vector-ref v i))))))
 
 (define (wasm-array-ref-unsigned array i)
-  (let ((x (wasm-array-ref array i)))
-    (match (wasm-array-element-type array)
-      ('i8 (s8->u8 x))
-      ('i16 (s16->u16 x)))))
+  (let ((v (wasm-array-vector array)))
+    (match (array-type v)
+      ('s8 (u8vector-ref v i))
+      ('s16 (u16vector-ref v i)))))
 
 (define (wasm-array-ref-signed array i)
-  (let ((x (wasm-array-ref array i)))
-    (match (wasm-array-element-type array)
-      ('i8 (s8-overflow x))
-      ('i16 (s16-overflow x)))))
+  (let ((v (wasm-array-vector array)))
+    (match (array-type v)
+      ('s8 (s8vector-ref v i))
+      ('s16 (s16vector-ref v i)))))
 
 (define (wasm-array-set! array i value)
-  (vector-set! (wasm-array-vector array) i value))
+  (let ((v (wasm-array-vector array)))
+    (if (vector? v)
+        (vector-set! v i value)
+        (match (array-type v)
+          ('s8 (s8vector-set! v i (s8-overflow value)))
+          ('s16 (s16vector-set! v i (s16-overflow value)))
+          ('s32 (s32vector-set! v i value))
+          ('s64 (s64vector-set! v i value))
+          ('f32 (f32vector-set! v i value))
+          ('f64 (f64vector-set! v i value))))))
 
 (define (wasm-array-init-data! array at data offset length)
-  (let ((ref (match (array-type-type (wasm-array-type array))
-               ('f64 f64vector-ref)
-               ('f32 f32vector-ref)
-               ('i32 s32vector-ref)
-               ('i16 u16vector-ref)
-               ('i8 u8vector-ref)
-               (type (error "non-numeric array type" type)))))
-    (do ((i 0 (+ i 1)))
-        ((= i length))
-      (wasm-array-set! array (+ i at) (ref data (+ i offset))))))
+  (let ((v (wasm-array-vector array)))
+    (packed-data-copy! (array-type v) v at data offset length)))
 
 (define (wasm-array-init-elem! array at elem offset length)
-  (do ((i 0 (+ i 1)))
-        ((= i length))
-      (wasm-array-set! array (+ i at) (vector-ref elem (+ i offset)))))
+  (vector-copy! (wasm-array-vector array) at elem offset (+ offset length)))
 
 (define (wasm-array-fill! array start fill length)
-  (vector-fill! (wasm-array-vector array) fill start (+ start length)))
+  (let ((v (wasm-array-vector array)))
+    (define (fill! set! fill)
+      (let lp ((i 0))
+        (when (< i length)
+          (set! v (+ start i) fill)
+          (lp (1+ i)))))
+    (if (vector? v)
+        (vector-fill! v fill start (+ start length))
+        (match (array-type v)
+          ('s8 (fill! s8vector-set! (s8-overflow fill)))
+          ('s16 (fill! s16vector-set! (s16-overflow fill)))
+          ('s32 (fill! s32vector-set! fill))
+          ('s64 (fill! s64vector-set! fill))
+          ('f32 (fill! f32vector-set! fill))
+          ('f64 (fill! f64vector-set! fill))
+          (_ vector-fill!)))))
 
 (define (wasm-array-copy! dst at src start length)
-  (vector-copy! (wasm-array-vector dst) at
-                (wasm-array-vector src) start (+ start length)))
+  (let ((dstv (wasm-array-vector dst))
+        (srcv (wasm-array-vector src)))
+    (if (vector? dstv)
+        (vector-copy! dstv at srcv start (+ start length))
+        (packed-data-copy! (array-type dstv) dstv at srcv start length))))
 
 (define (wasm-array->string array start end)
-  (list->string
-   (let loop ((i start))
-     (if (= i end)
-         '()
-         (cons (integer->char (wasm-array-ref-unsigned array i))
-               (loop (+ i 1)))))))
+  (utf8->string
+   (bytevector-slice (wasm-array-vector array) start (- end start))))
 
 (define (wasm-array-encode-string! array str start)
   (let ((utf8 (string->utf8 str)))
-    (do ((i 0 (+ i 1)))
-        ((= i (bytevector-length utf8)))
-      (wasm-array-set! array (+ i start) (bytevector-u8-ref utf8 i)))))
+    ;; Note that unlike vector-copy!, s32vector-copy! etc,
+    ;; bytevector-copy!'s arguments have a different order.  Incredible
+    ;; stuff.
+    (bytevector-copy! utf8 0 (wasm-array-vector array) start
+                      (bytevector-length utf8))))
 
 (define-record-type <wasm-string-iterator>
   (make-wasm-string-iterator string index)
@@ -819,47 +599,38 @@ binary, or an input port from which a WASM binary is read."
   wasm-tag?
   (type wasm-tag-type))
 
-(define (default-for-type type)
-  (match type
-    ((or 'i8 'i16 'i32 'i64) 0)
-    ((or 'f32 'f64) 0.0)
-    ((or (? ref-type?) (? struct-type?) (? array-type?) (? sub-type?))
-     (make-wasm-null type))))
-
-(define (is-a? x type)
+(define (scheme-value-is-a? x type canonicalization)
+  "Given a Scheme value, return true if that value is compatible with the
+given WebAssembly value type."
   (match type
     ('i32 (s32? x))
     ('i64 (s64? x))
     ('f32 (f32? x))
     ('f64 (f64? x))
-    ('i31 (s31? x))
-    ('extern #t)
-    ('func (wasm-func? x))
-    ((? func-sig?)
-     (and (wasm-func? x) (eq? (wasm-func-sig x) type)))
-    ((or 'eq 'any)
-     (or (s31? x) (wasm-struct? x) (wasm-array? x)))
-    ('i31 (s31? x))
-    ('struct (wasm-struct? x))
-    ('array (wasm-array? x))
-    ('string (string? x))
-    (($ <ref-type> _ heap-type)
-     (is-a? x heap-type))
-    (_
-     (let loop ((x-type (cond
-                         ((wasm-func? x) (wasm-func-sig x))
-                         ((wasm-struct? x) (wasm-struct-type x))
-                         ((wasm-array? x) (wasm-array-type x))
-                         (else #f))))
-       (match x-type
-         (#f #f)
-         ((and x-type ($ <sub-type> _ x-supers _))
-          (or (eq? x-type type)
-              (any (match-lambda
-                     ((? promise? x-super) (loop (force x-super)))
-                     (x-super (loop x-super)))
-                   x-supers)))
-         (x-type (eq? x-type type)))))))
+    (($ <ref-type> nullable? ht)
+     (cond
+      ((wasm-null? x)
+       (and nullable?
+            (let ((obj-type (wasm-null-type x)))
+              (heap-type<=? obj-type ht canonicalization))))
+      (else
+       (match ht
+         ('i31 (s31? x))
+         ('extern #t)
+         ((or 'eq 'any) (or (s31? x) (wasm-struct? x) (wasm-array? x)))
+         ('func (wasm-func? x))
+         ('struct (wasm-struct? x))
+         ('array (wasm-array? x))
+         ('string (string? x))
+         ((? exact-integer?)
+          (let ((obj-type
+                 (cond
+                  ((wasm-func? x) (wasm-func-type x))
+                  ((wasm-struct? x) (wasm-struct-type x))
+                  ((wasm-array? x) (wasm-array-type x))
+                  (else #f))))
+            (and obj-type
+                 (heap-type<=? obj-type ht canonicalization))))))))))
 
 ;; Some more global state that keeps a record of all exported WASM
 ;; functions so that we can avoid runtime type checking when making
@@ -873,11 +644,13 @@ binary, or an input port from which a WASM binary is read."
   (hashq-ref *exported-functions* wrap))
 
 (define-record-type <wasm-instance>
-  (make-wasm-instance module types globals funcs memories tables datas elems
-                      tags strings exports)
+  (make-wasm-instance module type-mapping type-info
+                      globals funcs memories tables datas elems
+                      tags strings exports canonicalization)
   wasm-instance?
   (module wasm-instance-module)
-  (types wasm-instance-types)
+  (type-mapping wasm-instance-type-mapping)
+  (type-info wasm-instance-type-info)
   (globals wasm-instance-globals)
   (funcs wasm-instance-funcs)
   (memories wasm-instance-memories)
@@ -886,7 +659,8 @@ binary, or an input port from which a WASM binary is read."
   (elems wasm-instance-elems)
   (tags wasm-instance-tags)
   (strings wasm-instance-strings)
-  (exports wasm-instance-exports))
+  (exports wasm-instance-exports)
+  (canonicalization wasm-instance-canonicalization))
 
 (set-record-type-printer! <wasm-instance>
                           (lambda (instance port)
@@ -905,13 +679,22 @@ binary, or an input port from which a WASM binary is read."
      (format #f "WASM instantiation error: ~a" msg))
     (make-exception-with-irritants irritants))))
 
+(define (vector-map f src)
+  (let* ((len (vector-length src))
+         (dst (make-vector len)))
+    (let lp ((i 0))
+      (when (< i len)
+        (vector-set! dst i (f (vector-ref src i)))
+        (lp (1+ i))))
+    dst))
+
 (define* (instantiate-wasm module #:key (imports '()))
   (define (lookup-import mod name)
     (assoc-ref (or (assoc-ref imports mod) '()) name))
-  (match module
-    (($ <validated-wasm>
-        ($ <wasm> id types wasm-imports funcs tables memories globals exports
-                  start elems datas tags strings custom))
+  (define wasm-info (validated-wasm-info module))
+  (match (validated-wasm-ref module)
+    (($ <wasm> id types wasm-imports funcs tables memories globals exports
+        start elems datas tags strings custom)
      (define (count-imports kind)
        (fold (lambda (i sum)
                (match i
@@ -923,10 +706,16 @@ binary, or an input port from which a WASM binary is read."
             (n-memory-imports (count-imports 'memory))
             (n-table-imports (count-imports 'table))
             (n-tag-imports (count-imports 'tag))
-            ;; TODO: Canonicalization has already happened during
-            ;; validation!  <validated-wasm> should just store the
-            ;; canonicalized types so we aren't duplicating work here.
-            (type-vec (list->vector (map type-val (canonicalize-types! types))))
+            (type-mapping (wasm-info-type-mapping wasm-info))
+            (type-info (vector-map (match-lambda
+                                     ((id . type)
+                                      (match (resolve-type type)
+                                        (($ <struct-type> fields)
+                                         (list->vector fields))
+                                        (($ <array-type> mutable? field-type)
+                                         field-type)
+                                        ((and ($ <func-sig>) ft) ft))))
+                                   (wasm-info-types wasm-info)))
             (global-vec (make-vector (+ n-global-imports (length globals))))
             (func-vec (make-vector (+ n-func-imports (length funcs))))
             (memory-vec (make-vector (+ n-memory-imports (length memories))))
@@ -936,9 +725,14 @@ binary, or an input port from which a WASM binary is read."
             (elem-vec (make-vector (length elems)))
             (string-vec (list->vector strings))
             (export-table (make-hash-table))
-            (instance (make-wasm-instance module type-vec global-vec func-vec
+            (canonicalization (wasm-info-canonicalization wasm-info))
+            (instance (make-wasm-instance module type-mapping type-info
+                                          global-vec func-vec
                                           memory-vec table-vec data-vec elem-vec
-                                          tag-vec string-vec export-table)))
+                                          tag-vec string-vec export-table
+                                          canonicalization)))
+       (define (%canonical-type-ref idx)
+         (canonical-type-ref canonicalization idx))
        (define (type-check vals types)
          (unless (let loop ((vals vals)
                             (types types))
@@ -951,7 +745,7 @@ binary, or an input port from which a WASM binary is read."
                       (match types
                         (() #f)
                         ((type . rest-types)
-                         (and (is-a? val type)
+                         (and (scheme-value-is-a? val type canonicalization)
                               (loop rest-vals rest-types)))))))
            (error (format #f "type mismatch; expected ~a" types)
                   vals)))
@@ -968,7 +762,7 @@ binary, or an input port from which a WASM binary is read."
                   ;; WASM value.
                   (($ <ref-type> #t 'extern)
                    (match val
-                     (#f (make-wasm-null type))
+                     (#f (make-wasm-null 'extern))
                      (_ val)))
                   (_ val)))
               vals types))
@@ -984,7 +778,9 @@ binary, or an input port from which a WASM binary is read."
            wrap))
        (define (make-export-closure name func)
          (match func
-           (($ <wasm-func> proc ($ <func-sig> (($ <param> _ param-types) ...)))
+           (($ <wasm-func> proc (= %canonical-type-ref
+                                   ($ <func-sig>
+                                      (($ <param> _ param-types) ...) results)))
             (define (wrap . args)
               (type-check args param-types)
               (apply proc args))
@@ -994,7 +790,8 @@ binary, or an input port from which a WASM binary is read."
          (match func
            (($ <func> _ ($ <type-use> type-idx) locals body)
             (let* ((local-types (map local-type locals))
-                   (sig (vector-ref type-vec type-idx))
+                   (ht (vector-ref type-mapping type-idx))
+                   (sig (vector-ref type-info type-idx))
                    (n-params (length (func-sig-params sig)))
                    (n-results (length (func-sig-results sig)))
                    (n-locals (length local-types))
@@ -1033,7 +830,7 @@ binary, or an input port from which a WASM binary is read."
                     (if tail-cont
                         (tail-cont)
                         (apply values (stack-pop-n! stack n-results))))))
-              (make-wasm-func wasm-proc sig)))))
+              (make-wasm-func wasm-proc ht)))))
        (define (exec-init base-path init)
          (let ((stack (make-wasm-stack)))
            (execute* init (reverse base-path) instance stack '() #() '())
@@ -1048,7 +845,8 @@ binary, or an input port from which a WASM binary is read."
          (match wasm-imports
            (() #t)
            ((($ <import> mod name 'func _ ($ <type-use> idx)) . rest)
-            (let ((sig (vector-ref type-vec idx)))
+            (let ((ht (vector-ref type-mapping idx))
+                  (sig (vector-ref type-info idx)))
               (match (lookup-import mod name)
                 ((? procedure? proc)
                  ;; If proc is a wrapper around a WASM function from
@@ -1056,14 +854,14 @@ binary, or an input port from which a WASM binary is read."
                  ;; procedure instead and skip unnecessary runtime type
                  ;; checking.
                  (match (lookup-exported-function proc)
-                   ((and func ($ <wasm-func> _ other-sig))
-                    (if (eq? sig other-sig)
+                   ((and func ($ <wasm-func> _ other-ht))
+                    (if (eq? ht other-ht)
                         (vector-set! func-vec func-idx func)
                         (instance-error "imported function signature mismatch"
-                                        mod name sig other-sig)))
+                                        mod name ht other-ht)))
                    (#f
                     (let ((wrap (make-import-closure mod name proc sig)))
-                      (vector-set! func-vec func-idx (make-wasm-func wrap sig)))))
+                      (vector-set! func-vec func-idx (make-wasm-func wrap ht)))))
                  (loop rest global-idx (+ func-idx 1) memory-idx table-idx tag-idx))
                 (x (instance-error "invalid function import" mod name x)))))
            ((($ <import> mod name 'global _ _) . rest)
@@ -1089,7 +887,7 @@ binary, or an input port from which a WASM binary is read."
               ((? wasm-tag? tag)
                (match type
                  (($ <tag-type> 'exception ($ <type-use> idx))
-                  (let ((declared-type (vector-ref type-vec idx))
+                  (let ((declared-type (vector-ref type-info idx))
                         (imported-type (wasm-tag-type tag)))
                     (unless (eq? declared-type imported-type)
                       (instance-error "imported tag signature mismatch"
@@ -1104,7 +902,7 @@ binary, or an input port from which a WASM binary is read."
          (match tags
            (() #t)
            ((($ <tag> _ ($ <tag-type> _ ($ <type-use> type-idx))) . rest)
-            (let ((tag (make-wasm-tag (vector-ref type-vec type-idx))))
+            (let ((tag (make-wasm-tag (vector-ref type-info type-idx))))
               (vector-set! tag-vec idx tag))
             (loop rest (+ idx 1)))))
        ;; Initialize functions.
@@ -1251,10 +1049,12 @@ binary, or an input port from which a WASM binary is read."
          ;; order.
          (with-syntax (((var ...) (reverse #'(var ...))))
            #'(let* ((var (pop)) ...) body ...))))))
+  (define (%canonical-type-ref idx)
+    (canonical-type-ref (wasm-instance-canonicalization instance) idx))
   ;; Control flow helpers.
   (define (call* func)
     (match func
-      (($ <wasm-func> proc ($ <func-sig> params))
+      (($ <wasm-func> proc (= %canonical-type-ref ($ <func-sig> params)))
        (apply proc (pop-n (length params))))
       (x (runtime-error "not a function" x))))
   (define (call func)
@@ -1411,12 +1211,13 @@ binary, or an input port from which a WASM binary is read."
   (define (store-f32 id offset) (storef id offset bytevector-ieee-single-set!))
   (define (store-f64 id offset) (storef id offset bytevector-ieee-double-set!))
   ;; Reference helpers:
-  (define (type-ref type-or-idx)
-    (match type-or-idx
+  (define (canonical-heap-type ht)
+    (match ht
       ((? integer? idx)
-       (type-ref (vector-ref (wasm-instance-types instance) idx)))
-      ((? symbol? sym) sym)
-      (type type)))
+       (vector-ref (wasm-instance-type-mapping instance) idx))
+      ((? symbol? sym) sym)))
+  (define (type-info idx)
+    (vector-ref (wasm-instance-type-info instance) idx))
   (define (table-ref idx)
     (vector-ref (wasm-instance-tables instance) idx))
   (define (elem-ref idx)
@@ -1429,10 +1230,16 @@ binary, or an input port from which a WASM binary is read."
     (vector-ref (wasm-instance-tags instance) idx))
   (define (string-ref idx)
     (vector-ref (wasm-instance-strings instance) idx))
-  (define (can-downcast? x rt)
-    (match rt
-      (($ <ref-type> nullable? ht)
-       (if (wasm-null? x) nullable? (is-a? x (type-ref ht))))))
+  (define (can-downcast? x nullable? ht)
+    (and (or nullable? (not (wasm-null? x)))
+         (heap-type<=? (match x
+                         (($ <wasm-array> type) type)
+                         (($ <wasm-func> _ type) type)
+                         (($ <wasm-struct> type) type)
+                         ((? s31?) 'i31)
+                         (($ <wasm-null> type) type))
+                       ht
+                       (wasm-instance-canonicalization instance))))
   ;; Call instrumentation hook then execute the instruction.
   ((current-instruction-listener) path instr instance stack blocks locals)
   (match instr
@@ -1703,24 +1510,26 @@ binary, or an input port from which a WASM binary is read."
      (lets (d s n) (wasm-table-copy! (table-ref dst) d (table-ref src) s n)))
     (('elem.drop idx) (wasm-instance-drop-elem! instance idx))
     (('ref.eq) (compare eq?))
-    (('ref.null t) (push (make-wasm-null (type-ref t))))
+    (('ref.null (= canonical-heap-type ht)) (push (make-wasm-null ht)))
     (('ref.as_non_null)
      (let ((x (peek)))
        (when (wasm-null? x)
          (runtime-error "null value" x))))
     (('ref.is_null) (compare1 wasm-null?))
     (('ref.func idx) (push (func-ref idx)))
-    (('ref.test rt)
-     (push (if (can-downcast? (pop) rt) 1 0)))
-    (('ref.cast rt)
+    (('ref.test ($ <ref-type> nullable? (= canonical-heap-type ht)))
+     (push (if (can-downcast? (pop) nullable? ht) 1 0)))
+    (('ref.cast ($ <ref-type> nullable? (= canonical-heap-type ht)))
      (let ((x (peek)))
-       (unless (can-downcast? x rt)
+       (unless (can-downcast? x nullable? ht)
          (runtime-error "invalid cast" x))))
-    (('br_on_cast l rt1 rt2)
-     (when (can-downcast? (peek) rt2)
+    (('br_on_cast l rt1
+                  ($ <ref-type> nullable? (= canonical-heap-type ht)))
+     (when (can-downcast? (peek) nullable? ht)
        (branch l)))
-    (('br_on_cast_fail l rt1 rt2)
-     (unless (can-downcast? (peek) rt2)
+    (('br_on_cast_fail l rt1
+                       ($ <ref-type> nullable? (= canonical-heap-type ht)))
+     (unless (can-downcast? (peek) nullable? ht)
        (branch l)))
     (('ref.i31)
      (let ((x (peek)))
@@ -1728,55 +1537,81 @@ binary, or an input port from which a WASM binary is read."
          (runtime-error "invalid i31" x))))
     (('i31.get_s) #t)
     (('i31.get_u) (unop s31->u31))
-    (('struct.new t)
-     (let ((type (type-ref t)))
-       (push
-        (make-wasm-struct type
-                          (reverse
-                           (map (lambda (_) (pop))
-                                (struct-type-fields (resolve-type type))))))))
-    (('struct.new_default t)
+    (('struct.new (and (= canonical-heap-type ht)
+                       (= type-info fields)))
      (push
-      (let ((type (type-ref t)))
-        (make-wasm-struct type
-                          (map (lambda (field)
-                                 (default-for-type (field-type field)))
-                               (struct-type-fields (resolve-type type)))))))
-    (('struct.get _ field) (push (wasm-struct-ref (pop) field)))
-    (('struct.get_s _ field) (push (wasm-struct-ref-signed (pop) field)))
-    (('struct.get_u _ field) (push (wasm-struct-ref-unsigned (pop) field)))
-    (('struct.set _ field) (lets (s x) (wasm-struct-set! s field x)))
-    (('array.new t)
-     (lets (fill k) (push (make-wasm-array (type-ref t) (s32->u32 k) fill))))
-    (('array.new_fixed t k)
-     (let ((array (make-wasm-array (type-ref t) k)))
+      (let ((v (make-vector (vector-length fields))))
+        (let lp ((i (vector-length v)))
+          (unless (zero? i)
+            (let ((i (1- i))
+                  (val (pop)))
+              (vector-set! v i (match (field-type (vector-ref fields i))
+                                 ('i8 (s8-overflow val))
+                                 ('i16 (s16-overflow val))
+                                 (_ val)))
+              (lp i))))
+        (make-wasm-struct ht v))))
+    (('struct.new_default (and (= canonical-heap-type ht)
+                               (= type-info fields)))
+     (push
+      (make-wasm-struct ht (vector-map
+                            (lambda (field)
+                              (default-for-type (field-type field)))
+                            fields))))
+    (('struct.get _ field)
+     (push (vector-ref (wasm-struct-fields (pop)) field)))
+    (('struct.get_s _ field)
+     (push (vector-ref (wasm-struct-fields (pop)) field)))
+    (('struct.get_u (= type-info fields) field)
+     (let ((val (vector-ref (wasm-struct-fields (pop)) field)))
+       (push
+        (match (field-type (vector-ref fields field))
+          ('i8 (s8->u8 val))
+          ('i16 (s16->u16 val))))))
+    (('struct.set (= type-info fields) field)
+     (lets (s x)
+       (vector-set! (wasm-struct-fields s) field
+                    (match (field-type (vector-ref fields field))
+                      ('i8 (s8-overflow x))
+                      ('i16 (s16-overflow x))
+                      (_ x)))))
+    (('array.new (and (= canonical-heap-type ht)
+                      (= type-info field-type)))
+     (lets (fill k)
+       (push (make-wasm-array ht field-type (s32->u32 k) fill))))
+    (('array.new_fixed (and (= canonical-heap-type ht)
+                            (= type-info field-type))
+                       k)
+     (let ((array (make-wasm-array ht field-type k)))
        (do ((i (- k 1) (- i 1)))
            ((< i 0))
          (wasm-array-set! array i (pop)))
        (push array)))
-    (('array.new_default t)
+    (('array.new_default (and (= canonical-heap-type ht)
+                              (= type-info field-type)))
      (lets (k)
-           (let ((type (type-ref t)))
-             (push (make-wasm-array type k
-                                    (default-for-type
-                                      (array-type-type
-                                       (resolve-type type))))))))
-    (('array.new_data t d)
+       (push (make-wasm-array ht field-type k))))
+    (('array.new_data (and (= canonical-heap-type ht)
+                           (= type-info field-type))
+                      d)
      (lets (offset k)
-           (let ((array (make-wasm-array (type-ref t) k)))
-             (wasm-array-init-data! array 0 (data-ref d) offset k)
-             (push array))))
-    (('array.new_elem t d)
+       (let ((array (make-wasm-array ht field-type k)))
+         (wasm-array-init-data! array 0 (data-ref d) offset k)
+         (push array))))
+    (('array.new_elem (and (= canonical-heap-type ht)
+                           (= type-info field-type))
+                      d)
      (lets (offset k)
-           (let ((array (make-wasm-array (type-ref t) k)))
-             (wasm-array-init-elem! array 0 (elem-ref d) offset k)
-             (push array))))
-    (('array.init_data t d)
+       (let ((array (make-wasm-array ht field-type k)))
+         (wasm-array-init-elem! array 0 (elem-ref d) offset k)
+         (push array))))
+    ;; FIXME: More s32->u32 needed here for offsets and lengths.
+    (('array.init_data _ d)
      (lets (a at offset length)
-           (wasm-array-init-data! a at (data-ref d) offset length)))
-    (('array.init_elem t d)
+       (wasm-array-init-data! a at (data-ref d) offset length)))
+    (('array.init_elem _ d)
      (lets (a at offset length)
-           (wasm-array-init-elem! a at (elem-ref d) offset length)))
+       (wasm-array-init-elem! a at (elem-ref d) offset length)))
     (('array.len) (lets (a) (push (wasm-array-length a))))
     (('array.get _) (lets (a i) (push (wasm-array-ref a (s32->u32 i)))))
     (('array.get_s _) (lets (a i) (push (wasm-array-ref-signed a (s32->u32 i)))))
