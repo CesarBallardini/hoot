@@ -1,4 +1,5 @@
 ;;; WebAssembly VM
+;;; Copyright (C) 2026 Igalia, S.L.
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -232,18 +233,27 @@
   (groups canonicalization-groups)
   (types canonicalization-types)
   ;; Well-known types follow.
-  (mutable-i8-array canonical-mutable-i8-array-heap-type)
-  (mutable-i16-array canonical-mutable-i16-array-heap-type))
+  (mutable-i8-array %canonical-mutable-i8-array-heap-type)
+  (mutable-i16-array %canonical-mutable-i16-array-heap-type))
+
+(define (canonical-mutable-i8-array-heap-type canonicalization)
+  (force (%canonical-mutable-i8-array-heap-type canonicalization)))
+
+(define (canonical-mutable-i16-array-heap-type canonicalization)
+  (force (%canonical-mutable-i16-array-heap-type canonicalization)))
 
 (define (make-canonicalization)
   (let ((groups (make-hash-table))
         (types (make-growable-array)))
-    (match (%canonicalize-types!
-            groups types
-            (list (make-type #f (make-array-type #t 'i8))
-                  (make-type #f (make-array-type #t 'i16))))
-      (#(i8-array i16-array)
-       (%make-canonicalization groups types i8-array i16-array)))))
+    (define (lazy-canonicalize! typ)
+      (delay (match (%canonicalize-types! groups types (list typ))
+               (#(ht) ht))))
+
+    (%make-canonicalization groups types
+                            (lazy-canonicalize!
+                             (make-type #f (make-array-type #t 'i8)))
+                            (lazy-canonicalize!
+                             (make-type #f (make-array-type #t 'i16))))))
 
 (define current-canonicalization
   (make-parameter (make-canonicalization)))
