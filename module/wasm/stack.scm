@@ -146,8 +146,7 @@
   ;; types and nothing else below them.
   (block-end? stack-effect-block-end?))
 
-(define* (make-wasm-info wasm #:key (canonicalization
-                                     (current-canonicalization)))
+(define (make-wasm-info wasm canonicalization)
   (define type-mapping
     (canonicalize-types! canonicalization (wasm-types wasm)))
   (define types
@@ -387,7 +386,7 @@
             (make-ref-type #f ht1)
             (make-ref-type nullable1? ht1)))))))
 
-(define* (compute-stack-effect ctx inst)
+(define (compute-stack-effect ctx inst)
   (define (-> params results)
     (make-stack-effect params results #f))
   (define (intern-heap-type ht)

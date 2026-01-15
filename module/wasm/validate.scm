@@ -30,6 +30,7 @@
   #:use-module (srfi srfi-9 gnu)
   #:use-module (wasm parse)
   #:use-module (wasm stack)
+  #:use-module (wasm canonical-types)
   #:use-module (wasm types)
   #:export (validate-wasm
             load-and-validate-wasm
@@ -93,8 +94,9 @@
 
 ;; TODO: Trace instruction position within function to give context to
 ;; validation errors.
-(define (validate-wasm wasm)
-  (define wasm-info (make-wasm-info wasm))
+(define* (validate-wasm wasm #:key
+                        (canonicalization (current-canonicalization)))
+  (define wasm-info (make-wasm-info wasm canonicalization))
   (define elems (list->vector (wasm-elems wasm)))
   (define strings (list->vector (wasm-strings wasm)))
   (define (validation-error msg . irritants)
@@ -364,7 +366,8 @@
   (for-each validate-elem (wasm-elems wasm))
   (make-validated-wasm wasm-info wasm))
 
-(define (load-and-validate-wasm obj)
+(define* (load-and-validate-wasm obj #:key
+                                 (canonicalization (current-canonicalization)))
   "Load and validate the WASM module within OBJ.  OBJ may be a <wasm>
 record produced by 'resolve-wasm', a bytevector containing a WASM
 binary, or an input port from which a WASM binary is read."
@@ -376,4 +379,5 @@ binary, or an input port from which a WASM binary is read."
     ((port? obj)
      (parse-wasm obj))
     (else
-     (error "not a WASM object" obj)))))
+     (error "not a WASM object" obj)))
+   #:canonicalization canonicalization))
