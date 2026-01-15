@@ -1,4 +1,4 @@
-;;; WebAssembly virtual machine
+;;; WebAssembly support library
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;;
@@ -16,7 +16,7 @@
 
 ;;; Commentary:
 ;;;
-;;; Interpreter for WebAssembly.
+;;; Validation of WebAssembly modules.
 ;;;
 ;;; Code:
 
