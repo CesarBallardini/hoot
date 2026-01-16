@@ -38,6 +38,8 @@
             validated-wasm-info
             validated-wasm-ref
 
+            renumber-validated-wasm
+
             &wasm-error
 
             &wasm-validation-error
@@ -365,6 +367,15 @@
   (for-each validate-data (wasm-datas wasm))
   (for-each validate-elem (wasm-elems wasm))
   (make-validated-wasm wasm-info wasm))
+
+(define (renumber-validated-wasm wasm)
+  (match wasm
+    (($ <validated-wasm> info module)
+     (make-validated-wasm (make-wasm-info
+                           module
+                           (renumber-canonicalization
+                            (wasm-info-canonicalization info)))
+                          module))))
 
 (define* (load-and-validate-wasm obj #:key
                                  (canonicalization (current-canonicalization)))
