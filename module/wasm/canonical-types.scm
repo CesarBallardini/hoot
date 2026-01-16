@@ -32,7 +32,10 @@
             canonical-types
             canonical-type-ref
             canonical-mutable-i8-array-heap-type
-            canonical-mutable-i16-array-heap-type))
+            canonical-mutable-i16-array-heap-type
+
+            renumber-canonicalization
+            canonical-type-bounds))
 
 (define-record-type <growable-array>
   (%make-growable-array length blocks)
@@ -40,8 +43,8 @@
   (length growable-array-length set-growable-array-length!)
   (blocks growable-array-blocks))
 
-(define (make-growable-array)
-  (%make-growable-array 0 (list (make-vector 8 #f))))
+(define* (make-growable-array #:optional (size 8))
+  (%make-growable-array 0 (list (make-vector size #f))))
 
 (define (growable-array-ref array idx)
   (unless (< idx (growable-array-length array))
@@ -79,6 +82,47 @@
         ((block . blocks)
          (vector-copy! ret idx block)
          (lp blocks (+ idx (vector-length block))))))))
+
+(define well-known-i8-array 0)
+(define well-known-i16-array 1)
+(define well-known-type-count 2)
+(define (make-well-known-types) (make-vector well-known-type-count #f))
+
+(define-record-type <canonicalization>
+  (%make-canonicalization groups types well-known-types
+                          bounds
+                          any-bounds eq-bounds
+                          struct-bounds array-bounds func-bounds)
+  canonicalization?
+  (groups canonicalization-groups)
+  (types canonicalization-types)
+  (well-known-types canonicalization-well-known-types)
+  (bounds canonicalization-type-bounds)
+  (any-bounds canonicalization-any-bounds
+              set-canonicalization-any-bounds!)
+  (eq-bounds canonicalization-eq-bounds
+             set-canonicalization-eq-bounds!)
+  (struct-bounds canonicalization-struct-bounds
+                 set-canonicalization-struct-bounds!)
+  (array-bounds canonicalization-array-bounds
+                set-canonicalization-array-bounds!)
+  (func-bounds canonicalization-func-bounds
+               set-canonicalization-func-bounds!))
+
+(define (make-canonicalization)
+  (let ((groups (make-hash-table))
+        (types (make-growable-array))
+        (well-known (make-well-known-types))
+        (type-bounds #())
+        (empty-bounds '(0 . 0)))
+    (%make-canonicalization groups types well-known type-bounds
+                            ;; For any, eq, struct, array, and func type
+                            ;; bounds, initially this is the empty set.
+                            empty-bounds empty-bounds empty-bounds
+                            empty-bounds empty-bounds)))
+
+(define current-canonicalization
+  (make-parameter (make-canonicalization)))
 
 (define (roll type module-canonical-types)
   (define ntypes (growable-array-length module-canonical-types))
@@ -173,11 +217,55 @@
 
   (unroll-sub-type type))
 
-(define (%canonicalize-types! canonical-groups canonical-types types)
+(define (canonicalize-types! canonicalization types)
+  "Canonicalize @var{types}, which should be a list of @code{<type>} or
+@code{<rec-group>} terms, as from the @code{types} field of a
+@code{<wasm>} object.
+
+The types are added to @var{canonicalization}, which is a set of
+canonical types shared across a number of wasm modules; if a term
+already has a structurally compatible definition in the array,
+canonicalizing it will replace it with a reference to the existing
+canonicalized definition, and otherwise will add it to the
+canonicalization.  Note that field, parameter, and heap type names are
+ignored when canonicalizing types; a canonical type includes no names.
+
+Return a vector mapping indexes into @var{types} (\"local type
+indices\") to indexes into the canonicalization (\"canonical type
+indices\").  Use @code{canonical-type-ref} to get the type object
+corresponding to a canonical type index."
+  (define canonical-groups (canonicalization-groups canonicalization))
+  (define canonical-types (canonicalization-types canonicalization))
   ;; Local type index -> canonical type index.
   (define module-canonical-types (make-growable-array))
 
+  (define (invalidate-computed-type-bounds! type)
+    (define (invalidate-base-type! type)
+      (match type
+        (($ <struct-type>)
+         (set-canonicalization-struct-bounds! canonicalization #f)
+         (set-canonicalization-eq-bounds! canonicalization #f)
+         (set-canonicalization-any-bounds! canonicalization #f))
+        (($ <array-type>)
+         (set-canonicalization-array-bounds! canonicalization #f)
+         (set-canonicalization-eq-bounds! canonicalization #f)
+         (set-canonicalization-any-bounds! canonicalization #f))
+        (($ <func-sig>)
+         (set-canonicalization-func-bounds! canonicalization #f))))
+    (match type
+      (($ <sub-type> final? () base-type)
+       (invalidate-base-type! base-type))
+      (($ <sub-type> final? (super) base-type)
+       (let ((bounds (canonicalization-type-bounds canonicalization)))
+         (when (and (< super (vector-length bounds))
+                    (vector-ref bounds super))
+           (vector-set! bounds super #f)
+           (invalidate-computed-type-bounds!
+            (growable-array-ref canonical-types super)))))
+      (_ (invalidate-base-type! type))))
+
   (define (intern-type! type)
+    (invalidate-computed-type-bounds! type)
     (growable-array-push! canonical-types type))
 
   (define (visit-group types)
@@ -227,60 +315,161 @@
 
   (growable-array->vector module-canonical-types))
 
-(define-record-type <canonicalization>
-  (%make-canonicalization groups types mutable-i8-array mutable-i16-array)
-  canonicalization?
-  (groups canonicalization-groups)
-  (types canonicalization-types)
-  ;; Well-known types follow.
-  (mutable-i8-array %canonical-mutable-i8-array-heap-type)
-  (mutable-i16-array %canonical-mutable-i16-array-heap-type))
-
-(define (canonical-mutable-i8-array-heap-type canonicalization)
-  (force (%canonical-mutable-i8-array-heap-type canonicalization)))
-
-(define (canonical-mutable-i16-array-heap-type canonicalization)
-  (force (%canonical-mutable-i16-array-heap-type canonicalization)))
-
-(define (make-canonicalization)
-  (let ((groups (make-hash-table))
-        (types (make-growable-array)))
-    (define (lazy-canonicalize! typ)
-      (delay (match (%canonicalize-types! groups types (list typ))
-               (#(ht) ht))))
-
-    (%make-canonicalization groups types
-                            (lazy-canonicalize!
-                             (make-type #f (make-array-type #t 'i8)))
-                            (lazy-canonicalize!
-                             (make-type #f (make-array-type #t 'i16))))))
-
-(define current-canonicalization
-  (make-parameter (make-canonicalization)))
-
 (define (canonical-types canonicalization)
   (growable-array->vector (canonicalization-types canonicalization)))
 
 (define (canonical-type-ref canonicalization idx)
   (growable-array-ref (canonicalization-types canonicalization) idx))
 
-(define (canonicalize-types! canonicalization types)
-  "Canonicalize @var{types}, which should be a list of @code{<type>} or
-@code{<rec-group>} terms, as from the @code{types} field of a
-@code{<wasm>} object.
+(define (intern-well-known-type! canonicalization well-known-types idx type)
+  (match (canonicalize-types! canonicalization (list (make-type #f type)))
+    (#(ht)
+     (vector-set! well-known-types idx ht)
+     ht)))
 
-The types are added to @var{canonicalization}, which is a set of
-canonical types shared across a number of wasm modules; if a term
-already has a structurally compatible definition in the array,
-canonicalizing it will replace it with a reference to the existing
-canonicalized definition, and otherwise will add it to the
-canonicalization.  Note that field, parameter, and heap type names are
-ignored when canonicalizing types; a canonical type includes no names.
+(define-syntax-rule (define-well-known-type getter idx type)
+  (define (getter canonicalization)
+    (let ((well-known (canonicalization-well-known-types canonicalization)))
+      (or (vector-ref well-known idx)
+          (intern-well-known-type! canonicalization well-known idx type)))))
 
-Return a vector mapping indexes into @var{types} (\"local type
-indices\") to indexes into the canonicalization (\"canonical type
-indices\").  Use @code{canonical-type-ref} to get the type object
-corresponding to a canonical type index."
-  (%canonicalize-types! (canonicalization-groups canonicalization)
-                        (canonicalization-types canonicalization)
-                        types))
+(define-well-known-type canonical-mutable-i8-array-heap-type
+  well-known-i8-array
+  (make-array-type #t 'i8))
+(define-well-known-type canonical-mutable-i16-array-heap-type
+  well-known-i16-array
+  (make-array-type #t 'i16))
+
+(define (renumber-canonicalization canonicalization)
+  "Sort the heap type values assigned to types in @var{canonicalization},
+and return a new canonicalization.
+
+A canonicalization defines a mapping between heap type
+indices (integers) and heap type definitions (array, struct, and func
+types).  Renumbering a canonicalization sorts the heap type indices such
+that subtypes are contiguous.  This allows subtyping checks to just
+compare a value's type tag to a lower and upper bound.
+
+If a fresh type definition is later added to the renumbered
+canonicalization, the computed bounds on that type's supertypes will be
+invalidated."
+  (define struct-roots '())
+  (define array-roots '())
+  (define func-roots '())
+
+  (define types (canonical-types canonicalization))
+  (define edges (make-vector (vector-length types) '()))
+  (let lp ((i 0))
+    (define (visit-base-type type)
+      (match type
+        (($ <struct-type>)
+         (set! struct-roots (cons i struct-roots)))
+        (($ <array-type>)
+         (set! array-roots (cons i array-roots)))
+        (($ <func-sig>)
+         (set! func-roots (cons i func-roots)))))
+    (when (< i (vector-length types))
+      (match (vector-ref types i)
+        (($ <sub-type> final? () base-type)
+         (visit-base-type base-type))
+        (($ <sub-type> final? (super) base-type)
+         (vector-set! edges super (cons i (vector-ref edges super))))
+        (base-type
+         (visit-base-type base-type)))
+      (lp (1+ i))))
+
+  ;; Old (canonicalized) type index -> new (sorted) type index.
+  (define renumbering (make-vector (vector-length types) #f))
+  ;; New type index -> index of next type that is not a subtype.
+  (define subtype-bounds (make-vector (vector-length types) #f))
+  (define (compute-renumbering! start subtypes)
+    (fold-right
+     (lambda (subtype subtype-begin)
+       (define subtype-end
+         (compute-renumbering! (1+ subtype-begin) (vector-ref edges subtype)))
+       (vector-set! renumbering subtype subtype-begin)
+       (vector-set! subtype-bounds subtype-begin subtype-end)
+       subtype-end)
+     start
+     subtypes))
+
+  (define struct-start 0)
+  (define struct-end (compute-renumbering! struct-start struct-roots))
+  (define array-start struct-end)
+  (define array-end (compute-renumbering! array-start array-roots))
+  (define func-start array-end)
+  (define func-end (compute-renumbering! func-start func-roots))
+
+  (define (renumber-heap-type type)
+    (match type
+      ((? symbol?) type)
+      ((? exact-integer?) (vector-ref renumbering type))))
+  (define (renumber-value-type type)
+    (match type
+      ((? symbol?) type)
+      (($ <ref-type> nullable? heap-type)
+       (make-ref-type nullable? (renumber-heap-type heap-type)))))
+  (define (renumber-base-type type)
+    (match type
+      (($ <func-sig> params results)
+       (make-func-sig (map (match-lambda
+                             (($ <param> id type)
+                              (make-param id (renumber-value-type type))))
+                           params)
+                      (map renumber-value-type results)))
+      (($ <struct-type> fields)
+       (make-struct-type
+        (map (match-lambda
+               (($ <field> id mutable? type)
+                (make-field id mutable? (renumber-value-type type))))
+             fields)))
+      (($ <array-type> mutable? type)
+       (make-array-type mutable? (renumber-value-type type)))))
+  (define (renumber-sub-type type)
+    (match type
+      (($ <sub-type> final? supers type)
+       (make-sub-type final?
+                      (map renumber-heap-type supers)
+                      (renumber-base-type type)))
+      (_
+       (renumber-base-type type))))
+
+  (define renumbered-types (make-vector (vector-length types) #f))
+  (let lp ((i 0))
+    (when (< i (vector-length types))
+      (vector-set! renumbered-types (vector-ref renumbering i)
+                   (renumber-sub-type (vector-ref types i)))
+      (lp (1+ i))))
+
+  (let ((groups (make-hash-table))
+        (types (make-growable-array (vector-length renumbered-types))))
+    (hash-for-each (match-lambda*
+                     (((type ...) (idx ...))
+                      (hash-set! groups (map renumber-sub-type type)
+                                 (map renumber-heap-type idx))))
+                   (canonicalization-groups canonicalization))
+
+    (let lp ((i 0))
+      (when (< i (vector-length renumbered-types))
+        (growable-array-push! types (vector-ref renumbered-types i))
+        (lp (1+ i))))
+
+    (%make-canonicalization groups types (make-well-known-types)
+                            subtype-bounds
+                            (cons struct-start array-end) ; any
+                            (cons struct-start array-end) ; eq
+                            (cons struct-start struct-end); struct
+                            (cons array-start array-end)  ; array
+                            (cons func-start func-end)))) ; func
+
+(define (canonical-type-bounds canonicalization heap-type)
+  (match heap-type
+    ((? exact-integer?)
+     (let ((bounds (canonicalization-type-bounds canonicalization)))
+       (and (< heap-type (vector-length bounds))
+            (vector-ref bounds heap-type))))
+    ('any (canonicalization-any-bounds canonicalization))
+    ('eq (canonicalization-eq-bounds canonicalization))
+    ('struct (canonicalization-struct-bounds canonicalization))
+    ('array (canonicalization-array-bounds canonicalization))
+    ('func (canonicalization-func-bounds canonicalization))))
