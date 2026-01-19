@@ -716,6 +716,22 @@ class SchemeModule {
         websocket_set_onclose(ws, f) { ws.onclose = (e) => f(); },
         websocket_send(ws, msg) { ws.send(msg); },
         websocket_close(ws) { ws.close(); },
+
+        fetch(r) { return fetch(r); },
+
+        make_request(method, url, body) {
+            return new Request(url, {
+                body: body,
+                method: method
+            });
+        },
+        request_test(obj) { return obj instanceof Request; },
+        request_method(r) { return r.method; },
+        request_empty_body() { return null; },
+
+        response_test(obj) { return obj instanceof Response; },
+        response_body(r) { return r.body; },
+        response_code(r) { return r.status; },
     };
 
     static #code_origins = new WeakMap;
