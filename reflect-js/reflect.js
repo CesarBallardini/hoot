@@ -697,6 +697,25 @@ class SchemeModule {
         stream_get_writer(stream) { return stream.getWriter(); },
         stream_write(writer, chunk) { return writer.write(chunk); },
         stream_close_writer(writer) { return writer.close(); },
+
+        make_websocket(url) {
+            const ws = new WebSocket(url);
+            ws.binaryType = "arraybuffer";
+            return ws;
+        },
+        websocket_set_onmessage(ws, f) {
+            ws.onmessage = (e) => {
+                if (typeof e.data === "string") {
+                    f(e.data);
+                } else {
+                    f(new Uint8Array(e.data));
+                }
+            };
+        },
+        websocket_set_onopen(ws, f) { ws.onopen = (e) => f(); },
+        websocket_set_onclose(ws, f) { ws.onclose = (e) => f(); },
+        websocket_send(ws, msg) { ws.send(msg); },
+        websocket_close(ws) { ws.close(); },
     };
 
     static #code_origins = new WeakMap;
