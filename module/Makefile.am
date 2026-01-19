@@ -40,10 +40,12 @@ SOURCES = 					\
   hoot/finalization.scm				\
   hoot/reflect.scm				\
   hoot/repl.scm					\
-  hoot/web-server.scm				\
   scripts/assemble-wasm.scm			\
   scripts/compile-wasm.scm
 
+if BUILD_WEB_SERVER
+SOURCES += hoot/web-server.scm
+endif
 
 SUFFIXES = .scm .go
 GOBJECTS = $(SOURCES:%.scm=%.go)

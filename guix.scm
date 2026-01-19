@@ -24,7 +24,8 @@
              (gnu packages guile-xyz)
              (gnu packages node)
              (gnu packages pkg-config)
-             (gnu packages texinfo))
+             (gnu packages texinfo)
+             (gnu packages tls))
 
 ;; Uncomment and update when we need a fresher Guile than what Guix
 ;; provides.
@@ -45,6 +46,22 @@
 ;;        (sha256
 ;;         (base32 "01gqf6c9rnr5l8qralfwq23xmfxbnim1kqppgrd2l42pak3rm9c2")))))))
 
+(define guile-websocket*
+  (let ((commit "da998b7893c5753e905b92910ca136fad03f8b79")
+        (revision "1"))
+    (package
+      (inherit guile-websocket)
+      (version (git-version "0.3.0" revision commit))
+      (source
+       (origin
+         (method git-fetch)
+         (uri (git-reference
+                (url "https://git.dthompson.us/guile-websocket.git")
+                (commit commit)))
+         (file-name (git-file-name "guile-websocket" version))
+         (sha256
+          (base32 "0hiyfq8igkfck655pz3236fdggms2vz89nn2s0chaspldqzwilsv")))))))
+
 (package
   (name "guile-hoot")
   (version "0.7.0-git")
@@ -55,7 +72,7 @@
   (native-inputs
    (list autoconf automake guile-syntax-highlight pkg-config texinfo))
   (inputs
-   (list guile-next node))
+   (list guile-next guile-fibers guile-gnutls guile-websocket* node))
   (synopsis "WebAssembly compiler for Guile Scheme")
   (description "Guile-hoot is an ahead-of-time, whole-program WebAssembly compiler for
 GNU Guile.")

@@ -26,6 +26,12 @@ GUILE_PROGS
 GUILE_LIBRARY_DIR="`$PKG_CONFIG --variable=pkgdatadir guile-$GUILE_EFFECTIVE_VERSION`/$GUILE_EFFECTIVE_VERSION"
 AC_SUBST(GUILE_LIBRARY_DIR)
 
+# Fibers and guile-websocket are optional but enable the development
+# server to be built.
+GUILE_MODULE_AVAILABLE([have_fibers], [(fibers)])
+GUILE_MODULE_AVAILABLE([have_websocket], [(web socket)])
+AM_CONDITIONAL([BUILD_WEB_SERVER], [test "x$have_fibers x$have_websocket" = "xyes xyes"])
+
 # V8-based JS+Wasm runtimes (optional)
 AC_PATH_PROG([NODE], [node])
 AC_SUBST([NODE])

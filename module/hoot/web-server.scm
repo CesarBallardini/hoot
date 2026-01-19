@@ -20,19 +20,41 @@
 ;;; Code:
 
 (define-module (hoot web-server)
+  #:use-module (fibers)
+  #:use-module (fibers channels)
+  #:use-module (fibers io-wakeup)
+  #:use-module (fibers operations)
+  #:use-module (fibers timers)
+  #:use-module (hoot frontend)
+  #:use-module (ice-9 atomic)
+  #:use-module (ice-9 binary-ports)
   #:use-module (ice-9 format)
   #:use-module (ice-9 ftw)
-  #:use-module (ice-9 hash-table)
   #:use-module (ice-9 match)
-  #:use-module (ice-9 binary-ports)
+  #:use-module (ice-9 suspendable-ports)
+  #:use-module (rnrs bytevectors)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-26)
+  #:use-module (srfi srfi-11)
   #:use-module (sxml simple)
-  #:use-module (web server)
   #:use-module (web request)
   #:use-module (web response)
+  #:use-module (web socket)
+  #:use-module (web socket client)
+  #:use-module (web socket server)
   #:use-module (web uri)
   #:export (serve))
+
+(define (bad-request)
+  (values (build-response #:code 400) #f))
+
+(define (not-found path)
+  "Return a 404 response for @var{path}."
+  (values (build-response #:code 404)
+          (string-append "Resource not found: " path)))
+
+(define (internal-server-error)
+  "Return a 500 response."
+  (values (build-response #:code 500) #f))
 
 ;; Some common file extensions and their MIME types.
 (define %mime-types
@@ -61,8 +83,9 @@
     ("ogv"  . video/ogg)))
 
 (define (mime-type-for-file mime-types file-name)
-  "Lookup the MIME type for FILE-NAME in the alist MIME-TYPES based upon
-its file extension, or return 'text/plain' if there is no such type."
+  "Lookup the MIME type for @var{file-name} in the alist @var{mime-types}
+based upon its file extension, or return @code{text/plain} if there is
+no such type."
   (define (file-extension file)
     (let ((dot (string-rindex file #\.)))
       (and dot (substring file (+ 1 dot) (string-length file)))))
@@ -70,15 +93,15 @@ its file extension, or return 'text/plain' if there is no such type."
       'text/plain))
 
 (define (stat:directory? stat)
-  "Return #t if STAT is a directory."
+  "Return @var{#t} if @var{stat} is a directory."
   (eq? (stat:type stat) 'directory))
 
 (define (directory? file-name)
-  "Return #t if FILE-NAME is a directory."
+  "Return @var{#t} if @var{file-name} is a directory."
   (stat:directory? (stat file-name)))
 
 (define (directory-contents dir)
-  "Return a list of the files contained within DIR."
+  "Return a list of the files contained within @var{dir}."
   (define name+directory?
     (match-lambda
      ((name stat)
@@ -92,8 +115,8 @@ its file extension, or return 'text/plain' if there is no such type."
      (map name+directory? children))))
 
 (define (request-file-name request work-dir)
-  "Return the absolute file name corresponding to REQUEST in the context
-of WORK-DIR, or #f if there is no such file."
+  "Return the absolute file name corresponding to @var{request} in the
+context of @var{work-dir}, or @code{#f} if there is no such file."
   (define (request-path-components request)
     (split-and-decode-uri-path (uri-path (request-uri request))))
   ;; Forbid accessing files outside of the directory being served.
@@ -115,18 +138,26 @@ of WORK-DIR, or #f if there is no such file."
          (resolve-file-name
           (string-join components "/" 'prefix)))))
 
-(define (render-file file-name mime-types)
+(define (render-file path file-name mime-types)
   "Return a 200 OK HTTP response that renders the contents of
-FILE-NAME."
-  (values `((content-type . (,(mime-type-for-file mime-types file-name))))
-          (call-with-input-file file-name get-bytevector-all)))
+@var{file-name}."
+  (match (stat file-name #f)
+    (#f (not-found path))
+    ((= stat:size len)
+     (values `((content-type . (,(mime-type-for-file mime-types file-name)))
+               (content-length . ,len))
+             (lambda (client)
+               (call-with-input-file file-name
+                 (lambda (file)
+                   (sendfile client file len 0))))))))
 
 (define (render-directory path dir)
-  "Render the contents of DIR represented by the URI PATH."
+  "Render the contents of @var{dir} represented by @var{path}."
   (define (concat+uri-encode . file-names)
     (string-join (map uri-encode
                       (remove string-null?
-                              (append-map (cut string-split <> #\/) file-names)))
+                              (append-map (lambda (f) (string-split f #\/))
+                                          file-names)))
                  "/" 'prefix))
   (define render-child
     (match-lambda
@@ -153,31 +184,321 @@ FILE-NAME."
               (display "<!DOCTYPE html>" port)
               (sxml->xml view port)))))
 
-(define (not-found path)
-  "Return a 404 response for PATH."
-  (values (build-response #:code 404)
-          (string-append "Resource not found: " path)))
-
 (define (serve-file request work-dir mime-types)
-  "Return an HTTP response for the file represented by PATH."
+  "Return an HTTP response for the file represented by the URI in
+@var{request}."
   (let ((path (uri-path (request-uri request))))
     (match (request-file-name request work-dir)
       (#f (not-found path))
       ((? directory? dir)
        (render-directory path dir))
       (file-name
-       (render-file file-name mime-types)))))
+       (render-file path file-name mime-types)))))
 
-(define* (serve #:key (work-dir (getcwd)) (port 8088) (addr INADDR_ANY)
-                (mime-types %mime-types))
-  "Run a simple HTTP server that serves the files in WORK-DIR over PORT
-listening on ADDR.  MIME types are looked up by file extension in the
-MIME-TYPES alist."
-  (define (handler request body)
-    (format #t "~a ~a\n"
-            (request-method request)
-            (uri-path (request-uri request)))
-    (serve-file request work-dir mime-types))
-  (format #t "Serving directory: ~a\n" work-dir)
-  (format #t "Listening on: ~a:~a\n" (inet-ntop AF_INET addr) port)
-  (run-server handler 'http `(#:port ,port #:addr ,addr)))
+(define *hoot-load-path*
+  (make-atomic-box (append (hoot-system-load-path) (hoot-load-path))))
+
+(define (serve-module-source request modname mime-types)
+  (let ((path (uri-path (request-uri request))))
+    (match (search-path (atomic-box-ref *hoot-load-path*)
+                        (string-join modname "/")
+                        (hoot-load-extensions))
+      (#f (not-found path))
+      (file-name
+       (render-file path file-name mime-types)))))
+
+(define (serve-hoot-load-path requeset)
+  (values '((content-type . (application/x-scheme)))
+          (lambda (port)
+            (write (atomic-box-ref *hoot-load-path*) port))))
+
+(define (add-to-hoot-load-path request body)
+  (match (read (open-bytevector-input-port body))
+    ((? string? dir)
+     (let lp ()
+       (let* ((prev (atomic-box-ref *hoot-load-path*))
+              (new (cons dir prev)))
+         (unless (eq? (atomic-box-compare-and-swap! *hoot-load-path* prev new) prev)
+           (lp))))
+     (values `((content-length . 0)) #f))))
+
+(define* (make-server-socket addr port #:key (max-connections 10))
+  (let ((sock (socket AF_INET SOCK_STREAM IPPROTO_TCP)))
+    (fcntl sock F_SETFL (logior SOCK_NONBLOCK SOCK_CLOEXEC))
+    (setsockopt sock SOL_SOCKET SO_REUSEADDR 1)
+    (bind sock AF_INET addr port)
+    (listen sock max-connections)
+    sock))
+
+(define* (wait-until-readable port #:optional (timeout 10))
+  (perform-operation
+   (choice-operation
+    (wrap-operation (wait-until-port-readable-operation port)
+                    (lambda () 'ready))
+    (wrap-operation (sleep-operation timeout)
+                    (lambda () 'timeout)))))
+
+(define (accept* sock)
+  (perform-operation (wait-until-port-readable-operation sock))
+  (match (accept sock (logior SOCK_CLOEXEC SOCK_NONBLOCK))
+    (#f (accept* sock))
+    (client client)))
+
+(define (set-response-header response header value)
+  (build-response
+   #:version (response-version response)
+   #:code (response-code response)
+   #:reason-phrase (response-reason-phrase response)
+   #:headers (cons (cons header value) (response-headers response))
+   #:port (response-port response)))
+
+(define (sanitize-response request response body)
+  (cond
+   ((pair? response)
+    (sanitize-response request
+                       (build-response #:version (request-version request)
+                                       #:headers response)
+                       body))
+   ((not (response? response))
+    (error "invalid response" response))
+   ((not body)
+    (values response body))
+   ((response-must-not-include-body? response)
+    ;; Make a special exception for WebSocket upgrades, which we allow
+    ;; to have a procedure as a body to handle the upgraded
+    ;; connection.
+    (if (and (websocket-upgrade-response? response) (procedure? body))
+        (values response body)
+        (error "response must not include body" response)))
+   ((string? body)
+    (let ((bv (string->utf8 body)))
+      (sanitize-response request
+                         (set-response-header response 'content-length
+                                              (bytevector-length bv))
+                         bv)))
+   ((bytevector? body)
+    (let ((len (bytevector-length body))
+          (expected (response-content-length response)))
+      (unless (= len expected)
+        (error "invalid content-length" len expected))
+      (values response body)))
+   ((procedure? body)
+    (values response body))
+   (else
+    (error "invalid response body" body))))
+
+(define (handle-request handler request body)
+  (define (handle-exception exn)
+    (print-exception (current-error-port)
+                     ;; TODO: Capture stack.
+                     #f
+                     (exception-kind exn)
+                     (exception-args exn))
+    (internal-server-error))
+  (with-exception-handler handle-exception
+    (lambda ()
+      (let-values (((response body) (handler request body)))
+        (sanitize-response request response body)))
+    #:unwind? #t))
+
+(define (keep-alive? response)
+  (let ((code (response-code response)))
+    (and (or (< code 400) (= code 404))
+         (match (response-version response)
+           ((1 . minor)
+            (let ((connection (response-connection response)))
+              (match minor
+                (1 (not (memq 'close connection)))
+                (0 (memq 'keep-alive connection)))))
+           (_ #f)))))
+
+(define (serve-web-client handler client)
+  (let lp ()
+    (define (handle-exception exn)
+      (close-port client))
+    (with-exception-handler handle-exception
+      (lambda ()
+        (let* ((request (read-request client))
+               (body (read-request-body request)))
+          (let-values (((response body) (handle-request handler request body)))
+            (write-response response client)
+            (cond
+             ;; For WebSocket upgrades, pass control to the body
+             ;; procedure and terminate the connection upon return.
+             ((websocket-upgrade-response? response)
+              (force-output client)
+              (body client)
+              (close-websocket client))
+             ;; For regular responses, write the response body and
+             ;; loop if this is a keep-alive connection.
+             (else
+              (cond
+               ((bytevector? body)
+                (put-bytevector client body))
+               ((procedure? body)
+                (cond
+                 ((response-content-length response)
+                  (body client))
+                 ;; TODO: Chunked responses.
+                 (else
+                  (display "error: chunked responses unsupported\n"
+                           (current-error-port))
+                  (error "chunked responses unsupported")))))
+              (force-output client)
+              (if (keep-alive? response)
+                  (lp)
+                  (close-port client)))))))
+      #:unwind? #t)))
+
+(define (run-server handler server)
+  (let lp ()
+    (match (accept* server)
+      ((client . addr)
+       ;; Disable Nagle's algorithm.
+       (setsockopt client IPPROTO_TCP TCP_NODELAY 1)
+       (setvbuf client 'block 1024)
+       (spawn-fiber (lambda () (handler client)))
+       (lp)))))
+
+(define* (serve* #:key (work-dir (getcwd)) (port 8080) (repl-port 37146)
+                 (addr INADDR_LOOPBACK) (mime-types %mime-types))
+  (define-syntax-rule (log str arg ...)
+    (begin
+      (format #t str arg ...)
+      (newline)))
+  (define (wait-for-readable-or-get-message port ch)
+    (perform-operation
+     (choice-operation
+      (wrap-operation (wait-until-port-readable-operation port)
+                      (lambda () '(read)))
+      (get-operation ch))))
+  (define control-ch #f)
+  (define (handle-repl client)
+    (cond
+     (control-ch
+      (let* ((their-ch control-ch)
+             (our-ch (make-channel))
+             (id (let ((reply (make-channel)))
+                   (put-message their-ch `(new ,our-ch ,reply))
+                   (get-message reply))))
+        (log "REPL #~a connected" id)
+        (let lp ()
+          (match (wait-for-readable-or-get-message client our-ch)
+            (('read)
+             (match (get-bytevector-some client)
+               ((? eof-object?)
+                (close-port client)
+                (put-message their-ch `(close ,id)))
+               ((? bytevector? bv)
+                (put-message their-ch `(write ,id ,bv))
+                (lp))))
+            (('write bv)
+             (put-bytevector client bv)
+             (force-output client)
+             (lp))
+            (('stop)
+             (close-port client))))
+        (log "REPL #~a disconnected" id)))
+     (else
+      (display "Error: Connection failed\n" client)
+      (display "No control WebSocket\n" client)
+      (close-port client))))
+  (define (handle-websocket ws)
+    (let ((ws* (wrap-websocket ws
+                               #:server-side? #t
+                               #:wait-for-port wait-until-readable
+                               #:max-attempts #f))
+          (our-ch (make-channel))
+          (clients (make-hash-table)))
+      (set! control-ch our-ch)
+      (log "REPL control WebSocket connected")
+      (let lp ((counter 0))
+        (match (wait-for-readable-or-get-message ws our-ch)
+          (('read)
+           (match (read ws*)
+             ((or #f (? eof-object?))
+              (hash-for-each (lambda (id their-ch)
+                               (put-message their-ch '(stop)))
+                             clients))
+             (('close id)
+              (match (hashv-ref clients id)
+                (#f (values))
+                (their-ch
+                 (put-message their-ch '(stop))
+                 (hashv-remove! clients id)))
+              (lp counter))
+             (('write id bv)
+              (match (hashv-ref clients id)
+                (#f (values))
+                (their-ch (put-message their-ch `(write ,bv))))
+              (lp counter))))
+          (('new their-ch reply)
+           (let ((id counter))
+             (hashv-set! clients id their-ch)
+             (put-message reply id)
+             (write `(new ,id) ws*)
+             (force-output ws*)
+             (lp (1+ counter))))
+          ((and ('close id) msg)
+           (hashv-remove! clients id)
+           (write msg ws*)
+           (force-output ws*)
+           (lp counter))
+          (msg
+           (write msg ws*)
+           (force-output ws*)
+           (lp counter))))
+      (log "REPL control WebSocket disconnected")
+      (set! control-ch #f)))
+  (define (maybe-connect-repl request)
+    (cond
+     (control-ch
+      (log "Error: Control WebSocket is in use")
+      (bad-request))
+     ((websocket-upgrade-request? request)
+      (values (make-websocket-upgrade-response request) handle-websocket))
+     (else
+      (bad-request))))
+  (define (handle-request request body)
+    (define method (request-method request))
+    (define path (uri-path (request-uri request)))
+    (log "~a ~a" method path)
+    ;; HTTP request router:
+    (match (cons method (split-and-decode-uri-path path))
+      (('GET "repl")
+       (maybe-connect-repl request))
+      (('GET "repl" "load" modname ..1)
+       (serve-module-source request modname mime-types))
+      (('GET "repl" "load-path")
+       (pk 'get-hoot-load-path)
+       (serve-hoot-load-path request))
+      (('POST "repl" "load-path")
+       (add-to-hoot-load-path request body))
+      (('GET . _)
+       (serve-file request work-dir mime-types))
+      (_ (values))))
+  (define (handle-http client)
+    (serve-web-client handle-request client))
+  (let ((ip (inet-ntop AF_INET addr)))
+    (log "Hoot development web server started")
+    (log "Listening for HTTP requests on: ~a:~a" ip port)
+    (log "Listening for REPL clients on:  ~a:~a" ip repl-port)
+    (log "Working directory:              ~a" work-dir))
+  (spawn-fiber
+   (lambda ()
+     (run-server handle-repl (make-server-socket addr repl-port))))
+  (run-server handle-http (make-server-socket addr port)))
+
+(define* (serve #:key (work-dir (getcwd)) (port 8080) (repl-port 37146)
+                (addr INADDR_LOOPBACK) (mime-types %mime-types))
+  "Run a simple HTTP server that serves the files in @var{work-dir} over
+@var{PORT} listening on @var{addr}.  MIME types are looked up by file
+extension in the @var{mime-types} association list."
+  (install-suspendable-ports!)
+  (run-fibers
+   (lambda ()
+     (serve* #:work-dir work-dir
+             #:port port
+             #:repl-port repl-port
+             #:addr addr
+             #:mime-types mime-types))))
