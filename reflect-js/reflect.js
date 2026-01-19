@@ -685,10 +685,11 @@ class SchemeModule {
         die(tag, data) { throw new SchemeTrapError(tag, data); },
         quit(status) { throw new SchemeQuitError(status); },
 
-        stream_make_chunk(len) { return new Uint8Array(len); },
-        stream_chunk_length(chunk) { return chunk.length; },
-        stream_chunk_ref(chunk, idx) { return chunk[idx]; },
-        stream_chunk_set(chunk, idx, val) { chunk[idx] = val; },
+        make_uint8array(len) { return new Uint8Array(len); },
+        uint8array_length(chunk) { return chunk.length; },
+        uint8array_ref(chunk, idx) { return chunk[idx]; },
+        uint8array_set(chunk, idx, val) { chunk[idx] = val; },
+
         stream_get_reader(stream) { return stream.getReader(); },
         stream_read(reader) { return reader.read(); },
         stream_result_chunk(result) { return result.value; },

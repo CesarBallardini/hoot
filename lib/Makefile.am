@@ -66,6 +66,7 @@ SOURCES = 					\
   hoot/syntax-transformers.scm			\
   hoot/time.scm					\
   hoot/tree-il.scm				\
+  hoot/typed-arrays.scm				\
   hoot/values.scm				\
   hoot/vectors.scm				\
   hoot/weak-refs.scm				\

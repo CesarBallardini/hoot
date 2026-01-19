@@ -31,6 +31,7 @@
 (define-module (fibers streams)
   #:use-module (hoot ports)
   #:use-module (hoot ffi)
+  #:use-module (hoot typed-arrays)
   #:use-module (fibers promises)
   #:use-module (hoot bytevectors)
   #:export (open-input-stream
@@ -39,19 +40,6 @@
             standard-input-stream
             standard-output-stream
             standard-error-stream))
-
-;; length -> Uint8Array
-(define-foreign stream:make-chunk
-  "rt" "stream_make_chunk"  i32 -> (ref extern))
-;; Uint8Array -> length
-(define-foreign stream:chunk-length
-  "rt" "stream_chunk_length" (ref extern) -> i32)
-;; Uint8Array, idx -> byte
-(define-foreign stream:chunk-ref
-  "rt" "stream_chunk_ref" (ref extern) i32 -> i32)
-;; Uint8Array, idx, byte -> ()
-(define-foreign stream:chunk-set!
-  "rt" "stream_chunk_set" (ref extern) i32 i32 -> none)
 
 ;; ReadableStream -> ReadableStreamDefaultReader
 (define-foreign stream:get-reader
@@ -103,14 +91,14 @@
             (set! did-read (+ did-read chunk-len))
             (set! chunk (if done? #f (stream:result-chunk result)))
             (set! pos 0)
-            (set! chunk-len (if done? 0 (stream:chunk-length chunk)))
+            (set! chunk-len (if done? 0 (uint8array-length chunk)))
             (read dst start count))))
      (else
       (let ((to-copy (min count (- chunk-len pos))))
         (let lp ((i 0))
           (when (< i to-copy)
             (bytevector-u8-set! dst (+ start i)
-                                (stream:chunk-ref chunk (+ pos i)))
+                                (uint8array-ref chunk (+ pos i)))
             (lp (1+ i))))
         (set! pos (+ pos to-copy))
         to-copy))))
@@ -128,10 +116,10 @@
   (define pos 0)
   (define (write bv start count)
     (unless (zero? count)
-      (let ((chunk (stream:make-chunk count)))
+      (let ((chunk (make-uint8array count)))
         (let lp ((i 0))
           (when (< i count)
-            (stream:chunk-set! chunk i (bytevector-u8-ref bv (+ start i)))
+            (uint8array-set! chunk i (bytevector-u8-ref bv (+ start i)))
             (lp (1+ i))))
         (await (stream:write writer chunk))))
     (set! pos (+ pos count))
