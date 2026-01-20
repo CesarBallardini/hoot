@@ -10,6 +10,8 @@ AM_SILENT_RULES([yes])
 AC_CONFIG_FILES([Makefile module/Makefile lib/Makefile])
 AC_CONFIG_FILES([pre-inst-env], [chmod +x pre-inst-env])
 AC_CONFIG_FILES([module/hoot/config.scm])
+AC_CONFIG_FILES([lib/hoot/config.scm])
+
 
 # Prepare a version of $datadir that does not contain references to
 # shell variables.  Snarfed from Guix.
