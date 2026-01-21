@@ -37,6 +37,7 @@ See @ref{License} for more information.
 * Introduction::                  What's the deal with Wasm, anyway?
 * Compilation::                   Using the compiler and development tools.
 * Reflection::                    Using Hoot modules from the host environment.
+* Development::                   Developer tools.
 * Deployment::                    Deploy Hoot binaries.
 * Scheme reference::              Hoot-specific Scheme extensions.
 * Toolchain reference::           General purpose Wasm tools.
@@ -439,16 +440,14 @@ The file tree in @file{hoot-tutorial} should look like this:
 @end example
 
 Finally, we need a local web server to serve the files.  Fortunately,
-Hoot includes a simple web server for development purposes.  Start the
-web server like so:
+Hoot includes a simple web server for development purposes.  Start it
+like so:
 
 @example
-@verbatim
-guile -c '((@ (hoot web-server) serve))'
-@end verbatim
+hoot server
 @end example
 
-Visit @url{http://localhost:8088} in your web browser.  You should see
+Visit @url{http://localhost:8080} in your web browser.  You should see
 the text ``Hello, world!'' printed in the developer console.
 
 We hope this tutorial has helped you get started with Hoot!  Read on
@@ -1321,6 +1320,254 @@ Return @code{#t} if @var{obj} is a Hoot port.
 @deffn {Procedure} hoot-struct? obj
 Return @code{#t} if @var{obj} is a Hoot struct.
 @end deffn
+
+@node Development
+@chapter Development
+
+Hoot's raison d'être is whole-program, ahead-of-time compilation to
+static Wasm binaries.  That is a good feature for production web
+deployment, but it's less nice during development.  The biggest issue
+is that whole-program compilation takes a long time, so the
+edit-compile-run loop grows tedious during development.  But wait,
+this is Lisp, is it not?  Doesn't Lisp eschew the edit-compile-run
+loop for the read-eval-print loop?  Why yes, that is generally the
+case.  It's called REPL-driven development and Hoot can do it, too!
+
+Hoot includes a Scheme interpreter, REPL, and runtime module system
+that allows programs to be developed incrementally while they are
+running.  This chapter covers Hoot's developer tools, including the
+REPL.
+
+@menu
+* Using the REPL::          How to setup a REPL-driven workflow.
+* Emacs integration::       Talk to the Hoot REPL from Emacs.
+* REPL meta-commands::      Built-in REPL meta-commands.
+* Invoking hoot repl::      Run or connect to a Hoot REPL.
+* Invoking hoot server::    Hoot development web and REPL server.
+@end menu
+
+@node Using the REPL
+@section Using the REPL
+
+To use a local REPL within NodeJS, simply run @command{hoot repl} and
+evaluate some code:
+
+@example
+$ hoot repl
+(hoot interaction-environment)> (+ 1 2 3)
+=> 6
+@end example
+
+To load a module, use the @command{,use} meta-command:
+
+@example
+(hoot interaction-environment)> ,use (srfi srfi-1)
+@end example
+
+Importing a module may or may not result in loading Scheme source code
+from the file system.  If the module was a dependency to the Wasm
+binary that is running the REPL then the module is already present in
+the process.  If not then the Hoot load path is searched for a file
+corresponding to the given module name.  Modules loaded from the file
+system at runtime have a limitation: they must be pure Scheme files
+that do not include raw WebAssembly fragments.  Notably, this means
+that any module that uses @code{define-foreign} from the @code{(hoot
+ffi)} module cannot be loaded at runtime.
+
+To switch modules, use the @command{,module} meta-command and the
+prompt will change to reflect the new top-level environment:
+
+@example
+(hoot interaction-environment)> ,module (srfi srfi-1)
+(srfi srfi-1)> ,module (hoot interaction-environment)
+(hoot interaction-environment)>
+@end example
+
+When evaluated code throws an exception, a new debugging sub-REPL is
+opened:
+
+@example
+(hoot interaction-environment)> (+ 1 "two")
+Scheme error:
+
+  1. #<&failed-type-check predicate: "number">
+  2. #<&message message: "type check failed">
+  3. #<&origin origin: "+">
+  4. #<&irritants irritants: ("two")>
+  5. #<&source file: "hoot/numbers.scm" line: 130 column: 2>
+
+Entering a new prompt.  Type `,bt' for a backtrace or `,q' to continue.
+(hoot interaction-environment) [1]>
+@end example
+
+Note the @code{[1]} in the prompt showing the current sub-REPL depth.
+
+To exit a sub-REPL, use the @command{,quit} meta-command:
+
+@example
+(hoot interaction-environment) [1]> ,q
+(hoot interaction-environment)>
+@end example
+
+When in the top REPL, @command{,quit} will exit the REPL entirely and
+return control back to the shell:
+
+@example
+(hoot interaction-environment)> ,q
+$
+@end example
+
+Running a REPL within NodeJS is cool, but it would be even better to
+connect to a REPL running withing a web browser.  This can be done
+using Hoot's development web server and the @code{(hoot web-repl)}
+module!
+
+First, setup a web page to run a Hoot program (see @ref{Tutorial} for
+instructions).
+
+Below is a minimal program that runs a REPL and does nothing else:
+
+@lisp
+(use-modules (hoot web-repl))
+(run-web-repl)
+@end lisp
+
+In order to connect to the REPL in the web browser we require the
+assistance of the Hoot development web server.
+
+@example
+hoot server
+@end example
+
+Browse to @url{http://localhost:8080} to start the REPL.
+
+Finally, connect to the REPL:
+
+@example
+hoot repl --connect
+@end example
+
+If all went well, the REPL prompt should now be waiting for a Scheme
+expression to evaluate.
+
+@node Emacs integration
+@section Emacs integration
+
+For a truly pleasant development experience, Emacs can connect to a
+Hoot REPL using @url{https://geiser.nongnu.org,Geiser}.  To use it,
+install the @code{geiser-hoot} extension.
+
+To install using Guix, run:
+
+@example
+guix install emacs-geiser-hoot
+@end example
+
+Once installed, the extension can be loaded by evaluating
+@code{(require 'geiser-hoot)}.
+
+To start a REPL within NodeJS, use @command{M-x run-hoot}.
+
+To connect to a REPL within a web browser, use @command{M-x
+connect-to-hoot}.
+
+Refer to the Geiser manual for further instructions.
+
+@node REPL meta-commands
+@section REPL meta-commands
+
+The following REPL meta-commands are built-in to Hoot:
+
+@table @code
+@item  ,help
+@itemx ,h
+Display help information.
+
+@item  ,quit
+@itemx ,q
+Quit current REPL.
+
+@item  ,describe obj
+@itemx ,d obj
+Show description and/or documentation for @var{obj}.
+
+@item  ,module [module]
+@itemx ,m [module]
+Change module to @var{module} when specified or show the current
+module if no argument is given.
+
+@item  ,import [module ...]
+@itemx ,use [module ...]
+Import the modules specified by @var{module} @dots{} or list all
+modules imported in the current environment when no arguments are
+given.
+
+@item  ,backtrace
+@itemx ,bt
+Print backtrace.  Must be in a debugging REPL.
+
+@end table
+
+@node Invoking hoot repl
+@section Invoking hoot repl
+
+The @command{hoot repl} tool can be used to start an interactive REPL
+session running within a NodeJs or connect to a REPL running with a
+web browser.
+
+The general syntax is:
+
+@example
+hoot repl [@var{option} ...]
+@end example
+
+To connect to a REPL in the web browser, run @command{hoot repl
+--connect}.
+
+The available options are documented below.
+
+@table @code
+@item  --load-path=@var{dir}
+@itemx -L @var{dir}
+Add @var{dir} to the front of Hoot's module load path.  The
+directories are searched in the order given on the command line and
+before any directories in the @env{HOOT_LOAD_PATH} environment
+variable.
+
+@item  --connect[=@var{port}]
+@itemx -c [@var{port}]
+Connect to REPL server listening on @var{port} or port 37146 if not
+specified.
+
+@end table
+
+@node Invoking hoot server
+@section Invoking hoot server
+
+The @command{hoot server} tool can be used to start the development
+web server.  The web server serves static files from the current
+working directory and also acts as a proxy for REPLs running within
+web browsers.
+
+The general syntax is:
+
+@example
+hoot server [@var{option} ...]
+@end example
+
+The available options are documented below.
+
+@table @code
+@item  --port=@var{port}
+@itemx -p @var{port}
+Listen for HTTP requests on @var{port}.  If this flag isn't specified,
+the web server listens on port 8080.
+
+@item  --repl-port=@var{port}
+Listen for REPL clients on @var{port}.  If this flag isn't specified,
+the REPL server listens on port 37146 (the same as Guile).
+
+@end table
 
 @node Deployment
 @chapter Deployment
