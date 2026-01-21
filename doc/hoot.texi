@@ -121,17 +121,12 @@ Hoot is currently @emph{unsupported} on WASI runtimes.
 
 Hoot is still in active development and its API should be considered
 unstable and subject to change in future releases.  Hoot currently
-supports nearly all of the R7RS-small Scheme specification, a bit of
-R6RS, along with a subset of Guile-specific functionality such as
+supports the R7RS-small Scheme specification, a bit of R6RS, along
+with a subset of Guile-specific functionality such as
 @inlinefmtifelse{html,
 @url{https://www.gnu.org/software/guile/manual/html_node/Prompts.html,
-prompts}, @ref{Prompts,,,Guile Reference}}.
-
-The largest missing pieces from Hoot's R7RS-small support are
-environments and evaluation (@code{environment}, @code{eval}, etc.)
-which would allow for runtime interpretation of Scheme.  Future
-releases will add support for all of R7RS-small and eventually full
-Guile-flavored Scheme.
+prompts}, @ref{Prompts,,,Guile Reference}}.  Maximum compatibility
+with Guile is a long-term goal.
 
 To compile Scheme to Wasm, Hoot takes advantage of the features in the
 Wasm 3.0 specification.  The most important of these features are tail
