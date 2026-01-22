@@ -1730,6 +1730,8 @@ extensions.
 * Evaluation::                    Interpret Scheme programs at runtime.
 * Fibers::                        Lightweight concurrency.
 * Finalization::                  Finalization registries.
+* Modules::                       The runtime module system.
+* REPL::                          Read-eval-print loops.
 @end menu
 
 @node Boxes
@@ -3049,6 +3051,383 @@ token can be used to unregister @var{target} later.
 Unregister the objects associated with @var{unregister-token} from
 @var{registry}.  Return @var{#t} if at least one object was
 unregistered this way.
+@end deffn
+
+@node Modules
+@section Modules
+
+The @code{(hoot modules}) module provides a way to reflect and
+interact with Hoot's runtime module system.  The runtime module system
+is typically reserved for @emph{development builds only}, as its main
+use case is for interactive development and their presence
+significantly increases binary size.  To use the runtime module
+system, ensure that programs are compiled with
+@code{-gruntime-modules}.
+
+@deffn {Parameter} the-root-module
+Parameter containing the current root of the runtime module graph.
+@end deffn
+
+@deffn {Procedure} module? obj
+Return @code{#t} if @var{obj} is a module.
+@end deffn
+
+@deffn {Procedure} make-empty-module [#:name '()] [#:root #f]
+Return a fresh, empty module named @var{name} whose root module is
+@var{root}.
+@end deffn
+
+@deffn {Procedure} module-name module
+Return the name of @var{module}.
+@end deffn
+
+@deffn {Procedure} module-root module
+Return the root module for @var{module}.
+@end deffn
+
+@deffn {Procedure} module-export! module name [src-name] [#:replace? #f]
+Export @var{src-name} (@var{name} by default) as @var{name} in
+@var{module}.  If @var{replace?} is @code{#t} then an existing export
+may be overwritten.  Otherwise, an exception is raised in the event
+that the export already exists.
+@end deffn
+
+@deffn {Procedure} module-import! dst src name [src-name]
+Import the exported symbol @var{name} from module @var{src} into
+module @var{dst} as @var{src-name} (@var{name} by default).
+@end deffn
+
+@deffn {Procedure} module-exported-names module
+Return a list of names exported from @var{module}.
+@end deffn
+
+@deffn {Procedure} module-imported-modules module
+Return a list of modules imported by @var{module}.
+@end deffn
+
+@deffn {Procedure} module-bound? module name [#:private? #f]
+Return @code{#t} if @var{name} is bound in @var{module}.  By default,
+@var{name} is looked up in the module's public namespace.  To perform
+lookup in the private namespace instead, set @var{private?} to
+@code{#t}.
+@end deffn
+
+@deffn {Procedure} module-ref module name [#:private? #f]
+Return the top-level variable associated with @var{name} in
+@var{module}.  By default, @var{name} is looked up in the module's
+public namespace.  To perform lookup in the private namespace instead,
+set @var{private?} to @code{#t}.
+@end deffn
+
+@deffn {Procedure} module-set! module name value [#:mutable-imports? #f] [#:private? #f]
+Set the top-level variable associated with @var{name} in @var{module}
+to @var{value}.  If @var{mutable-imports?} is @code{#t} then imported
+variables are allowed to be modified, otherwise an exception is
+raised.  By default, @var{name} is looked up in the module's public
+namespace.  To perform lookup in the private namespace instead, set
+@var{private?} to @code{#t}.
+@end deffn
+
+@deffn {Procedure} module-define! module name value [#:allow-redefinition? #f] [#:mutable? #t]
+Define a top-level variable in @var{module} named @var{name} set to
+@var{value}.  If @var{mutable?} is @code{#t} (the default) then the
+variable will be mutable.  If @var{allow-redefinition?} is @code{#t}
+then any previous definition of @var{name} will be clobbered.  By
+default, redefinition is not allowed and an exception will be raised.
+@end deffn
+
+@deffn {Procedure} resolve-module module name [#:load? #f] [#:define? #f]
+Return the module named @var{name} in @var{module}'s module graph.  If
+no such module exists then one of a few things may happen.  If
+@var{load?} is @code{#t} then try to load the module from source using
+@var{current-module-loader}.  If @var{define?} is @code{#t} then
+ensure that an empty module is created and return that.  If all of the
+previous resolution strategies fail or are disabled then return
+@code{#f}.
+@end deffn
+
+@deffn {Syntax} current-module
+Return a runtime module for the module in which this form is expanded.
+@end deffn
+
+@deffn {Parameter} current-module-loader
+Parameter containing the current procedure used for loading modules
+from source code.
+@end deffn
+
+@node REPL
+@section REPL
+
+The @code{(hoot repl)} module provides a procedural API for
+read-eval-print loops.  Additionally, it comes with a built-in driver
+for a purely text-based REPL interface.  New drivers can be created by
+integrating the procedural API with the desired interface, such as the
+web's document object model.
+
+REPLs contain a set of meta-commands and a stack of environments that
+can be pushed and popped.
+
+@deffn {Procedure} make-repl [#:environment] [#:meta-commands]
+Return a fresh REPL for @var{environment} with @var{meta-commands}.
+@end deffn
+
+@deffn {Procedure} repl? obj
+Return @code{#t} if @var{obj} is a REPL.
+@end deffn
+
+@deffn {Procedure} repl-environment repl
+Return the current environment for @var{repl}.
+@end deffn
+
+@deffn {Procedure} repl-stack repl
+Return the stack of previous environments for @var{repl}.
+@end deffn
+
+@deffn {Procedure} repl-depth
+Return the current depth of @var{repl}.
+@end deffn
+
+@deffn {Procedure} repl-welcome repl
+Return the welcome message for the current environment in @var{repl}.
+@end deffn
+
+@deffn {Procedure} repl-prompt repl
+Return the current prompt message for @var{repl}.
+@end deffn
+
+@deffn {Procedure} repl-meta-commands repl
+Return a list of meta-commands associated with @var{repl}.
+@end deffn
+
+@deffn {Procedure} repl-meta-command-ref repl
+Return the meta-command in @var{repl} associated with @var{name}, or
+@code{#f} if there is no such command.
+@end deffn
+
+@deffn {Procedure} repl-add-meta-command! repl cmd
+Add meta-command @var{cmd} to @var{repl}.
+@end deffn
+
+@deffn {Procedure} repl-push! repl env
+Enter a sub-REPL within @var{repl} using @var{env}, saving the
+current environment on the environment stack to be restored later.
+@end deffn
+
+@deffn {Procedure} repl-pop! repl
+Leave the current environment in @var{repl}, restoring the previous
+environment if there is one.  Otherwise, raise an exception.
+@end deffn
+
+@deffn {Procedure} repl-read repl port
+Read an expression from @var{port} using the current reader for
+@var{repl}.  The returned expression may be a meta-command invocation.
+@end deffn
+
+@deffn {Procedure} repl-eval repl exp
+Eval @var{exp} in the current environment of @var{repl}.
+@end deffn
+
+@deffn {Procedure} repl-eval-with-error-handling repl exp
+Eval @var{exp}, either a language or meta-command
+expression, in the current environment of @var{repl}.  If an exception
+is thrown while evaluating a language expression, a debugging sub-REPL
+will be entered.
+@end deffn
+
+@deffn {Procedure} repl-meta-eval repl cmd [args]
+Invoke the meta-command @var{cmd} in @var{repl} with @var{args}.
+@end deffn
+
+@deffn {Parameter} current-repl
+Parameter containing the current REPL being used for evaluation.  Can
+be used in evaluated code to manipulate the host REPL.
+@end deffn
+
+The procedures below provide a classic textual REPL driver.
+
+@deffn {Procedure} run-repl repl [#:reader]
+Run @var{repl} using @var{reader} to prompt the user and read input.
+A default reader is used if none is specified.
+
+Reader procedures take a REPL object as their only argument.  Readers
+should display the current prompt and parse an input expression with
+the @var{repl-read} procedure.
+@end deffn
+
+@deffn {Procedure} spawn-repl [#:environment] [#:meta-commands] [#:reader]
+Create and run a REPL for @var{environment} with @var{meta-commands}.
+@end deffn
+
+Environments are the context in which evaluation occurs.  They contain
+a module (@pxref{Modules}) and a language for parsing and evaluating
+REPL input.
+
+@deffn {Procedure} make-repl-environment
+Return a fresh REPL environment for evaluating @var{language} in
+@var{module}.  @var{data} can be any arbitrary object to associate
+with this environment, perhaps including debug information.
+@var{welcome} is a procedure that displays a welcome message when the
+enviroment is entered.  @var{prompt} is a procedure that returns an
+input prompt to display to the user.  Both @var{welcome} and
+@var{prompt} take just one argument: a REPL object.
+@end deffn
+
+@deffn {Procedure} repl-environment? obj
+Return @code{#t} if @var{obj} is a REPL environment.
+@end deffn
+
+@deffn {Procedure} repl-environment-language env
+Return the language for @var{env}.
+@end deffn
+
+@deffn {Procedure} repl-environment-module env
+Return the module for @var{env}.
+@end deffn
+
+@deffn {Procedure} repl-environment-data env
+Return the custom data for @var{env}.
+@end deffn
+
+@deffn {Procedure} repl-environment-welcome env
+Return the welcome procedure for @var{env}.
+@end deffn
+
+@deffn {Procedure} repl-environment-prompt env
+Return the prompt procedure for @var{env}.
+@end deffn
+
+Languages encapsulate a title string, a reader procedure, and an
+evaluator procedure.  So, in theory, the Hoot interpreter could host
+many languages, like the Guile VM does.  In practice, at least for
+now, the language is always Scheme.
+
+@deffn {Procedure} make-repl-language [#:title] [#:reader] [#:evaluator]
+Return a new language named @var{title} that parses input text with
+@var{reader} and evaluates expressions with @var{evaluator}.
+@var{reader} is a procedure of one argument: an input port.
+@var{evaluator} is a procedure of two arguments: an expression to
+evaluate and a module in which to perform the evaluation.
+@end deffn
+
+@deffn {Procedure} repl-language? obj
+Return @code{#t} if @var{obj} is a REPL language.
+@end deffn
+
+@deffn {Procedure} repl-language-title lang
+Return the title of @var{lang}.
+@end deffn
+
+@deffn {Procedure} repl-language-reader lang
+Return the read procedure for @var{lang}.
+@end deffn
+
+@deffn {Procedure} repl-language-evaluator lang
+Return the evaluation procedure for @var{lang}.
+@end deffn
+
+Meta-commands are special REPL tools that can be invoked using a comma
+at the beginning of the expression, such as @code{,help}.  New
+meta-commands can be defined using @code{define-meta-command}.
+
+@deffn {Syntax} define-meta-command (name repl args ...) kwargs ... body ...
+Define a meta-command named @var{name} with an associated procedure
+containing @var{body} that accepts @var{repl} and additionally any
+other @var{args}.  The arguments list may include optional and keyword
+arguments as in @code{define*}.
+
+Additionally, there are several meta-command properties that may be
+specified via @var{kwargs}:
+
+@table @code
+@item #:name
+The symbol used to invoke this meta-command at the REPL prompt.
+
+@item #:aliases
+A list of symbols, each of which is an alternative name for this
+meta-command.
+
+@item #:group
+The name of the meta-command group as a symbol.  Related meta-commands
+should belong to the same group to ease user discovery.
+
+@item #:usage
+A string that describes how to invoke this meta-command.  A
+meta-command with a required argument @code{foo} and an optional
+argument @code{bar} might have the usage string @code{"FOO [BAR]"}.
+
+@item #:summary
+A brief documentation string.
+
+@item #:documentation
+A detailed documentation string.
+
+@item #:reader
+A procedure that reads meta-command arguments.  It takes two
+arguments: a repl and a port.  This is an advanced configuration
+option for meta-commands that need special argument parsing logic.
+The default reader is usually sufficient.
+
+@end table
+
+This macro is best explained by example:
+
+@lisp
+(define-meta-command (meta:say repl #:optional message)
+  ;; Keyword arguments:
+  #:name 'say
+  #:aliases '(s)
+  #:group 'example
+  #:usage "[MESSAGE]"
+  #:summary "Say something."
+  #:documentation "Say a few words, or maybe don't say anything at all."
+  ;; Procedure body:
+  (if message
+      (format #t "You said: ~a\n" message)
+      (display "You didn't say anything.")))
+@end lisp
+
+Once added to a REPL with @code{(repl-add-meta-command! repl
+meta:say)}, it can be invoked with @code{,say} or its alias @code{,s}:
+
+@example
+(hoot interaction-environment)> ,say "Hello!"
+You said: Hello!
+(hoot interaction-environment)> ,s
+You didn't say anything.
+@end example
+
+@end deffn
+
+@deffn {Procedure} meta-command? obj
+Return @code{#t} if @var{obj} is a meta-command.
+@end deffn
+
+@deffn {Procedure} meta-command-name cmd
+Return the name of @var{cmd}.
+@end deffn
+
+@deffn {Procedure} meta-command-aliases cmd
+Return the aliases of @var{cmd}.
+@end deffn
+
+@deffn {Procedure} meta-command-usage cmd
+Return the documentation for @var{cmd}
+@end deffn
+
+@deffn {Procedure} meta-command-summary cmd
+Return the documentation for @var{cmd}
+@end deffn
+
+@deffn {Procedure} meta-command-documentation cmd
+Return the documentation for @var{cmd}
+@end deffn
+
+@deffn {Procedure} meta-command-reader cmd
+Return the procedure used to read arguments for @var{cmd}.
+@end deffn
+
+@deffn {Procedure} meta-command-procedure cmd
+Return the procedure used to perform @var{cmd}.
 @end deffn
 
 @node Toolchain reference
