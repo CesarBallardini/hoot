@@ -388,7 +388,8 @@ invalidated."
        (define subtype-end
          (compute-renumbering! (1+ subtype-begin) (vector-ref edges subtype)))
        (vector-set! renumbering subtype subtype-begin)
-       (vector-set! subtype-bounds subtype-begin subtype-end)
+       (vector-set! subtype-bounds subtype-begin
+                    (cons subtype-begin subtype-end))
        subtype-end)
      start
      subtypes))
