@@ -86,7 +86,9 @@
                 def-names def-vars)
       (for-each (match-lambda
                   ((local-name . exported-name)
-                   (module-export! mod exported-name local-name)))
+                   ;; Guile modules may redundantly export the same
+                   ;; symbol.
+                   (module-export! mod exported-name local-name #:replace? #t)))
                 exports)
       mod))
 
