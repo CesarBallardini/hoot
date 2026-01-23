@@ -186,10 +186,18 @@ guix shell
 @command{guix shell} will download/compile all required dependencies
 and start an interactive shell that is ready to use for building Hoot.
 
-To use Hoot without Guix requires building Guile from source.  Hoot is
-currently undergoing a lot of development and requires a bleeding-edge
-Guile built against the @code{main} branch.  Eventually Hoot will just
-require a stable release of Guile.
+To use Hoot without Guix requires obtaining the following dependencies:
+
+@itemize
+@item @url{https://gnu.org/s/guile,Guile} 3.0.11 or newer (required)
+@item @url{https://codeberg.org/guile/fibers,Fibers} 1.4 or newer (optional)
+@item @url{https://dthompson.us/projects/guile-websocket.html,Guile-websocket} 0.3.0 or newer (optional)
+@end itemize
+
+If the optional dependencies are present then Hoot will build its
+@code{(hoot web-server)} module that provides a development web
+server.  It is recommended to install all optional dependencies for
+the best developer experience.
 
 With a sufficiently fresh Guile, via Guix or otherwise, the build can
 begin.  If you are building from a Git checkout rather than an
