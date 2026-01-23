@@ -21,7 +21,8 @@
 
 (define-module (ice-9 binary-ports)
   #:use-module ((hoot errors) #:select (make-unimplemented-error raise))
-  #:use-module ((hoot ports) #:select (get-output-bytevector
+  #:use-module ((hoot ports) #:select (eof-object
+                                       get-output-bytevector
                                        open-input-bytevector
                                        open-output-bytevector
                                        peek-u8
