@@ -1,5 +1,6 @@
 ;;; Equal?
 ;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
