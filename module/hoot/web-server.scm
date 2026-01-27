@@ -42,15 +42,24 @@
   #:use-module (web socket client)
   #:use-module (web socket server)
   #:use-module (web uri)
-  #:export (serve))
+  #:export (%mime-types
+            bad-request
+            not-found
+            internal-server-error
+            render-file
+            render-directory
+            render-file-or-directory
+            serve*
+            serve))
 
 (define (bad-request)
   (values (build-response #:code 400) #f))
 
-(define (not-found path)
+(define (not-found request)
   "Return a 404 response for @var{path}."
   (values (build-response #:code 404)
-          (string-append "Resource not found: " path)))
+          (string-append "Resource not found: "
+                         (uri-path (request-uri request)))))
 
 (define (internal-server-error)
   "Return a 500 response."
@@ -104,8 +113,8 @@ no such type."
   "Return a list of the files contained within @var{dir}."
   (define name+directory?
     (match-lambda
-     ((name stat)
-      (list name (stat:directory? stat)))))
+      ((name stat)
+       (list name (stat:directory? stat)))))
   (define (same-dir? other stat)
     (string=? dir other))
   (match (file-system-tree dir same-dir?)
@@ -114,11 +123,9 @@ no such type."
     ((_ _ children ...)
      (map name+directory? children))))
 
-(define (request-file-name request work-dir)
-  "Return the absolute file name corresponding to @var{request} in the
+(define (path-components->file-name components work-dir)
+  "Return the absolute file name corresponding to @var{components} in the
 context of @var{work-dir}, or @code{#f} if there is no such file."
-  (define (request-path-components request)
-    (split-and-decode-uri-path (uri-path (request-uri request))))
   ;; Forbid accessing files outside of the directory being served.
   (define (forbidden-components? components)
     (any (lambda (str)
@@ -133,16 +140,15 @@ context of @var{work-dir}, or @code{#f} if there is no such file."
        ((file-exists? index-file-name) index-file-name)
        ((file-exists? file-name) file-name)
        (else #f))))
-  (let ((components (request-path-components request)))
-    (and (not (forbidden-components? components))
-         (resolve-file-name
-          (string-join components "/" 'prefix)))))
+  (and (not (forbidden-components? components))
+       (resolve-file-name
+        (string-join components "/" 'prefix))))
 
-(define (render-file path file-name mime-types)
+(define* (render-file request file-name #:optional (mime-types %mime-types))
   "Return a 200 OK HTTP response that renders the contents of
 @var{file-name}."
   (match (stat file-name #f)
-    (#f (not-found path))
+    (#f (not-found request))
     ((= stat:size len)
      (values `((content-type . (,(mime-type-for-file mime-types file-name)))
                (content-length . ,len))
@@ -151,8 +157,9 @@ context of @var{work-dir}, or @code{#f} if there is no such file."
                  (lambda (file)
                    (sendfile client file len 0))))))))
 
-(define (render-directory path dir)
+(define (render-directory request dir)
   "Render the contents of @var{dir} represented by @var{path}."
+  (define path (uri-path (request-uri request)))
   (define (concat+uri-encode . file-names)
     (string-join (map uri-encode
                       (remove string-null?
@@ -178,22 +185,25 @@ context of @var{work-dir}, or @code{#f} if there is no such file."
                  (title ,title))
                 (body
                  (h1 ,title)
-                 (ul ,@(map render-child children))))))
-    (values '((content-type . (text/html)))
-            (lambda (port)
-              (display "<!DOCTYPE html>" port)
-              (sxml->xml view port)))))
+                 (ul ,@(map render-child children)))))
+         (body (call-with-output-bytevector
+                (lambda (port)
+                  (display "<!DOCTYPE html>" port)
+                  (sxml->xml view port)))))
+    (values `((content-type . (text/html))
+              (content-length . ,(bytevector-length body)))
+            body)))
 
-(define (serve-file request work-dir mime-types)
+(define* (render-file-or-directory request components work-dir
+                                   #:optional (mime-types %mime-types))
   "Return an HTTP response for the file represented by the URI in
 @var{request}."
-  (let ((path (uri-path (request-uri request))))
-    (match (request-file-name request work-dir)
-      (#f (not-found path))
-      ((? directory? dir)
-       (render-directory path dir))
-      (file-name
-       (render-file path file-name mime-types)))))
+  (match (path-components->file-name components work-dir)
+    (#f (not-found request))
+    ((? directory? dir)
+     (render-directory request dir))
+    (file-name
+     (render-file request file-name mime-types))))
 
 (define *hoot-load-path*
   (make-atomic-box (append (hoot-system-load-path) (hoot-load-path))))
@@ -203,9 +213,9 @@ context of @var{work-dir}, or @code{#f} if there is no such file."
     (match (search-path (atomic-box-ref *hoot-load-path*)
                         (string-join modname "/")
                         (hoot-load-extensions))
-      (#f (not-found path))
+      (#f (not-found request))
       (file-name
-       (render-file path file-name mime-types)))))
+       (render-file request file-name mime-types)))))
 
 (define (serve-hoot-load-path requeset)
   (values '((content-type . (application/x-scheme)))
@@ -361,7 +371,7 @@ context of @var{work-dir}, or @code{#f} if there is no such file."
        (lp)))))
 
 (define* (serve* #:key (work-dir (getcwd)) (port 8080) (repl-port 37146)
-                 (addr INADDR_LOOPBACK) (mime-types %mime-types))
+                 (addr INADDR_LOOPBACK) (mime-types %mime-types) router)
   (define-syntax-rule (log str arg ...)
     (begin
       (format #t str arg ...)
@@ -459,23 +469,37 @@ context of @var{work-dir}, or @code{#f} if there is no such file."
       (values (make-websocket-upgrade-response request) handle-websocket))
      (else
       (bad-request))))
+  (define base-router
+    (match-lambda
+      (('GET "repl")
+       (lambda (request body)
+         (maybe-connect-repl request)))
+      (('GET "repl" "load" modname ..1)
+       (lambda (request body)
+         (serve-module-source request modname mime-types)))
+      (('GET "repl" "load-path")
+       (lambda (request body)
+         (serve-hoot-load-path request)))
+      (('POST "repl" "load-path")
+       (lambda (request body)
+         (add-to-hoot-load-path request body)))
+      (('GET . components)
+       (lambda (request body)
+         (render-file-or-directory request components work-dir mime-types)))
+      (_ #f)))
+  (define router*
+    (if router
+        (lambda (route)
+          (or (router route) (base-router route)))
+        base-router))
   (define (handle-request request body)
     (define method (request-method request))
     (define path (uri-path (request-uri request)))
+    (define route (cons method (split-and-decode-uri-path path)))
     (log "~a ~a" method path)
-    ;; HTTP request router:
-    (match (cons method (split-and-decode-uri-path path))
-      (('GET "repl")
-       (maybe-connect-repl request))
-      (('GET "repl" "load" modname ..1)
-       (serve-module-source request modname mime-types))
-      (('GET "repl" "load-path")
-       (pk 'get-hoot-load-path)
-       (serve-hoot-load-path request))
-      (('POST "repl" "load-path")
-       (add-to-hoot-load-path request body))
-      (('GET . _)
-       (serve-file request work-dir mime-types))
+    (match (router* route)
+      ((? procedure? proc)
+       (proc request body))
       (_ (values))))
   (define (handle-http client)
     (serve-web-client handle-request client))
@@ -490,10 +514,16 @@ context of @var{work-dir}, or @code{#f} if there is no such file."
   (run-server handle-http (make-server-socket addr port)))
 
 (define* (serve #:key (work-dir (getcwd)) (port 8080) (repl-port 37146)
-                (addr INADDR_LOOPBACK) (mime-types %mime-types))
+                (addr INADDR_LOOPBACK) (mime-types %mime-types) router)
   "Run a simple HTTP server that serves the files in @var{work-dir} over
 @var{PORT} listening on @var{addr}.  MIME types are looked up by file
-extension in the @var{mime-types} association list."
+extension in the @var{mime-types} association list.
+
+To extend the server with custom HTTP endpoints, pass @var{router}, a
+procedure of one argument: a route.  A route is a list whose first
+element is a symbol representing the HTTP verb and the remaining
+elements are strings for each component of the request path,
+e.g. @code{(GET \"foo\" \"bar\")}."
   (install-suspendable-ports!)
   (run-fibers
    (lambda ()
@@ -501,4 +531,5 @@ extension in the @var{mime-types} association list."
              #:port port
              #:repl-port repl-port
              #:addr addr
-             #:mime-types mime-types))))
+             #:mime-types mime-types
+             #:router router))))
