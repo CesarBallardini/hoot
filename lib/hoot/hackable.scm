@@ -275,4 +275,7 @@
          '())
         (stx (cons stx (read-exps port)))))
     (define port (or-map try-load-path (load-path)))
-    (and port (load-module root (read-exps port)))))
+    (and port
+         (let ((exps (read-exps port)))
+           (close-port port)
+           (load-module root exps)))))
