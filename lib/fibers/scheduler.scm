@@ -23,11 +23,17 @@
   "rt" "async_invoke_later" (ref extern) f64 -> none)
 
 (define schedule-task
-  (case-lambda
-   ((thunk)
-    (%async-invoke (procedure->external thunk)))
-   ((thunk delay)
-    (%async-invoke-later (procedure->external thunk) delay))))
+  (cond-expand
+   (guile-vm
+    (case-lambda
+      ((thunk) (values))
+      ((thunk delay) (values))))
+   (hoot
+    (case-lambda
+      ((thunk)
+       (%async-invoke (procedure->external thunk)))
+      ((thunk delay)
+       (%async-invoke-later (procedure->external thunk) delay))))))
 
 (define (suspend-current-task handler)
   (abort-to-prompt (default-prompt-tag) handler))
