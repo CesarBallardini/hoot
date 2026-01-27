@@ -1310,7 +1310,6 @@
     tms:stime
     tms:utime
     transpose-array
-    truncate
     truncate-file
     truncate-quotient
     truncate-remainder
@@ -1832,6 +1831,7 @@
           tan
           the-eof-object
           throw
+          truncate
           unless
           unquote
           unquote-splicing
