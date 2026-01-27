@@ -24,6 +24,7 @@
   (import (hoot modules)
           (hoot errors)
           (hoot values)
+          (hoot vectors)
           (hoot primitives))
 
   (define (install-primitive-definitions! m)
@@ -151,6 +152,7 @@
     (install/1! %tan)
     (install/1! %utf8->string)
     (install! %values %values)
+    (install! %vector vector)
     (install/1! %vector-length)
     (install/2! %vector-ref)
     (install/3! %vector-set!)
@@ -166,7 +168,6 @@
     (install-placeholder! %inline-wasm)
     (install-placeholder! %syntax->datum)
     (install-placeholder! %the-eof-object)
-    (install-placeholder! %vector)
     (install-placeholder! %wasm-import)
     (install-placeholder! bound-identifier=?)
     (install-placeholder! free-identifier=?)
