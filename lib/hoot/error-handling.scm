@@ -76,7 +76,7 @@
                 (h v))))))))
 
   (define (format-exception exception port)
-    (display "Scheme error:\n")
+    (display "Scheme error:\n" port)
     (match (simple-exceptions exception)
       (() (display "Empty exception object" port))
       (components
