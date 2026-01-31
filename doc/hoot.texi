@@ -396,6 +396,8 @@ cd hoot-tutorial
 Then, write the following trivial program to @file{hello.scm}:
 
 @lisp
+(use-modules)
+
 "Hello, world!"
 @end lisp
 
