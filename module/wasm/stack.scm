@@ -799,12 +799,12 @@
        ((or 'i31.get_s 'i31.get_u)
         (-> (list (make-ref-type #f 'i31)) '(i32)))
 
-       ('extern.internalize
+       ('any.convert_extern
         (match (peek ctx)
           (($ <ref-type> nullable? _)
            (-> (list (make-ref-type nullable? 'extern))
                (list (make-ref-type nullable? 'any))))))
-       ('extern.externalize
+       ('extern.convert_any
         (match (peek ctx)
           (($ <ref-type> nullable? _)
            (-> (list (make-ref-type nullable? 'any))

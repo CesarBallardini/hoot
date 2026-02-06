@@ -1,5 +1,5 @@
 ;;; WebAssembly binary parser
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -564,8 +564,8 @@
                         (rt2 (make-ref-type (logtest 2 flags)
                                             (parse-heap-type port))))
                    (k `(br_on_cast_fail ,label ,rt1 ,rt2))))
-             (26 (k `(extern.internalize)))
-             (27 (k `(extern.externalize)))
+             (26 (k `(any.convert_extern)))
+             (27 (k `(extern.convert_any)))
              (28 (k `(ref.i31)))
              (29 (k `(i31.get_s)))
              (30 (k `(i31.get_u)))

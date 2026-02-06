@@ -1,5 +1,5 @@
 ;;; Pass to lower globals with non-constant initexprs
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -74,8 +74,8 @@
            (('array.new _) #t)
            (('array.new_default _) #t)
            (('array.new_fixed _ _) #t)
-           (('extern.externalize) #t)
-           (('extern.internalize) #t)
+           (('extern.convert_any) #t)
+           (('any.convert_extern) #t)
            (('ref.i31) #t)
            (('string.const _) #t)
            (_ #f)))

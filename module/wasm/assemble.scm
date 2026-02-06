@@ -1,5 +1,5 @@
 ;;; WebAssembly assembler
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2026 Igalia, S.L.
 ;;; Copyright (C) 2024 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -575,8 +575,8 @@
       ('ref.cast            (emit-gc-rt 22 23))
       ('br_on_cast          (emit-gc-idx-rt-rt 24))
       ('br_on_cast_fail     (emit-gc-idx-rt-rt 25))
-      ('extern.internalize  (emit-gc 26))
-      ('extern.externalize  (emit-gc 27))
+      ('any.convert_extern  (emit-gc 26))
+      ('extern.convert_any  (emit-gc 27))
       ('ref.i31             (emit-gc 28))
       ('i31.get_s           (emit-gc 29))
       ('i31.get_u           (emit-gc 30))

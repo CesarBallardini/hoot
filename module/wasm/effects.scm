@@ -1,5 +1,5 @@
 ;;; WebAssembly effects analysis
-;;; Copyright (C) 2024 Igalia, S.L.
+;;; Copyright (C) 2024, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -389,8 +389,8 @@
        ('ref.cast            (fx () ()))
        ('br_on_cast          (fx! () ()))
        ('br_on_cast_fail     (fx! () ()))
-       ('extern.internalize  (fx () ()))
-       ('extern.externalize  (fx () ()))
+       ('any.convert_extern  (fx () ()))
+       ('extern.convert_any  (fx () ()))
        ('ref.i31             (fx () ()))
        ('i31.get_s           (fx () ()))
        ('i31.get_u           (fx () ()))
