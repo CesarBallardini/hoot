@@ -1,5 +1,5 @@
 ;;; Pass to lower stringref to JS string builtins
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -291,6 +291,73 @@
                  (i32.lt_s (local.get $d) (i32.const 0))
                  (then (i32.const -1))
                  (else (i32.const 1)))))
+
+     (func $string.from_code_point (param $ch i32) (result (ref $wtf8))
+           (if (i32.le_u (local.get $ch) (i32.const #x7f))
+               (then
+                (return
+                 (array.new_fixed $wtf8 1 (local.get $ch)))))
+           (if (i32.le_u (local.get $ch) (i32.const #x7ff))
+               (then
+                (return
+                 (array.new_fixed $wtf8 2
+                                  (i32.or (i32.const #xc0)
+                                          (i32.shr_u (local.get $ch)
+                                                     (i32.const 6)))
+                                  (i32.or (i32.const #x80)
+                                          (i32.and (local.get $ch)
+                                                   (i32.const #x3f)))))))
+           (if (i32.le_u (local.get $ch) (i32.const #xffff))
+               (then
+                (return
+                 (array.new_fixed $wtf8 3
+                                  (i32.or (i32.const #xe0)
+                                          (i32.shr_u (local.get $ch)
+                                                     (i32.const 12)))
+                                  (i32.or (i32.const #x80)
+                                          (i32.and
+                                           (i32.shr_u (local.get $ch)
+                                                      (i32.const 6))
+                                           (i32.const #x3f)))
+                                  (i32.or (i32.const #x80)
+                                          (i32.and (local.get $ch)
+                                                   (i32.const #x3f)))))))
+           (if (i32.gt_u (local.get $ch) (i32.const #x10ffff))
+               (then (unreachable)))
+           (array.new_fixed $wtf8 4
+                            (i32.or (i32.const #xf0)
+                                    (i32.shr_u (local.get $ch)
+                                               (i32.const 18)))
+                            (i32.or (i32.const #x80)
+                                    (i32.and
+                                     (i32.shr_u (local.get $ch)
+                                                (i32.const 12))
+                                     (i32.const #x3f)))
+                            (i32.or (i32.const #x80)
+                                    (i32.and
+                                     (i32.shr_u (local.get $ch)
+                                                (i32.const 6))
+                                     (i32.const #x3f)))
+                            (i32.or (i32.const #x80)
+                                    (i32.and (local.get $ch)
+                                             (i32.const #x3f)))))
+
+     (func $string.concat (param $a (ref $wtf8)) (param $b (ref $wtf8))
+           (result (ref $wtf8))
+           (local $ret (ref $wtf8))
+           (local.set $ret (array.new_default
+                            $wtf8
+                            (i32.add (array.len (local.get $a))
+                                     (array.len (local.get $b)))))
+           (array.copy $wtf8 $wtf8
+                       (local.get $ret) (i32.const 0)
+                       (local.get $a) (i32.const 0)
+                       (array.len (local.get $a)))
+           (array.copy $wtf8 $wtf8
+                       (local.get $ret) (array.len (local.get $a))
+                       (local.get $b) (i32.const 0)
+                       (array.len (local.get $b)))
+           (local.get $ret))
 
      (func $string.eq (param $a (ref $wtf8)) (param $b (ref $wtf8))
            (result i32)
