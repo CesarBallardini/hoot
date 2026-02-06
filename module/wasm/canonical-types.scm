@@ -321,17 +321,24 @@ corresponding to a canonical type index."
 (define (canonical-type-ref canonicalization idx)
   (growable-array-ref (canonicalization-types canonicalization) idx))
 
-(define (intern-well-known-type! canonicalization well-known-types idx type)
-  (match (canonicalize-types! canonicalization (list (make-type #f type)))
-    (#(ht)
-     (vector-set! well-known-types idx ht)
-     ht)))
+(define (intern-well-known-type! canonicalization well-known-types idx type
+                                 ensure?)
+  (define (intern! ht)
+    (vector-set! well-known-types idx ht)
+    ht)
+  (if ensure?
+      (match (canonicalize-types! canonicalization (list (make-type #f type)))
+        (#(ht) (intern! ht)))
+      (match (hash-ref (canonicalization-groups canonicalization) (list type))
+        ((ht) (intern! ht))
+        (#f #f))))
 
 (define-syntax-rule (define-well-known-type getter idx type)
-  (define (getter canonicalization)
+  (define* (getter canonicalization #:key ensure?)
     (let ((well-known (canonicalization-well-known-types canonicalization)))
       (or (vector-ref well-known idx)
-          (intern-well-known-type! canonicalization well-known idx type)))))
+          (intern-well-known-type! canonicalization well-known idx type
+                                   ensure?)))))
 
 (define-well-known-type canonical-mutable-i8-array-heap-type
   well-known-i8-array
@@ -404,7 +411,10 @@ invalidated."
   (define (renumber-heap-type type)
     (match type
       ((? symbol?) type)
-      ((? exact-integer?) (vector-ref renumbering type))))
+      ((? exact-integer?)
+       (if (negative? type)
+           type
+           (vector-ref renumbering type)))))
   (define (renumber-value-type type)
     (match type
       ((? symbol?) type)
