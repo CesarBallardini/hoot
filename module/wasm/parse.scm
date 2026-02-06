@@ -26,7 +26,15 @@
   #:use-module (rnrs bytevectors)
   #:use-module (srfi srfi-11)
   #:use-module (wasm types)
-  #:export (parse-wasm))
+  #:export (has-wasm-header?
+            parse-wasm))
+
+(define (has-wasm-header? port)
+  (let* ((bytes (get-bytevector-n port 8))
+         (ret (equal? bytes
+                      #vu8(#x00 #x61 #x73 #x6D #x01 #x00 #x00 #x00))))
+    (unget-bytevector port bytes)
+    ret))
 
 (define (parse-wasm port)
   (define (match-u8 port u8)
@@ -99,6 +107,21 @@
         (when (negative? val) (error "unexpected negative heap type" val))
         val))))
 
+  (define nofuncref-val-type (make-ref-type #t 'nofunc))
+  (define noexternref-val-type (make-ref-type #t 'noextern))
+  (define noneref-val-type (make-ref-type #t 'none))
+  (define funcref-val-type (make-ref-type #t 'func))
+  (define externref-val-type (make-ref-type #t 'extern))
+  (define anyref-val-type (make-ref-type #t 'any))
+  (define eqref-val-type (make-ref-type #t 'eq))
+  (define i31ref-val-type (make-ref-type #t 'i31))
+  (define structref-val-type (make-ref-type #t 'struct))
+  (define arrayref-val-type (make-ref-type #t 'array))
+  (define stringref-val-type (make-ref-type #t 'string))
+  (define stringview_wtf8ref-val-type (make-ref-type #t 'stringview_wtf8))
+  (define stringview_wtf16ref-val-type (make-ref-type #t 'stringview_wtf16))
+  (define stringview_iterref-val-type (make-ref-type #t 'stringview_iter))
+
   (define (parse-val-type port)
     (match (get-u8 port)
       (#x7F 'i32)
@@ -106,22 +129,22 @@
       (#x7D 'f32)
       (#x7C 'f64)
       (#x7B 'v128)
-      (#x73 'nullfuncref)
-      (#x72 'nullexternref)
-      (#x71 'nullref)
-      (#x70 'funcref)
-      (#x6F 'externref)
-      (#x6E 'anyref)
-      (#x6D 'eqref)
-      (#x6C 'i31ref)
-      (#x6B 'structref)
-      (#x6A 'arrayref)
+      (#x73 nofuncref-val-type)
+      (#x72 noexternref-val-type)
+      (#x71 noneref-val-type)
+      (#x70 funcref-val-type)
+      (#x6F externref-val-type)
+      (#x6E anyref-val-type)
+      (#x6D eqref-val-type)
+      (#x6C i31ref-val-type)
+      (#x6B structref-val-type)
+      (#x6A arrayref-val-type)
       (#x64 (make-ref-type #f (parse-heap-type port)))
       (#x63 (make-ref-type #t (parse-heap-type port)))
-      (#x67 'stringref)
-      (#x66 'stringview_wtf8ref)
-      (#x62 'stringview_wtf16ref)
-      (#x61 'stringview_iterref)
+      (#x67 stringref-val-type)
+      (#x66 stringview_wtf8ref-val-type)
+      (#x62 stringview_wtf16ref-val-type)
+      (#x61 stringview_iterref-val-type)
       (byte (error "unexpected byte" byte))))
 
   (define (parse-ref-type port)
@@ -1036,21 +1059,21 @@
         (map (lambda (idx) `((ref.func ,idx))) indexes))
       (match (get-u8 port)
         (#x00 (let* ((offset (parse-expr port)))
-                (make-elem #f 'active 0 'funcref offset
+                (make-elem #f 'active 0 funcref-val-type offset
                            (ref-funcs (parse-vec port get-uleb)))))
         (#x01 (expect-u8 port #x00)
-              (make-elem #f 'passive #f 'funcref #f
+              (make-elem #f 'passive #f funcref-val-type #f
                          (ref-funcs (parse-vec port get-uleb))))
         (#x02 (let* ((table (get-uleb port))
                      (offset (parse-expr port)))
                 (expect-u8 port #x00)
-                (make-elem #f 'active table 'funcref offset
+                (make-elem #f 'active table funcref-val-type offset
                            (ref-funcs (parse-vec port get-uleb)))))
         (#x03 (expect-u8 port #x00)
-              (make-elem #f 'declarative #f 'funcref #f
+              (make-elem #f 'declarative #f funcref-val-type #f
                          (ref-funcs (parse-vec port get-uleb))))
         (#x04 (let ((offset (parse-expr port)))
-                (make-elem #f 'active 0 'funcref offset
+                (make-elem #f 'active 0 funcref-val-type offset
                            (parse-vec port parse-expr))))
         (#x05 (let ((type (parse-ref-type port)))
                 (make-elem #f 'passive #f type #f
