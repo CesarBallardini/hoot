@@ -26,7 +26,6 @@
   #:use-module (rnrs bytevectors)
   #:use-module (rnrs bytevectors gnu)
   #:use-module (srfi srfi-1)
-  #:use-module (srfi srfi-4)
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-9 gnu)
   #:use-module (wasm canonical-types)
