@@ -165,7 +165,9 @@
       (($ <array-type> mutable? type)
        (make-array-type mutable? (roll-value-type type)))
       (($ <host-type>)
-       type)))
+       type)
+      (($ <cont-type> type)
+       (make-cont-type (roll-heap-type type)))))
 
   (define (roll-sub-type type)
     (match type
@@ -212,7 +214,9 @@
       (($ <array-type> mutable? type)
        (make-array-type mutable? (unroll-value-type type)))
       (($ <host-type>)
-       type)))
+       type)
+      (($ <cont-type> type)
+       (make-cont-type (unroll-heap-type type)))))
 
   (define (unroll-sub-type type)
     (match type
@@ -260,8 +264,9 @@ corresponding to a canonical type index."
         (($ <func-sig>)
          (set-canonicalization-func-bounds! canonicalization #f))
         (($ <host-type>)
-         (set-canonicalization-host-bounds! canonicalization #f)
-         (set-canonicalization-any-bounds! canonicalization #f))))
+         (set-canonicalization-host-bounds! canonicalization #f))
+        (($ <cont-type>)
+         (set-canonicalization-func-bounds! canonicalization #f))))
     (match type
       (($ <sub-type> final? () base-type)
        (invalidate-base-type! base-type))

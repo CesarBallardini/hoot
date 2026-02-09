@@ -69,6 +69,10 @@
             make-tag-type tag-type?
             tag-type-attribute tag-type-type
 
+            <cont-type>
+            make-cont-type cont-type?
+            cont-type-type
+
             <array-type>
             make-array-type array-type?
             array-type-mutable?
@@ -231,6 +235,11 @@
   tag-type?
   (attribute tag-type-attribute)
   (type tag-type-type))
+
+(define-record-type <cont-type>
+  (make-cont-type type)
+  cont-type?
+  (type cont-type-type))
 
 (define-record-type <array-type>
   (make-array-type mutable? type)

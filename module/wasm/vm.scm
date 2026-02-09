@@ -598,6 +598,15 @@
   wasm-tag?
   (type wasm-tag-type))
 
+(define-record-type <wasm-cont>
+  (make-wasm-cont proc)
+  wasm-cont?
+  (proc wasm-cont-proc)
+  (consumed? wasm-cont-consumed? set-wasm-cont-consumed?!))
+
+(define (wasm-cont-consume! cont)
+  (set-wasm-cont-consumed?! cont #t))
+
 (define (scheme-value-is-a? x type canonicalization)
   "Given a Scheme value, return true if that value is compatible with the
 given WebAssembly value type."
@@ -714,7 +723,8 @@ given WebAssembly value type."
                                          (list->vector fields))
                                         (($ <array-type> mutable? field-type)
                                          field-type)
-                                        ((and ($ <func-sig>) ft) ft))))
+                                        ((and ($ <func-sig>) ft) ft)
+                                        (($ <cont-type> ct) ct))))
                                    (wasm-info-types wasm-info)))
             (global-vec (make-vector (+ n-global-imports (length globals))))
             (func-vec (make-vector (+ n-func-imports (length funcs))))
@@ -1020,6 +1030,8 @@ given WebAssembly value type."
       (lambda (_k thunk)
         (handler thunk)))))
 
+(define switch-prompt-tag (make-prompt-tag 'wasm-switch))
+
 ;; Debugging/instrumentation hook, called before each instruction.
 (define current-instruction-listener
   (make-parameter (lambda (instr path instance stack blocks locals) #t)))
@@ -1034,6 +1046,8 @@ given WebAssembly value type."
          (format #f "WASM runtime error: ~a" msg))
         (make-exception-with-irritants irritants))
        #:continuable? #t)))
+  (define (raise-wasm-exception tag args)
+    (raise-exception (make-wasm-exception tag args)))
   ;; Stack shorthands.
   (define (push x) (stack-push! stack x))
   (define (push-all lst) (stack-push-all! stack lst))
@@ -1077,6 +1091,61 @@ given WebAssembly value type."
          (thunk))
        (branch))))
   (define (end) 'end)
+  ;; Stack switching helpers.
+  (define (suspend tag cont args)
+    (call-with-values (lambda () (abort-to-prompt tag cont args))
+      (lambda (exn-tag args)
+        (if exn-tag
+            (raise-wasm-exception exn-tag args)
+            (push-all args)))))
+  (define (resume cont exn-tag args)
+    (cond
+     ((wasm-cont-consumed? cont)
+      (runtime-error "non-resumable continuation" cont))
+     (else
+      (wasm-cont-consume! cont)
+      ((wasm-cont-proc cont) exn-tag args))))
+  (define (resume-with-handlers cont exn-tag args handlers)
+    ;; An outer prompt wraps all handlers for the symmetric switching
+    ;; case.  This allows all other handlers to be unwound before
+    ;; resuming the continuation.
+    ;;
+    ;; TODO: We could skip this if there is no 'switch' handler.
+    (define (resume*)
+      (call-with-prompt switch-prompt-tag
+        (lambda ()
+          (let lp ((handlers handlers))
+            (match handlers
+              (() (resume cont exn-tag args))
+              ((((= tag-ref tag) . 'switch) . handlers)
+               (call-with-prompt tag
+                 (lambda () (lp handlers))
+                 (lambda (k cont args)
+                   (if cont
+                       ;; Unwind all handler prompts and resume the
+                       ;; given continuation.
+                       (abort-to-prompt switch-prompt-tag cont args)
+                       ;; 'suspend' was invoked but this is a 'switch'
+                       ;; handler; keep searching.
+                       (abort-to-prompt tag cont args)))))
+              ((((= tag-ref tag) . label) . handlers)
+               (call-with-prompt tag
+                 (lambda () (lp handlers))
+                 (lambda (k cont args)
+                   (cond
+                    ;; 'switch' was invoked but this is a 'suspend'
+                    ;; handler; keep searching.
+                    (cont
+                     (abort-to-prompt tag cont args))
+                    ;; Capture continuation and transfer control to the
+                    ;; block with the given label.
+                    (else
+                     (push-all args)
+                     (push (make-wasm-cont k))
+                     (branch label)))))))))
+        (lambda (k cont args)
+          (resume cont #f args))))
+    (call-with-values resume* (lambda vals (push-all vals))))
   ;; Convenience macros.
   (define-syntax-rule (unop proc)
     (push (proc (pop))))
@@ -1318,6 +1387,48 @@ given WebAssembly value type."
         (make-wasm-exception tag (pop-n nargs)))))
     (('throw_ref)
      (raise-exception (pop)))
+    ;; Stack switching:
+    (('cont.new _)
+     (lets (f)
+       (define (f* exn-tag args)
+         (if exn-tag
+             (raise-wasm-exception exn-tag args)
+             (apply (wasm-func-proc f) args)))
+       (push (make-wasm-cont f*))))
+    (('cont.bind _ (and (= canonical-heap-type ht) (= type-info ct)))
+     (match (%canonical-type-ref ct)
+       (($ <func-sig> (= length nargs))
+        (lets (cont)
+          (wasm-cont-consume! cont)
+          (let ((f (wasm-cont-proc cont))
+                (bound (pop-n nargs)))
+            (push
+             (make-wasm-cont
+              (lambda (exn-tag args)
+                (f exn-tag (append bound args))))))))))
+    (('resume (and (= canonical-heap-type ht)
+                   (= type-info ct))
+              handlers)
+     (match (%canonical-type-ref ct)
+       (($ <func-sig> (= length nargs))
+        (lets (cont)
+          (resume-with-handlers cont #f (pop-n nargs) handlers)))))
+    (('resume_throw _
+                    (= tag-ref
+                       (and exn-tag ($ <wasm-tag>
+                                       ($ <func-sig> (= length nargs)))))
+                    handlers)
+     (lets (cont)
+       (resume-with-handlers cont exn-tag (pop-n nargs) handlers)))
+    (('resume_throw_ref _ handlers)
+     (lets (exn cont)
+       (let ((tag (wasm-exception-tag exn))
+             (args (wasm-exception-args exn)))
+         (resume-with-handlers cont tag args handlers))))
+    (('suspend (= tag-ref (and tag ($ <wasm-tag> ($ <func-sig> (= length nargs))))))
+     (suspend tag #f (pop-n nargs)))
+    (('switch _ (= tag-ref (and tag ($ <wasm-tag> ($ <func-sig> (= length nargs))))))
+     (lets (cont) (suspend tag cont (pop-n nargs))))
     ;; Parametric:
     (('drop) (pop))
     (('select)

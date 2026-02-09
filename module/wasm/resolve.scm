@@ -418,6 +418,13 @@
                    (if (eq? l label)
                        idx
                        (lp ls (1+ idx)))))))))
+         (define (resolve-cont-handlers handlers)
+           (map (match-lambda
+                  ((tu . 'switch)
+                   (cons (resolve-tag tu) 'switch))
+                  ((tu . l)
+                   (cons (resolve-tag tu) (resolve-label l))))
+                handlers))
          (match inst
            ((op . args)
             (match-inst inst
@@ -508,6 +515,21 @@
               (('array.copy dst src)
                `(array.copy ,(resolve-type dst) ,(resolve-type src)))
 
+              ;; Stack switching instructions.
+              (('cont.new ct)
+               `(cont.new ,(resolve-type ct)))
+              (('cont.bind ct1 ct2)
+               `(cont.bind ,(resolve-type ct1) ,(resolve-type ct2)))
+              (((or 'resume 'resume_throw_ref) ct handlers)
+               `(,op ,(resolve-type ct) ,(resolve-cont-handlers handlers)))
+              (('resume_throw ct e handlers)
+               `(resume_throw ,(resolve-type ct) ,(resolve-tag e)
+                              ,(resolve-cont-handlers handlers)))
+              (('suspend tu)
+               `(suspend ,(resolve-tag tu)))
+              (('switch ct tu)
+               `(switch ,(resolve-type ct) ,(resolve-tag tu)))
+
               ;; Stringref instructions.
               (('string.const (? string? str))
                `(string.const ,(intern-string str)))
@@ -563,7 +585,9 @@
            (($ <array-type> mutable? type)
             (make-array-type mutable? (resolve-storage-type type)))
            (($ <struct-type> fields)
-            (make-struct-type (map resolve-field fields)))))
+            (make-struct-type (map resolve-field fields)))
+           (($ <cont-type> type)
+            (make-cont-type (resolve-type type)))))
        (define (resolve-sub type)
          (match type
            (($ <type> id type)

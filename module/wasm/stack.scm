@@ -23,7 +23,7 @@
 
 (define-module (wasm stack)
   #:use-module (ice-9 match)
-  #:use-module ((srfi srfi-1) #:select (append-map filter-map))
+  #:use-module ((srfi srfi-1) #:select (append-map filter-map take drop))
   #:use-module (srfi srfi-9)
   #:use-module (wasm canonical-types)
   #:use-module (wasm subtyping)
@@ -811,6 +811,78 @@
           (($ <ref-type> nullable? _)
            (-> (list (make-ref-type nullable? 'any))
                (list (make-ref-type nullable? 'extern))))))
+
+       ('cont.new
+        (match args
+          ((ct)
+           (match (lookup-type ctx ct)
+             (($ <cont-type> ft)
+              (-> (list (make-ref-type #t ft))
+                  (list (intern-ref-type (make-ref-type #f ct)))))))))
+       ('cont.bind
+        (match args
+          ((ct1 ct2)
+           (match-let* ((($ <cont-type> ft1) (lookup-type ctx ct1))
+                        (($ <cont-type> ft2) (lookup-type ctx ct2))
+                        (($ <func-sig> (($ <param> _ params1) ...))
+                         (canonical-type-ref (lookup-canonicalization ctx) ft1))
+                        (($ <func-sig> (($ <param> _ params2) ...))
+                         (canonical-type-ref (lookup-canonicalization ctx) ft2)))
+             (let ((nbound (- (length params1) (length params2))))
+               (-> (append (map intern-val-type (take params1 nbound))
+                           (list (intern-ref-type (make-ref-type #t ct1))))
+                   (list (intern-ref-type (make-ref-type #t ct2)))))))))
+       ('resume
+        (match args
+          ((ct handlers)
+           (match (lookup-type ctx ct)
+             (($ <cont-type> ft)
+              (match (canonical-type-ref (lookup-canonicalization ctx) ft)
+                (($ <func-sig> (($ <param> _ params) ...) results)
+                 (-> (append params (list (intern-ref-type (make-ref-type #t ct))))
+                     results))))))))
+       ('resume_throw
+        (match args
+          ((ct
+            (= %lookup-tag
+               ($ <tag-type>
+                  _ ($ <type-use>
+                       _ ($ <func-sig> (($ <param> _ params) ...) ()))))
+            handlers)
+           (match (lookup-type ctx ct)
+             (($ <cont-type> ft)
+              (match (canonical-type-ref (lookup-canonicalization ctx) ft)
+                (($ <func-sig> (($ <param> _ params) ...) results)
+                 (-> (append params (list (intern-ref-type (make-ref-type #t ct))))
+                     results))))))))
+       ('resume_throw_ref
+        (match args
+          ((ct handlers)
+           (match (lookup-type ctx ct)
+             (($ <cont-type> ft)
+              (match (canonical-type-ref (lookup-canonicalization ctx) ft)
+                (($ <func-sig> (($ <param> _ params) ...) results)
+                 (-> (list (make-ref-type #f 'exn)
+                           (intern-ref-type (make-ref-type #t ct)))
+                     results))))))))
+       ('suspend
+        (match args
+          (((= %lookup-tag
+               ($ <tag-type>
+                  _ ($ <type-use>
+                       _ ($ <func-sig> (($ <param> _ params) ...)
+                                       results)))))
+           (-> params results))))
+       ('switch
+        (match args
+          ((ct
+            (= %lookup-tag
+               ($ <tag-type>
+                  _ ($ <type-use>
+                       _ ($ <func-sig> (($ <param> _ params) ...)
+                                       results)))))
+           (-> (append params (list (intern-ref-type (make-ref-type #t ct))))
+               results))))
 
        ((or 'string.new_utf8 'string.new_lossy_utf8 'string.new_wtf8
             'string.new_wtf16)

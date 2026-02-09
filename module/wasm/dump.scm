@@ -67,7 +67,9 @@
     (($ <struct-type> fields)
      `(struct ,@(map field-repr fields)))
     (($ <array-type> mutable? type)
-     `(array ,(field-repr (make-field #f mutable? type))))))
+     `(array ,(field-repr (make-field #f mutable? type))))
+    (($ <cont-type> type)
+     `(cont ,(val-type-repr type)))))
 
 (define (type-use-repr type)
   (match type

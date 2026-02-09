@@ -2256,4 +2256,112 @@
                                                  ("foo" . ,foo)))))))
     ((wasm-instance-export-ref inst-b "main") 42)))
 
+(test-vm "suspend"
+         10
+         '(module
+           (type $ft (func))
+           (type $ct (cont $ft))
+           (tag $gen (param i32))
+           (func $generator
+                 (local $i i32)
+                 (local.set $i (i32.const 4))
+                 (loop $loop
+                       (suspend $gen (local.get $i))
+                       (local.tee $i (i32.sub (local.get $i) (i32.const 1)))
+                       (br_if $loop)))
+           (func (export "main") (result i32)
+                 (local $sum i32)
+                 (local $c (ref $ct))
+                 (local.set $c (cont.new $ct (ref.func $generator)))
+                 (loop $loop
+                       (block $on_gen (result i32 (ref $ct))
+                              (resume $ct (on $gen $on_gen) (local.get $c))
+                              (return (local.get $sum)))
+                       (local.set $c)
+                       (local.set $sum (i32.add (local.get $sum)))
+                       (br $loop))
+                 (unreachable)))
+         #:v8? #f)
+
+(test-vm "switch"
+         42
+         '(module
+           (type $ft (func (result i32)))
+           (type $ct (cont $ft))
+           (tag $prompt (result i32))
+           (func $first (result i32)
+                 (switch $ct $prompt (cont.new $ct (ref.func $second))))
+           (func $second (result i32)
+                 (i32.const 42))
+           (func (export "main") (result i32)
+                 (resume $ct (on $prompt switch)
+                         (cont.new $ct (ref.func $first)))))
+         #:v8? #f)
+
+(test-vm "cont.bind"
+         42
+         '(module
+           (type $ft1 (func (param i32) (result i32)))
+           (type $ft2 (func (param i32 i32) (result i32)))
+           (type $ct1 (cont $ft1))
+           (type $ct2 (cont $ft2))
+           (tag $prompt)
+           (func $add (param $x i32) (param $y i32) (result i32)
+                 (i32.add (local.get $x) (local.get $y)))
+           (func (export "main") (result i32)
+                 (resume $ct1
+                         (on $prompt switch)
+                         (i32.const 1)
+                         (cont.bind $ct2 $ct1
+                                    (i32.const 41)
+                                    (cont.new $ct2 (ref.func $add))))))
+         #:v8? #f)
+
+(test-vm "resume_throw"
+         42
+         '(module
+           (type $ft (func))
+           (type $ct (cont $ft))
+           (tag $prompt)
+           (tag $exn (param i32))
+           (func $nope (unreachable))
+           (func (export "main") (result i32)
+                 (block $handle-exn (result i32)
+                        (try_table
+                         (result i32)
+                         (catch $exn $handle-exn)
+                         (i32.const 42)
+                         (cont.new $ct (ref.func $nope))
+                         (resume_throw $ct $exn
+                                       (on $prompt switch))
+                         (unreachable)))))
+         #:v8? #f)
+
+(test-vm "resume_throw_ref"
+         42
+         '(module
+           (type $ft (func))
+           (type $ct (cont $ft))
+           (tag $prompt)
+           (tag $exn (param i32))
+           (func $nope (unreachable))
+           (func (export "main") (result i32)
+                 (block $outer
+                        (result i32)
+                        (try_table
+                         (result i32)
+                         (catch $exn $outer)
+                         (block $inner
+                                (result (ref exn))
+                                (try_table
+                                 (result (ref exn))
+                                 (catch_all_ref $inner)
+                                 (i32.const 42)
+                                 (throw $exn)
+                                 (unreachable)))
+                         (cont.new $ct (ref.func $nope))
+                         (resume_throw_ref $ct (on $prompt switch))
+                         (unreachable)))))
+         #:v8? #f)
+
 (test-end* "test-vm")

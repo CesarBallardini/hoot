@@ -44,6 +44,10 @@ subtype of the second."
       (($ <array-type>)
        (match ht2
          ((or 'any 'eq 'array) #t)
+         (_ #f)))
+      (($ <cont-type>)
+       (match ht2
+         ('cont #t)
          (_ #f)))))
 
   (match ht1
@@ -55,7 +59,7 @@ subtype of the second."
      (match ht2
        ((or 'eq 'any) #t)
        (_ #f)))
-    ((or 'any 'extern 'func 'exn)
+    ((or 'any 'extern 'func 'exn 'cont)
      #f)
     ((? exact-integer?)
      (match (canonical-type-ref canonicalization ht1)
@@ -68,6 +72,8 @@ subtype of the second."
      (and (not (eq? ht1 ht2)) (heap-type<=? ht2 'func canonicalization)))
     ('noextern
      (and (not (eq? ht1 ht2)) (heap-type<=? ht2 'extern canonicalization)))
+    ('nocont
+     (and (not (eq? ht1 ht2)) (heap-type<=? ht2 'cont canonicalization)))
     ('none
      (and (not (eq? ht1 ht2)) (heap-type<=? ht2 'any canonicalization)))
     ('noexn
@@ -89,9 +95,11 @@ is a subtype of the second."
       ('nullexnref 'noexn)
       ('nullfuncref 'nofunc)
       ('nullexternref 'noextern)
+      ('nullcontref 'nocont)
       ('nullref 'none)
       ('funcref 'func)
       ('externref 'extern)
+      ('contref 'cont)
       ('anyref 'any)
       ('eqref 'eq)
       ('i31ref 'i31)

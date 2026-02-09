@@ -274,6 +274,35 @@
            ((or 'i8 'i16 'i32 'i64 'f32 'f64) #t)
            (($ <ref-type> #t) #t)
            (_ #f)))
+       (define (tag-sig tag)
+         (match tag
+           (($ <tag-type> _ ($ <type-use> _ sig)) sig)))
+       (define (validate-cont-handlers ctx ct handlers)
+         (when (null? handlers)
+           (validation-error "no continuation handlers"))
+         (for-each
+          (match-lambda
+            ((_ . 'switch)
+             (values))
+            (((= lookup-tag tag) . target)
+             (match (tag-sig tag)
+               (($ <func-sig> (($ <param> _ (= intern-val-type tag-params)) ...))
+                (let* ((block (lookup-block ctx target))
+                       (block-params (block-branch-arg-types block)))
+                  (match block-params
+                    (()
+                     (validation-error
+                      "continuation handler requires at least one param"
+                      target))
+                    ((_ ... ($ <ref-type> null?))
+                     (let* ((cont-ref-type (list
+                                            (intern-ref-type
+                                             (make-ref-type null? ct))))
+                            (suspend-params (append tag-params cont-ref-type)))
+                       (unless (equal? block-params suspend-params)
+                         (validation-error "continuation handler type mismatch"
+                                           target block-params tag-params))))))))))
+          handlers))
        (define (validate-instr ctx instr)
          (match (apply-stack-effect ctx (compute-stack-effect ctx instr))
            (($ <invalid-ctx> reason)
@@ -347,6 +376,31 @@
                  (unless (array-type-mutable? type)
                    (validation-error "array is immutable" type instr))))
               ;; TODO: Validate array.get_s, ref.cast, etc.
+
+              ;; Stack switching:
+              (('cont.bind ct1 ct2)
+               (match-let* ((($ <cont-type> ft1) (lookup-type ct1))
+                            (($ <cont-type> ft2) (lookup-type ct2))
+                            (($ <func-sig>
+                                (($ <param> _ (= intern-val-type params1)) ...)
+                                ((= intern-val-type results1) ...))
+                             (canonical-type-ref (wasm-info-canonicalization wasm-info) ft1))
+                            (($ <func-sig>
+                                (($ <param> _ (= intern-val-type params2)) ...)
+                                ((= intern-val-type results2) ...))
+                             (canonical-type-ref (wasm-info-canonicalization wasm-info) ft2)))
+                 (let* ((n (- (length params1) (length params2)))
+                        (free (drop params1 n))
+                        (bound (take params1 n)))
+                   (unless (equal? results1 results2)
+                     (validation-error "result type mismatch" results1 results2))
+                   (unless (equal? free params2)
+                     (validation-error "param type mismatch" params1 params2)))))
+              (((or 'resume 'resume_throw_ref) ct handlers)
+               (validate-cont-handlers ctx ct handlers))
+              (('resume_throw ct _ handlers)
+               (validate-cont-handlers ctx ct handlers))
+
               (_ #t))
             ctx)))
        (define (validate-branch ctx instrs)

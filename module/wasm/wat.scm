@@ -148,6 +148,7 @@
            'extern 'noextern
            'any 'eq 'struct 'array 'i31 'none
            'exn 'noexn
+           'cont 'nocont
            'string 'stringview_iter 'stringview_wtf8 'stringview_wtf16
            (? id-or-idx?))
        #t)
@@ -265,6 +266,9 @@
        (make-field #f #f (parse-storage-type t)))))
   (define (parse-struct-type x)
     (make-struct-type (map parse-field x)))
+  (define (parse-cont-type x)
+    (match x
+      ((? id-or-idx?) (make-cont-type x))))
   (define (parse-sub-type type)
     (match type
       (('sub 'final (? id-or-idx? super) ... type)
@@ -277,7 +281,8 @@
     (match x
       (('func . sig) (parse-func-sig sig))
       (('array sig) (parse-array-type sig))
-      (('struct . sig) (parse-struct-type sig))))
+      (('struct . sig) (parse-struct-type sig))
+      (('cont sig) (parse-cont-type sig))))
   (define (parse-type x)
     (match x
       (('sub id sub)
@@ -333,6 +338,13 @@
                             (or offset 0)
                             (or align (natural-alignment inst)))
               x)))
+  (define (parse-cont-handlers x)
+    (let lp ((x x) (handlers '()))
+      (match x
+        ((('on tu label) . x)
+         (lp x (cons (cons tu label) handlers)))
+        (_
+         (values (reverse handlers) x)))))
   (define (unfold-instruction inst)
     (define (unparse-val-type type)
       (match type
@@ -365,6 +377,15 @@
            ,@(if align
                  (list (string->symbol (format #f "align=~a" align)))
                  '())))))
+    (define (unfold-cont-handlers body)
+      (let lp ((body body) (handlers '()))
+        (match body
+          (()
+           (values (reverse handlers) '()))
+          (((and handler ('on _ _)) . body)
+           (lp body (cons handler handlers)))
+          (args
+           (values (reverse handlers) args)))))
     (match inst
       (((and tag (or 'loop 'block)) body ...)
        (cons tag (append body (list 'end))))
@@ -398,7 +419,7 @@
                           ,@body
                           end))))))
       (((and tag (or 'br 'br_if 'call 'local.get 'local.set 'local.tee
-                     'global.get 'global.set 'throw))
+                     'global.get 'global.set 'throw 'suspend))
         idx
         . args)
        `(,@args ,tag ,idx))
@@ -489,6 +510,17 @@
        `(,@args ,tag ,ti1 ,ti2))
       (((and tag 'return_call) (? id-or-idx? id) . args)
        `(,@args ,tag ,id))
+      (((and tag (or 'cont.new 'suspend)) (? id-or-idx? ti) . args)
+       `(,@args ,tag ,ti))
+      (((and tag (or 'cont.bind 'switch))
+        (? id-or-idx? ti1) (? id-or-idx? ti2) . args)
+       `(,@args ,tag ,ti1 ,ti2))
+      (((and tag (or 'resume 'resume_throw_ref)) (? id-or-idx? ti) . args)
+       (let*-values (((handlers args) (unfold-cont-handlers args)))
+         `(,@args ,tag ,ti ,@handlers)))
+      (('resume_throw (? id-or-idx? ti) (? id-or-idx? ei) . body)
+       (let*-values (((handlers args) (unfold-cont-handlers body)))
+         `(,@args resume_throw ,ti ,ei ,@handlers)))
       ((tag . args)
        `(,@args ,tag))))
   (define (parse-block x block-kind)
@@ -645,6 +677,31 @@
                (lp/inst in `(,inst ,(make-ref-type #t (parse-heap-type ht)))))
               ((ht . in)
                (lp/inst in `(,inst ,(make-ref-type #f (parse-heap-type ht)))))))
+           ('cont.new
+            (match in
+              (((? id-or-idx? ct) . in)
+               (lp/inst in `(cont.new ,ct)))))
+           ('cont.bind
+            (match in
+              (((? id-or-idx? ct1) (? id-or-idx? ct2) . in)
+               (lp/inst in `(cont.bind ,ct1 ,ct2)))))
+           ((or 'resume 'resume_throw_ref)
+            (let*-values (((type in) (parse-id-or-idx in))
+                          ((handlers in) (parse-cont-handlers in)))
+              (lp/inst in `(,inst ,type ,handlers))))
+           ('resume_throw
+            (let*-values (((type in) (parse-id-or-idx in))
+                          ((exn-tag in) (parse-id-or-idx in))
+                          ((handlers in) (parse-cont-handlers in)))
+              (lp/inst in `(resume_throw ,type ,exn-tag ,handlers))))
+           ('suspend
+            (match in
+              (((? id-or-idx? tu) . in)
+               (lp/inst in `(suspend ,tu)))))
+           ('switch
+            (match in
+              (((? id-or-idx? ct) (? id-or-idx? tu) . in)
+               (lp/inst in `(switch ,ct ,tu)))))
            ('string.const
             (match in
               (((? string? str) . in)
