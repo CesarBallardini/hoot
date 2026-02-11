@@ -200,7 +200,7 @@
     (dump-items "Elems"
                 (map (match-lambda
                        (($ <elem> id mode table type offset inits)
-                        `(elem id ,mode ,table ,(val-type-repr type)
+                        `(elem ,id ,mode ,table ,(val-type-repr type)
                                ,offset ,inits)))
                      elems)))
 
