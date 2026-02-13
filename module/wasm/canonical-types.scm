@@ -30,7 +30,6 @@
             canonical-type-ref
             canonicalize-types!
             canonical-types
-            canonical-type-ref
             canonical-mutable-i8-array-heap-type
             canonical-mutable-i16-array-heap-type
 
