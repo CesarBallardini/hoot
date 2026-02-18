@@ -4343,6 +4343,11 @@ The @code{(wasm parse)} module parses the Wasm binary format.
 Parse the Wasm binary data from @var{port} and return a Wasm module.
 @end deffn
 
+@deffn {Procedure} has-wasm-header? port
+Return @code{#t} if the next 8 bytes read from @var{port} are the
+magic bytes for a WebAssembly file.
+@end deffn
+
 @node Printer
 @section Printer
 
