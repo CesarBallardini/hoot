@@ -43,6 +43,7 @@ SOURCES = 					\
   hoot/hashtables.scm				\
   hoot/inline-wasm.scm				\
   hoot/interaction-environment.scm		\
+  hoot/interfaces.scm				\
   hoot/keywords.scm				\
   hoot/lists.scm				\
   hoot/match.scm				\
