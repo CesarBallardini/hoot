@@ -1325,7 +1325,6 @@
     uname
     unmemoize-expression
     unsetenv
-    use-modules
     use-srfis
     user-modules-declarative?
     using-readline?
@@ -1840,6 +1839,7 @@
           unspecified?
           unsyntax
           unsyntax-splicing
+          use-modules
           values
           (rename (box-ref variable-ref))
           (rename (box-set! variable-set!))
@@ -1938,7 +1938,11 @@
     (values))
 
   (define-syntax-rule (define-module . args)
-    (syntax-error "define-module must be the first expression"))
+    (syntax-error "must be the first expression in a library"))
+
+  (define-syntax-rule (use-modules . args)
+    (syntax-error "must be the first expression in a program"))
+
   ;; FIXME: @@ is unsupported, but there are modules in Guile that we
   ;; want to be able to import and expand even if they are partially
   ;; unusable at runtime.  So, we don't throw an error at expansion

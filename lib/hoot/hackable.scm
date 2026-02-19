@@ -67,9 +67,11 @@
         (case-lambda
           (() val)
           ((new-val) (set! val new-val))))
-      (module-add! guile-mod 'define-module
-                   (make-variable
-                    (module-ref this-mod 'define-module #:private? #t)))))
+      (for-each (lambda (name)
+                  (module-add! guile-mod name
+                               (make-variable
+                                (module-ref this-mod name #:private? #t))))
+                '(define-module use-modules))))
 
   (define (declare-module! root modname imports def-names def-vars
                            exports)
@@ -114,6 +116,17 @@
                        ((iface ...) (parse-isets/syntax stx isets))
                        ((export ...) (datum->syntax stx exports)))
            #'(define-module* '(name ...) (list iface ...) '(export ...)))))))
+
+  (define-syntax use-modules
+    (lambda (stx)
+      (syntax-case stx ()
+        ((use-modules import-spec ...)
+         #`(let ((mod (current-module use-modules)))
+             (for-each (lambda (iface) (import-interface! mod iface))
+                       (list #,@(parse-isets/syntax
+                                 stx
+                                 (map parse-guile-import
+                                      #'(import-spec ...))))))))))
 
   (define (load-module root exp)
     (let ((stx (if (syntax? exp) exp (datum->syntax #f exp))))
