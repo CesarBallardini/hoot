@@ -165,21 +165,6 @@
     (stack repl-stack set-repl-stack!)  ; list of <repl-environment>
     (meta-commands %repl-meta-commands)) ; hash table of symbol -> <meta-command>
 
-  (define (pk . args)
-    (let ((port (current-output-port)))
-      (newline port)
-      (display ";;;" port)
-      (let lp ((args args) (prev (if #f #f)))
-        (match args
-          (()
-           (newline port)
-           (flush-output-port port)
-           prev)
-          ((x . args)
-           (display " " port)
-           (write x port)
-           (lp args x))))))
-
   (define* (make-repl-language #:key title reader evaluator)
     "Return a new language named @var{title} that parses input text with
 @var{reader} and evaluates expressions with @var{evaluator}.
