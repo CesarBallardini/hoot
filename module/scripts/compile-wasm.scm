@@ -103,10 +103,15 @@
                           ((string=? arg "secondary") 'secondary)
                           (else (fail "unexpected `--mode' argument")))
                          result)))
-        (option '(#\g) #f #t
+        ;; FIXME: We would like -g to optionally accept an argument,
+        ;; however Guile's SRFI-37 seems to have a bug where '-g -o
+        ;; foo.wasm' will mistakenly treat '-o' as an argument to
+        ;; '-g'.
+        (option '(#\g) #t #f
                 (lambda (opt name arg result)
                   (match arg
-                    (#f (acons 'debug-level 1 result))
+                    ;; TODO: Enable when Guile's SRFI-37 is fixed.
+                    ;; (#f (acons 'debug-level 1 result))
                     ((? string->number)
                      (let ((n (string->number arg)))
                        (unless (and (exact-integer? n) (<= 0 n 9))
