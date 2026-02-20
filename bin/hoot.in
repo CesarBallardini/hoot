@@ -118,15 +118,8 @@ server:
    (define opts (parse-args %server-options args default))
    (serve #:port (assq-ref opts 'port)
           #:repl-port (assq-ref opts 'repl-port)))
-  ((_ (? string? cmd) . args)
-   (format #t "Error: unrecognized subcommand: ~a\n\n" cmd)
-   (display "Run `hoot --help' for more information.\n")
-   (exit 1))
   ((_ . args)
    ;; Parse args in case of --help or --version.
    (parse-args %info-options args)
-   (display "Error: No subcommand specified.
-
-Run `hoot --help' for more information.
-")
+   (display "Run `hoot --help' for more information.\n")
    (exit 1)))
