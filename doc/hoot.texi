@@ -1442,6 +1442,14 @@ Below is a minimal program that runs a REPL and does nothing else:
 (run-web-repl)
 @end lisp
 
+In order for this program to be usable it needs to be compiled with
+the @code{-g1} (debugging level 1) flag to create a development build
+that includes the runtime module system:
+
+@example
+guild compile-wasm -g1 -o web-repl.wasm web-repl.scm
+@end example
+
 In order to connect to the REPL in the web browser we require the
 assistance of the Hoot development web server.
 
