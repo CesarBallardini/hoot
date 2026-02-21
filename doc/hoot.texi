@@ -2537,9 +2537,11 @@ import could look like this:
 
 @example
 @verbatim
-Scheme.load_main("hello.wasm", {}, {
-  document: {
-    createTextNode: (text) => document.createTextNode(text)
+Scheme.load_main("hello.wasm", {
+  user_imports: {
+    document: {
+      createTextNode: (text) => document.createTextNode(text)
+    }
   }
 });
 @end verbatim
