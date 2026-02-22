@@ -141,12 +141,35 @@ present in web browsers, obviating the need to implement and ship a GC
 which would be both inferior to the host's and a major source of
 binary bloat.
 
+As of Wasm 3.0, there is no way to capture stack frames.  This poses
+an issue for implementing Guile's delimited continuations.  Hoot works
+around this limitation by using its own explicit stack.  A compiler
+pass known as ``tailify'' rewrites all calls to be tail calls and
+saves/restores values onto the explicitly managed stack.  This
+strategy is effective but adds significant runtime overhead, in terms
+of both time and space.  Fortunately, the
+@url{https://github.com/WebAssembly/stack-switching,stack switching
+proposal} will bring true stack frame capture to all Wasm runtimes
+soon.  Once NodeJS and all major browsers have shipped support for
+stack switching, Hoot can begin the migration process.
+
+Another beneficial proposal for Hoot is the
+@url{https://github.com/WebAssembly/multibyte-array-access/,multi-byte
+array access proposal}.  If accepted, this proposal will allow Hoot to
+greatly improve the performance of bytevector operations and emit less
+code.
+
 There's an additional Wasm proposal that Hoot has been built on that
 has, unfortunately, not found its way into the core Wasm
-specification: stringref.  We still emit stringref instructions as it
-is useful in the compilation pipeline but it is reduced to being an
-intermediate form.  A lowering pass replaces stringref instructions
-with something resembling the JS String Builtins proposal.
+specification:
+@url{https://github.com/WebAssembly/stringref,stringref}.  We still
+emit stringref instructions as it is useful in the compilation
+pipeline but it is reduced to being an intermediate form.  A lowering
+pass replaces stringref instructions with something resembling the
+@url{https://github.com/WebAssembly/js-string-builtins,JS string
+builtins proposal} but with 8-bit code units rather than 16-bit and
+the unfortunate limitation that strings are copied at the Wasm/host
+boundary.
 
 @node Installation
 @section Installation
