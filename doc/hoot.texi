@@ -154,21 +154,68 @@ with something resembling the JS String Builtins proposal.
 @node Binary installation
 @subsection Binary installation
 
-Currently, Hoot is available from only one GNU/Linux distribution:
-@url{https://guix.gnu.org,GNU Guix}.  Guix may also be used as an
-additional package manager on top of another distribution such as
-Debian.
+@subsubsection Guix
 
-If you have Guix, trying Hoot is easy:
+Installing Hoot with @url{https://guix.gnu.org,Guix} is the best way
+to get the latest version of Hoot.  Guix is both a Linux distribution
+and a package manager that can be used on top of another distribution
+such as Debian.
+
+To install Hoot to a user package profile, run:
 
 @example
-guix shell guile-next guile-hoot
+guix install guile guile-hoot
 @end example
 
-This will create a temporary shell environment in which you can try
-Hoot.  It's important that the @code{guile-next} package is included
-because Hoot currently relies upon features in Guile that have not yet
-made it into a stable release.
+To create a temporary shell environment in which to try Hoot, run:
+
+@example
+guix shell guile guile-hoot
+@end example
+
+In the case of Guix installed on another host distribution, the
+following command might work more reliably:
+
+@example
+guix shell --pure guile guile-hoot
+@end example
+
+The @code{--pure} flag helps in the case where Guile has been
+installed using the host distribution's package manager.
+
+@subsubsection Debian
+
+Hoot is currently available in Debian testing and unstable.  In time
+it will reach stable, too.
+
+@example
+apt install guile-hoot
+@end example
+
+@subsubsection MacOS
+
+Hoot is available on MacOS via the
+@url{https://github.com/aconchillo/homebrew-guile,Guile tap} for
+@url{https://brew.sh/,Homebrew}.
+
+Add the Guile Homebrew tap:
+
+@example
+brew tap aconchillo/guile
+@end example
+
+If Guile is already installed with Homebrew, unlink it first because a
+newer version is currently required:
+
+@example
+brew unlink guile
+@end example
+
+Then install Hoot:
+
+@example
+brew install guile-hoot
+@end example
 
 @node Building from source
 @subsection Building from source

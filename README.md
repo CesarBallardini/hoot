@@ -80,11 +80,27 @@ Below are system-specific instructions for installing Hoot.
 Hoot is already available in [Guix](https://guix.gnu.org/):
 
 ```
-guix shell --pure guile-next guile-hoot
+guix shell guile guile-hoot
 ```
 
-(The `--pure` flag is to reduce the likelihood of failure due to
-system-specific configuration.  You may not need this flag.)
+If you use Guix on a non-Guix distribution, this command may work more
+reliably:
+
+```
+guix shell --pure guile guile-hoot
+```
+
+(The `--pure` flag is to reduce the likelihood of failure if Guile is
+installed on the host distribution.  You may not need this flag.)
+
+### On Debian
+
+Hoot is currently available in Debian testing and unstable.  In time
+it will reach stable, too.
+
+```
+apt install guile-hoot
+```
 
 ### On macOS (Homebrew)
 
