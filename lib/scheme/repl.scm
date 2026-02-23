@@ -21,4 +21,4 @@
 
 (library (scheme repl)
   (export interaction-environment)
-  (import (hoot interaction-environment)))
+  (import (hoot user)))

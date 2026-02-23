@@ -90,7 +90,6 @@
           (hoot eval)
           (hoot exceptions)
           (hoot hashtables)
-          (hoot interaction-environment)
           (hoot keywords)
           (hoot lists)
           (hoot match)
@@ -107,6 +106,7 @@
           (hoot symbols)
           (hoot syntax)
           (hoot syntax-objects)
+          (hoot user)
           (hoot values)
           (hoot write))
 

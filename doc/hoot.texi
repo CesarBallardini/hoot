@@ -357,29 +357,29 @@ $ hoot repl
 Hoot x.y.z
 
 Enter `,help' for help.
-(hoot interaction-environment)>
+(hoot user)>
 @end example
 
 Then evaluate some expressions:
 
 @example
-(hoot interaction-environment)> 42
+(hoot user)> 42
 => 42
-(hoot interaction-environment)> (values 1 2 3)
+(hoot user)> (values 1 2 3)
 => 1
 => 2
 => 3
-(hoot interaction-environment)> (cons 'a 'b)
+(hoot user)> (cons 'a 'b)
 => (a . b)
-(hoot interaction-environment)> (map 1+ '(1 2 3))
+(hoot user)> (map 1+ '(1 2 3))
 => (2 3 4)
-(hoot interaction-environment)> (define (square x) (* x x))
-(hoot interaction-environment)> (square 4)
+(hoot user)> (define (square x) (* x x))
+(hoot user)> (square 4)
 => 16
-(hoot interaction-environment)> ,use (srfi srfi-1)
-(hoot interaction-environment)> (take '(a b c d) 3)
+(hoot user)> ,use (srfi srfi-1)
+(hoot user)> (take '(a b c d) 3)
 => (a b c)
-(hoot interaction-environment)> ,quit
+(hoot user)> ,quit
 @end example
 
 The @command{hoot repl} command runs a pre-built Wasm binary in
@@ -1477,14 +1477,14 @@ evaluate some code:
 
 @example
 $ hoot repl
-(hoot interaction-environment)> (+ 1 2 3)
+(hoot user)> (+ 1 2 3)
 => 6
 @end example
 
 To load a module, use the @command{,use} meta-command:
 
 @example
-(hoot interaction-environment)> ,use (srfi srfi-1)
+(hoot user)> ,use (srfi srfi-1)
 @end example
 
 Importing a module may or may not result in loading Scheme source code
@@ -1501,16 +1501,16 @@ To switch modules, use the @command{,module} meta-command and the
 prompt will change to reflect the new top-level environment:
 
 @example
-(hoot interaction-environment)> ,module (srfi srfi-1)
-(srfi srfi-1)> ,module (hoot interaction-environment)
-(hoot interaction-environment)>
+(hoot user)> ,module (srfi srfi-1)
+(srfi srfi-1)> ,module (hoot user)
+(hoot user)>
 @end example
 
 When evaluated code throws an exception, a new debugging sub-REPL is
 opened:
 
 @example
-(hoot interaction-environment)> (+ 1 "two")
+(hoot user)> (+ 1 "two")
 Scheme error:
 
   1. #<&failed-type-check predicate: "number">
@@ -1520,7 +1520,7 @@ Scheme error:
   5. #<&source file: "hoot/numbers.scm" line: 130 column: 2>
 
 Entering a new prompt.  Type `,bt' for a backtrace or `,q' to continue.
-(hoot interaction-environment) [1]>
+(hoot user) [1]>
 @end example
 
 Note the @code{[1]} in the prompt showing the current sub-REPL depth.
@@ -1528,15 +1528,15 @@ Note the @code{[1]} in the prompt showing the current sub-REPL depth.
 To exit a sub-REPL, use the @command{,quit} meta-command:
 
 @example
-(hoot interaction-environment) [1]> ,q
-(hoot interaction-environment)>
+(hoot user) [1]> ,q
+(hoot user)>
 @end example
 
 When in the top REPL, @command{,quit} will exit the REPL entirely and
 return control back to the shell:
 
 @example
-(hoot interaction-environment)> ,q
+(hoot user)> ,q
 $
 @end example
 
@@ -2824,7 +2824,7 @@ Evaluation happens in the context of an environment.  Here's a simple
 example:
 
 @lisp
-(use-modules (hoot eval) (hoot interaction-environment))
+(use-modules (hoot eval) (hoot user))
 (eval '(let ((x 1) (y 2)) (+ x y)) (interaction-environment))
 @end lisp
 
@@ -2833,7 +2833,7 @@ Evaluate @code{exp} in the context of the environment
 @var{toplevel-env}.
 @end deffn
 
-The @code{(hoot interaction-environment)} module provides a way to
+The @code{(hoot user)} module provides a way to
 capture the compile-time environment as an environment that can be
 used by @code{eval}.
 
@@ -3538,9 +3538,9 @@ Once added to a REPL with @code{(repl-add-meta-command! repl
 meta:say)}, it can be invoked with @code{,say} or its alias @code{,s}:
 
 @example
-(hoot interaction-environment)> ,say "Hello!"
+(hoot user)> ,say "Hello!"
 You said: Hello!
-(hoot interaction-environment)> ,s
+(hoot user)> ,s
 You didn't say anything.
 @end example
 

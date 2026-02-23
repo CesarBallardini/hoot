@@ -42,7 +42,6 @@ SOURCES = 					\
   hoot/hackable.scm				\
   hoot/hashtables.scm				\
   hoot/inline-wasm.scm				\
-  hoot/interaction-environment.scm		\
   hoot/interfaces.scm				\
   hoot/keywords.scm				\
   hoot/lists.scm				\
@@ -68,6 +67,7 @@ SOURCES = 					\
   hoot/time.scm					\
   hoot/tree-il.scm				\
   hoot/typed-arrays.scm				\
+  hoot/user.scm					\
   hoot/values.scm				\
   hoot/vectors.scm				\
   hoot/weak-refs.scm				\

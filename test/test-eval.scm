@@ -22,7 +22,7 @@
  ((hoot tree-il)
   (hoot primitive-eval)
   (hoot modules)
-  ;(hoot interaction-environment)
+  ;(hoot user)
   ;; FIXME: error-handling needed to
   ;; initialize $with-exception-handler, $raise-exception et al.
   (hoot error-handling)
@@ -40,7 +40,7 @@
   (hoot eval)
   (hoot environments)
   (hoot modules)
-  (hoot interaction-environment)
+  (hoot user)
   ;; FIXME: error-handling and exceptions needed to
   ;; initialize $make-match-error, $raise-exception et al.
   (hoot error-handling)
