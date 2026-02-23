@@ -1465,6 +1465,7 @@ REPL.
 * Using the REPL::          How to setup a REPL-driven workflow.
 * Emacs integration::       Talk to the Hoot REPL from Emacs.
 * REPL meta-commands::      Built-in REPL meta-commands.
+* REPL limitations::        Things that don't work while live hacking.
 * Invoking hoot repl::      Run or connect to a Hoot REPL.
 * Invoking hoot server::    Hoot development web and REPL server.
 @end menu
@@ -1491,11 +1492,15 @@ Importing a module may or may not result in loading Scheme source code
 from the file system.  If the module was a dependency of the compiled
 program that is running the REPL then the module is already baked into
 the Wasm binary.  Otherwise, the Hoot load path is searched for a file
-corresponding to the given module name.  Modules loaded from the file
-system at runtime have a limitation: they must be pure Scheme files
-that do not include raw WebAssembly fragments.  Notably, this means
-that any module that uses @code{define-foreign} from the @code{(hoot
-ffi)} module cannot be loaded at runtime.
+corresponding to the given module name.
+
+Modules loaded from the file system at runtime have a limitation: they
+must be pure Scheme files that do not include raw Wasm fragments,
+either directly or indirectly through macro expansion.  Notably, this
+means that any module that uses @code{define-foreign} from the
+@code{(hoot ffi)} module cannot be loaded from the file system at
+runtime and instead must be compiled into the Wasm binary
+(@pxref{REPL limitations}).
 
 To switch modules, use the @command{,module} meta-command and the
 prompt will change to reflect the new top-level environment:
@@ -1653,6 +1658,50 @@ given.
 Print backtrace.  Must be in a debugging REPL.
 
 @end table
+
+@node REPL limitations
+@section REPL limitations
+
+Making Hoot a fully live hackable environment is a work in progress.
+Developers that are already used to the Guile development experience
+will find some features missing.
+
+Some notable limitations are:
+
+@itemize
+
+@item
+Not all code that can be compiled to Wasm can be evaluated in the
+Scheme interpreter at runtime.  For example, modules that include
+@code{define-foreign} expressions (@pxref{Foreign function interface})
+cannot be interpreted because they generate inline Wasm code that
+requires the compiler.  To use such modules, they must be compiled
+into the Wasm binary of the program being developed.  As a
+consequence, adding new FFI bindings requires recompiling and
+restarting the program.  To ensure that the desired module is compiled
+into a development build, import it from one or more other modules or
+import it in the top-level program.
+
+@item
+Re-evaluating a @code{define-module} form does not propagate new
+exports into modules that have imported it like it does in Guile.  To
+use the new exported symbols, the dependent module must have its
+@code{define-module} form re-evaluated.  If the module is instead
+being used from the REPL then it must be re-imported with the
+@code{,use} meta-command (@pxref{REPL meta-commands}).
+
+@item
+Guile's module reflection API is not implemented.
+
+@item
+Many of Guile's meta-commands are missing, including most of the
+debugging tools.
+
+@item
+There are no @code{$1}, @code{$2}, @dots{} history variables at the
+REPL.
+
+@end itemize
 
 @node Invoking hoot repl
 @section Invoking hoot repl
