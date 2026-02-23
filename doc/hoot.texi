@@ -1453,7 +1453,8 @@ is that whole-program compilation takes a long time, so the
 edit-compile-run loop grows tedious during development.  But wait,
 this is Lisp, is it not?  Doesn't Lisp eschew the edit-compile-run
 loop for the read-eval-print loop?  Why yes, that is generally the
-case.  It's called REPL-driven development and Hoot can do it, too!
+case.  It's called ``REPL-driven development'' and Hoot can do it,
+too!
 
 Hoot includes a Scheme interpreter, REPL, and runtime module system
 that allows programs to be developed incrementally while they are
@@ -1487,9 +1488,9 @@ To load a module, use the @command{,use} meta-command:
 @end example
 
 Importing a module may or may not result in loading Scheme source code
-from the file system.  If the module was a dependency to the Wasm
-binary that is running the REPL then the module is already present in
-the process.  If not then the Hoot load path is searched for a file
+from the file system.  If the module was a dependency of the compiled
+program that is running the REPL then the module is already baked into
+the Wasm binary.  Otherwise, the Hoot load path is searched for a file
 corresponding to the given module name.  Modules loaded from the file
 system at runtime have a limitation: they must be pure Scheme files
 that do not include raw WebAssembly fragments.  Notably, this means
@@ -1562,8 +1563,8 @@ that includes the runtime module system:
 guild compile-wasm -g1 -o web-repl.wasm web-repl.scm
 @end example
 
-In order to connect to the REPL in the web browser we require the
-assistance of the Hoot development web server.
+To connect to the REPL running in the web browser, we require the
+assistance of the Hoot development web server:
 
 @example
 hoot server
@@ -1578,7 +1579,7 @@ hoot repl --connect
 @end example
 
 If all went well, the REPL prompt should now be waiting for a Scheme
-expression to evaluate.
+expression to evaluate.  Happy live hacking!
 
 @node Emacs integration
 @section Emacs integration
@@ -1587,11 +1588,26 @@ For a truly pleasant development experience, Emacs can connect to a
 Hoot REPL using @url{https://geiser.nongnu.org,Geiser}.  To use it,
 install the @code{geiser-hoot} extension.
 
+To install using the Emacs package manager, first add
+@url{https://melpa.org,MELPA} as a package repository in
+@file{~/.emacs.d/init.el}:
+
+@lisp
+(require 'package)
+(add-to-list 'package-archives '("melpa" . "https://melpa.org/packages/") t)
+(package-initialize)
+@end lisp
+
+Then install @code{geiser-hoot} with @command{M-x package-install
+geiser-hoot}.
+
 To install using Guix, run:
 
 @example
 guix install emacs-geiser-hoot
 @end example
+
+Then restart Emacs.
 
 Once installed, the extension can be loaded by evaluating
 @code{(require 'geiser-hoot)}.
@@ -1601,7 +1617,7 @@ To start a REPL within NodeJS, use @command{M-x run-hoot}.
 To connect to a REPL within a web browser, use @command{M-x
 connect-to-hoot}.
 
-Refer to the Geiser manual for further instructions.
+Refer to the Geiser manual for further information.
 
 @node REPL meta-commands
 @section REPL meta-commands
