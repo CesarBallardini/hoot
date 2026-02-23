@@ -344,29 +344,69 @@ make check WASM_HOST=hoot
 @node Tutorial
 @section Tutorial
 
-This tutorial will cover compiling and running Scheme programs from
-the command-line, the Guile REPL, and the web browser.  Let's start
-with a simple program in a file called @file{tutorial.scm}:
+This tutorial will cover the basics of interpreting, compiling, and
+running Scheme programs from the command-line, the Guile REPL, and the
+web browser.
+
+As a first step, Hoot's built-in interpreter can be used from the
+command-line to evaluate simple Scheme expressions.  To launch it, run
+@command{hoot repl}:
+
+@example
+$ hoot repl
+Hoot x.y.z
+
+Enter `,help' for help.
+(hoot interaction-environment)>
+@end example
+
+Then evaluate some expressions:
+
+@example
+(hoot interaction-environment)> 42
+=> 42
+(hoot interaction-environment)> (values 1 2 3)
+=> 1
+=> 2
+=> 3
+(hoot interaction-environment)> (cons 'a 'b)
+=> (a . b)
+(hoot interaction-environment)> (map 1+ '(1 2 3))
+=> (2 3 4)
+(hoot interaction-environment)> (define (square x) (* x x))
+(hoot interaction-environment)> (square 4)
+=> 16
+(hoot interaction-environment)> ,use (srfi srfi-1)
+(hoot interaction-environment)> (take '(a b c d) 3)
+=> (a b c)
+(hoot interaction-environment)> ,quit
+@end example
+
+The @command{hoot repl} command runs a pre-built Wasm binary in
+NodeJS.  That's fun, but it's even more fun to compile our own Scheme
+programs to Wasm.  Let's start with a simple program in a file called
+@file{tutorial.scm}:
 
 @lisp
 (import (scheme base))
 (list 'hoot 'hoot)
 @end lisp
 
-This program can be compiled to Wasm and run in Hoot's Wasm
-interpreter with a single command:
+This program is written in R7RS-small Scheme.  It can be compiled to
+Wasm and run with a single command:
 
 @example
 guild compile-wasm --run tutorial.scm
 @end example
 
-This will print the return value @code{(hoot hoot)}.  The @code{--run}
-flag is a handy way to quickly compile and test a small, simple
-program.
+If all went well, this will print the return value @code{(hoot hoot)}.
+The @code{--run} flag is a handy way to quickly compile and test a
+small program using Hoot's built-in Wasm interpreter.
 
-Now, let's take a look at how to use Hoot programmatically from the
-Guile REPL.  Launch @command{guile}, import the @code{(hoot compile)}
-module and call the @code{compile} procedure.
+Now, let's take a look at how to use Hoot's compilation API
+programmatically from the Guile REPL.  Launch @command{guile}, import
+the @code{(hoot compile)} module and call the @code{compile}
+procedure.
 
 @lisp
 @verbatim
@@ -406,7 +446,8 @@ $1 = #<hoot (hoot hoot)>
 
 Ta-da!  It feels kind of funny to compile a Scheme program to Wasm
 only to load it back into Scheme, but it's a quick and easy way to
-test things out.
+test things out when @command{guild compile-wasm --run} doesn't
+provide enough flexibility.
 
 For cases when you simply want to compile an expression and see the
 result immediately, there is a faster method. Just use the
@@ -451,10 +492,10 @@ $3 = 120
 
 The Hoot reflection in Guile is great for quickly iterating on code,
 but what we really want is to get our programs running in a web
-browser.  We've compiled a couple of things to Wasm now, but the
-resulting modules have stayed within the confines of Hoot's Wasm
-interpreter.  To make something that can be loaded by a web browser,
-we need to create a Wasm binary.
+browser.  We've compiled a few things to Wasm now, but the resulting
+modules have stayed within the confines of Hoot's Wasm interpreter.
+To make something that can be loaded by a web browser, we need to
+create a Wasm binary.
 
 First, create a new directory for this tutorial:
 
@@ -527,8 +568,9 @@ like so:
 hoot server
 @end example
 
-Visit @url{http://localhost:8080} in your web browser.  You should see
-the text ``Hello, world!'' printed in the developer console.
+Visit @url{http://localhost:8080} in your web browser.  If all goes
+well, the text ``Hello, world!'' will be printed in the developer
+console.
 
 We hope this tutorial has helped you get started with Hoot!  Read on
 for full API documentation.
