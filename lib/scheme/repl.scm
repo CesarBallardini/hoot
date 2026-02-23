@@ -21,8 +21,4 @@
 
 (library (scheme repl)
   (export interaction-environment)
-  (import (scheme base)
-    (only (hoot errors) make-unimplemented-error))
-
-  (define (interaction-environment)
-    (raise (make-unimplemented-error 'interaction-environment))))
+  (import (hoot interaction-environment)))
