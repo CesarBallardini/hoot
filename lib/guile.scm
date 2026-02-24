@@ -769,7 +769,6 @@
     list->typed-array
     list-cdr-ref
     list-cdr-set!
-    list-index
     listen
     load
     load-compiled
@@ -1645,6 +1644,7 @@
           list->vector
           list-copy
           list-head
+          list-index
           list-ref
           list-set!
           list-tail
@@ -2052,6 +2052,13 @@
     (if (zero? k)
         '()
         (cons (car lst) (list-head (cdr lst) (1- k)))))
+
+  (define (list-index lst k)
+    (let lp ((lst lst) (i 0))
+      (match lst
+        (() #f)
+        ((x . lst)
+         (if (eq? x k) i (lp lst (1+ i)))))))
 
   ;; Guile's manual says that append! and filter! are not required to
   ;; modify the list, so let's not!
