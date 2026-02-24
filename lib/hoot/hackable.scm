@@ -144,8 +144,9 @@
            (for-each (lambda (exp) (eval exp mod)) body)
            (for-each (match-lambda
                        ((local-name . exported-name)
-                        (module-export! mod exported-name local-name)))
-                     exports)
+                        (module-export! mod exported-name local-name
+                                        #:replace? #t)))
+                     (append exports replacements))
            mod)))))
 
   (define local-load-path

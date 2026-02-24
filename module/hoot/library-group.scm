@@ -791,7 +791,8 @@ procedure is called to resolve issues of duplicate definitions."
                       residualize-syntax-transformers?))
     (define-values (lift add-statement add-definition lower)
       (residualize-handlers src modname version
-                            imports exports duplicate-handler
+                            imports (append exports replacements)
+                            duplicate-handler
                             make-namespaced-module-ref
                             make-namespaced-module-set))
     (lower
