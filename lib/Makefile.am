@@ -115,7 +115,6 @@ SOURCES = 					\
 
 GENERATED_SOURCES = 				\
   hoot/char-prelude.scm				\
-  hoot/config.scm				\
   hoot/library.scm
 
 hoot/char-prelude.scm: $(top_srcdir)/bin/generate-char-prelude.scm
@@ -129,4 +128,4 @@ hoot/library.scm: $(top_srcdir)/module/hoot/library.scm
 CLEANFILES = $(GENERATED_SOURCES)
 EXTRA_DIST = $(SOURCES)
 moddir=$(pkgdatadir)/$(PACKAGE_VERSION)/lib
-nobase_mod_DATA = $(SOURCES) $(GENERATED_SOURCES)
+nobase_mod_DATA = $(SOURCES) $(GENERATED_SOURCES) hoot/config.scm
