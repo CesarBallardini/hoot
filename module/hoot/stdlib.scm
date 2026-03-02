@@ -1,5 +1,5 @@
 ;;; Standard library for Hoot runtime
-;;; Copyright (C) 2023,2024 Igalia, S.L.
+;;; Copyright (C) 2023,2024,2026 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -1181,10 +1181,6 @@
                   (i64.const ,exponent-bits)
                   (i64.and (i64.reinterpret_f64 (local.get $x))
                            (i64.const ,exponent-bits))))))
-
-     (func $flonum->string (import "rt" "flonum_to_string")
-           (param f64)
-           (result (ref string)))
 
      (func $string-upcase (import "rt" "string_upcase")
            (param (ref string))

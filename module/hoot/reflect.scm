@@ -1,6 +1,6 @@
 ;;; WebAssembly reflection
 ;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -676,7 +676,6 @@
       ("bignum_lt" . ,<)
       ("bignum_le" . ,<=)
       ("bignum_eq" . ,=)
-      ("flonum_to_string" . ,number->string)
       ("string_upcase" . ,string-upcase)
       ("string_downcase" . ,string-downcase)
       ("make_weak_ref" . ,weak-vector)
