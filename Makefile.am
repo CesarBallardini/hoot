@@ -19,7 +19,9 @@ REFLECT_WAT = \
 reflect_wasm_DATA = $(REFLECT_WAT:%.wat=%.wasm)
 
 repldir = $(pkgdatadir)/$(VERSION)/repl
-repl_DATA = repl/repl.wasm
+repl_DATA = \
+  repl/repl.js \
+  repl/repl.wasm
 
 bin_SCRIPTS =					\
   bin/hoot
