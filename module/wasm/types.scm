@@ -1,5 +1,5 @@
 ;;; WebAssembly data types
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;; Copyright (C) 2023 Christine Lemmer-Webber <christine@spritely.institute>
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
@@ -89,6 +89,10 @@
             <rec-group>
             make-rec-group rec-group?
             rec-group-types
+
+            <host-type>
+            make-host-type host-type?
+            host-type-id
 
             <type>
             make-type type?
@@ -257,6 +261,11 @@
   (make-rec-group types)
   rec-group?
   (types rec-group-types))
+
+(define-record-type <host-type>
+  (make-host-type id)
+  host-type?
+  (id host-type-id))
 
 (define-record-type <type>
   (make-type id val)

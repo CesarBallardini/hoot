@@ -92,7 +92,8 @@
   (%make-canonicalization groups types well-known-types
                           bounds
                           any-bounds eq-bounds
-                          struct-bounds array-bounds func-bounds)
+                          struct-bounds array-bounds
+                          host-bounds func-bounds)
   canonicalization?
   (groups canonicalization-groups)
   (types canonicalization-types)
@@ -106,6 +107,8 @@
                  set-canonicalization-struct-bounds!)
   (array-bounds canonicalization-array-bounds
                 set-canonicalization-array-bounds!)
+  (host-bounds canonicalization-host-bounds
+               set-canonicalization-host-bounds!)
   (func-bounds canonicalization-func-bounds
                set-canonicalization-func-bounds!))
 
@@ -116,10 +119,11 @@
         (type-bounds #())
         (empty-bounds '(0 . 0)))
     (%make-canonicalization groups types well-known type-bounds
-                            ;; For any, eq, struct, array, and func type
-                            ;; bounds, initially this is the empty set.
+                            ;; For any, eq, struct, array, host, and
+                            ;; func type bounds, initially this is the
+                            ;; empty set.
                             empty-bounds empty-bounds empty-bounds
-                            empty-bounds empty-bounds)))
+                            empty-bounds empty-bounds empty-bounds)))
 
 (define current-canonicalization
   (make-parameter (make-canonicalization)))
@@ -160,7 +164,9 @@
                 (make-field #f mutable? (roll-value-type type))))
              fields)))
       (($ <array-type> mutable? type)
-       (make-array-type mutable? (roll-value-type type)))))
+       (make-array-type mutable? (roll-value-type type)))
+      (($ <host-type>)
+       type)))
 
   (define (roll-sub-type type)
     (match type
@@ -205,7 +211,9 @@
                 (make-field #f mutable? (unroll-value-type type))))
              fields)))
       (($ <array-type> mutable? type)
-       (make-array-type mutable? (unroll-value-type type)))))
+       (make-array-type mutable? (unroll-value-type type)))
+      (($ <host-type>)
+       type)))
 
   (define (unroll-sub-type type)
     (match type
@@ -251,7 +259,10 @@ corresponding to a canonical type index."
          (set-canonicalization-eq-bounds! canonicalization #f)
          (set-canonicalization-any-bounds! canonicalization #f))
         (($ <func-sig>)
-         (set-canonicalization-func-bounds! canonicalization #f))))
+         (set-canonicalization-func-bounds! canonicalization #f))
+        (($ <host-type>)
+         (set-canonicalization-host-bounds! canonicalization #f)
+         (set-canonicalization-any-bounds! canonicalization #f))))
     (match type
       (($ <sub-type> final? () base-type)
        (invalidate-base-type! base-type))
@@ -362,6 +373,7 @@ canonicalization, the computed bounds on that type's supertypes will be
 invalidated."
   (define struct-roots '())
   (define array-roots '())
+  (define host-roots '())
   (define func-roots '())
 
   (define types (canonical-types canonicalization))
@@ -374,7 +386,9 @@ invalidated."
         (($ <array-type>)
          (set! array-roots (cons i array-roots)))
         (($ <func-sig>)
-         (set! func-roots (cons i func-roots)))))
+         (set! func-roots (cons i func-roots)))
+        (($ <host-type>)
+         (set! host-roots (cons i host-roots)))))
     (when (< i (vector-length types))
       (match (vector-ref types i)
         (($ <sub-type> final? () base-type)
@@ -405,7 +419,9 @@ invalidated."
   (define struct-end (compute-renumbering! struct-start struct-roots))
   (define array-start struct-end)
   (define array-end (compute-renumbering! array-start array-roots))
-  (define func-start array-end)
+  (define host-start array-end)
+  (define host-end (compute-renumbering! host-start host-roots))
+  (define func-start host-end)
   (define func-end (compute-renumbering! func-start func-roots))
 
   (define (renumber-heap-type type)
@@ -435,7 +451,9 @@ invalidated."
                 (make-field id mutable? (renumber-value-type type))))
              fields)))
       (($ <array-type> mutable? type)
-       (make-array-type mutable? (renumber-value-type type)))))
+       (make-array-type mutable? (renumber-value-type type)))
+      (($ <host-type>)
+       type)))
   (define (renumber-sub-type type)
     (match type
       (($ <sub-type> final? supers type)
@@ -467,10 +485,11 @@ invalidated."
 
     (%make-canonicalization groups types (make-well-known-types)
                             subtype-bounds
-                            (cons struct-start array-end) ; any
+                            (cons struct-start host-end) ; any
                             (cons struct-start array-end) ; eq
                             (cons struct-start struct-end); struct
                             (cons array-start array-end)  ; array
+                            (cons host-start host-end)    ; host
                             (cons func-start func-end)))) ; func
 
 (define (canonical-type-bounds canonicalization heap-type)
@@ -483,4 +502,5 @@ invalidated."
     ('eq (canonicalization-eq-bounds canonicalization))
     ('struct (canonicalization-struct-bounds canonicalization))
     ('array (canonicalization-array-bounds canonicalization))
+    ('host (canonicalization-host-bounds canonicalization))
     ('func (canonicalization-func-bounds canonicalization))))
