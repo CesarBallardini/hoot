@@ -531,10 +531,14 @@ class SchemeModule {
         // This truncates; see https://tc39.es/ecma262/#sec-tobigint64.
         bignum_get_i64(n) { return n; },
 
-        bignum_add(a, b) { return BigInt(a) + BigInt(b) },
-        bignum_sub(a, b) { return BigInt(a) - BigInt(b) },
-        bignum_mul(a, b) { return BigInt(a) * BigInt(b) },
-        bignum_lsh(a, b) { return BigInt(a) << BigInt(b) },
+        bignum_add(a, b) { return a + b },
+        bignum_add_i32(a, b) { return a + BigInt(b) },
+        bignum_sub(a, b) { return a - b },
+        bignum_sub_i32(a, b) { return a - BigInt(b) },
+        bignum_mul(a, b) { return a * b },
+        bignum_mul_i32(a, b) { return a * BigInt(b) },
+        bignum_lsh(a, b) { return a << BigInt(b) },
+        bignum_lsh_i32_i64(a, b) { return BigInt(a) << BigInt(b) },
         bignum_rsh(a, b) { return BigInt(a) >> BigInt(b) },
         bignum_quo(a, b) { return BigInt(a) / BigInt(b) },
         bignum_rem(a, b) { return BigInt(a) % BigInt(b) },
@@ -563,9 +567,12 @@ class SchemeModule {
             return a;
         },
 
-        bignum_logand(a, b) { return BigInt(a) & BigInt(b); },
-        bignum_logior(a, b) { return BigInt(a) | BigInt(b); },
-        bignum_logxor(a, b) { return BigInt(a) ^ BigInt(b); },
+        bignum_logand(a, b) { return a & b; },
+        bignum_logand_i32(a, b) { return a & BigInt(b); },
+        bignum_logior(a, b) { return a | b; },
+        bignum_logior_i32(a, b) { return a | BigInt(b); },
+        bignum_logxor(a, b) { return a ^ b; },
+        bignum_logxor_i32(a, b) { return a ^ BigInt(b); },
         bignum_logcount(a) {
             let c = 0;
             // Iterate over 32-bit chunks of the BigInt until all bits
@@ -582,8 +589,14 @@ class SchemeModule {
         },
 
         bignum_lt(a, b) { return a < b; },
-        bignum_le(a, b) { return a <= b; },
+        bignum_lt_i32_big(a, b) { return a < b; },
+        bignum_lt_big_i32(a, b) { return a < b; },
+        bignum_lt_f64_big(a, b) { return a < b; },
+        bignum_lt_big_f64(a, b) { return a < b; },
+        bignum_le_big_f64(a, b) { return a <= b; },
+        bignum_le_f64_big(a, b) { return a <= b; },
         bignum_eq(a, b) { return a == b; },
+        bignum_eq_f64(a, b) { return a == b; },
 
         bignum_to_f64(n) { return Number(n); },
 

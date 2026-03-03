@@ -1,5 +1,5 @@
 ;;; WebAssembly reflection
-;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
+;;; Copyright (C) 2023, 2024, 2026 David Thompson <dave@spritely.institute>
 ;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -661,21 +661,34 @@
       ("bignum_is_u64" . ,u64?)
       ("bignum_get_i64" . ,bignum->i64)
       ("bignum_add" . ,+)
+      ("bignum_add_i32" . ,+)
       ("bignum_sub" . ,-)
+      ("bignum_sub_i32" . ,-)
       ("bignum_mul" . ,*)
+      ("bignum_mul_i32" . ,*)
       ("bignum_lsh" . ,ash)
+      ("bignum_lsh_i32_i64" . ,ash)
       ("bignum_rsh" . ,rsh)
       ("bignum_quo" . ,quotient)
       ("bignum_rem" . ,remainder)
       ("bignum_mod" . ,modulo)
       ("bignum_gcd" . ,gcd)
       ("bignum_logand" . ,logand)
+      ("bignum_logand_i32" . ,logand)
       ("bignum_logior" . ,logior)
+      ("bignum_logior_i32" . ,logior)
       ("bignum_logxor" . ,logxor)
+      ("bignum_logxor_i32" . ,logxor)
       ("bignum_logcount" . ,logcount)
       ("bignum_lt" . ,<)
-      ("bignum_le" . ,<=)
+      ("bignum_lt_big_i32" . ,<)
+      ("bignum_lt_i32_big" . ,<)
+      ("bignum_lt_big_f64" . ,<)
+      ("bignum_lt_f64_big" . ,<)
+      ("bignum_le_f64_big" . ,<=)
+      ("bignum_le_big_f64" . ,<=)
       ("bignum_eq" . ,=)
+      ("bignum_eq_f64" . ,=)
       ("string_upcase" . ,string-upcase)
       ("string_downcase" . ,string-downcase)
       ("make_weak_ref" . ,weak-vector)
