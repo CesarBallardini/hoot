@@ -1899,6 +1899,7 @@
           (hoot keywords)
           (except (hoot lists) sort)
           (prefix (only (hoot lists) sort) list:)
+          (hoot module-syntax)
           (hoot not)
           (hoot numbers)
           (hoot pairs)
@@ -1936,12 +1937,6 @@
   ;; API which we don't implement.
   (define-syntax-rule (cond-expand-provide module feature)
     (values))
-
-  (define-syntax-rule (define-module . args)
-    (syntax-error "must be the first expression in a library"))
-
-  (define-syntax-rule (use-modules . args)
-    (syntax-error "must be the first expression in a program"))
 
   ;; FIXME: @@ is unsupported, but there are modules in Guile that we
   ;; want to be able to import and expand even if they are partially

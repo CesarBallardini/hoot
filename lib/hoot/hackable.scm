@@ -21,7 +21,6 @@
 
 (library (hoot hackable)
   (export boot-module-tree
-          install-module-api!
           declare-module!
           load-module
           current-load-path
@@ -41,6 +40,7 @@
           (hoot library)
           (hoot lists)
           (hoot modules)
+          (hoot module-syntax)
           (hoot pairs)
           (hoot parameters)
           (hoot ports)
@@ -60,19 +60,6 @@
     (initialize-core-syntax! (submodule-define! root '(hoot core-syntax)))
     (initialize-primitives! (submodule-define! root '(hoot primitives)))
     root)
-
-  (define (install-module-api!)
-    (let* ((this-mod (current-module))
-           (guile-mod (resolve-module this-mod '(guile))))
-      (define (make-variable val)
-        (case-lambda
-          (() val)
-          ((new-val) (set! val new-val))))
-      (for-each (lambda (name)
-                  (module-add! guile-mod name
-                               (make-variable
-                                (module-ref this-mod name #:private? #t))))
-                '(define-module use-modules))))
 
   (define (declare-module! root modname imports def-names def-vars
                            exports)
@@ -95,36 +82,6 @@
                    (module-export! mod exported-name local-name #:replace? #t)))
                 exports)
       mod))
-
-  (define (define-module* modname ifaces exports)
-    (let ((mod (resolve-module (the-root-module) modname #:define? #t)))
-      (for-each (lambda (iface) (import-interface! mod iface)) ifaces)
-      (for-each (match-lambda
-                  ((local-name . exported-name)
-                   (module-export! mod exported-name local-name #:replace? #t)))
-                exports)
-      mod))
-
-  (define-syntax define-module
-    (lambda (stx)
-      (match (parse-guile-library stx #'() #f)
-        (($ <library> src name version trusted? duplicates exports
-                      replacements isets body)
-         (with-syntax (((name ...) (datum->syntax stx name))
-                       ((iface ...) (parse-isets/syntax stx isets))
-                       ((export ...) (datum->syntax stx exports)))
-           #'(define-module* '(name ...) (list iface ...) '(export ...)))))))
-
-  (define-syntax use-modules
-    (lambda (stx)
-      (syntax-case stx ()
-        ((use-modules import-spec ...)
-         #`(let ((mod (current-module use-modules)))
-             (for-each (lambda (iface) (import-interface! mod iface))
-                       (list #,@(parse-isets/syntax
-                                 stx
-                                 (map parse-guile-import
-                                      #'(import-spec ...))))))))))
 
   (define (load-module root exp)
     (let ((stx (if (syntax? exp) exp (datum->syntax #f exp))))

@@ -367,22 +367,12 @@ module bindings (private and exported) to be mutated at run-time."
                       (cons (make-definition 'mod-vars mod-vars-sym
                                              (make-primcall src 'list def-var))
                             bindings)))
-                (append
+                (add-module-declaration
+                 (make-statement
+                  (make-declare-library mod-var-names mod-vars-sym))
                  (if (equal? modname '(hoot hackable))
-                     (list
-                      (make-statement
-                       (make-call #f
-                                  (make-module-ref #f '(hoot hackable)
-                                                   'install-module-api!
-                                                   #t)
-                                  '())))
-                     '())
-                 (add-module-declaration
-                  (make-statement
-                   (make-declare-library mod-var-names mod-vars-sym))
-                  (if (equal? modname '(hoot hackable))
-                      (emit-deferred-module-declarations bindings)
-                      bindings))))))))))
+                     (emit-deferred-module-declarations bindings)
+                     bindings)))))))))
 
     ;; Two special modules: (hoot primitives), whose definitions aren't
     ;; actually part of the compilation unit but rather provided by
