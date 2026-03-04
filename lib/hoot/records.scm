@@ -73,9 +73,9 @@
        print-record-type)))
    (hoot-aux))
 
-  (define-syntax-rule (%make-vtable nfields field-names printer name
-                                    constructor properties parents
-                                    mutable-fields compare applicable?)
+  (define-syntax-rule (%%make-vtable nfields field-names printer name
+                                     constructor properties parents
+                                     mutable-fields compare applicable?)
     (cond-expand
      (guile-vm
       (let ()
@@ -122,6 +122,28 @@
                           (local.get $applicable?)))
        nfields printer name constructor properties parents mutable-fields
        compare applicable?))))
+  (define (make-vtable nfields field-names printer name
+                       constructor properties parents
+                       mutable-fields compare applicable?)
+    (%%make-vtable nfields field-names printer name
+                   constructor properties parents
+                   mutable-fields compare applicable?))
+  (define-syntax-rule (%make-vtable nfields field-names printer name
+                                    constructor properties parents
+                                    mutable-fields compare applicable?)
+    (cond-expand
+     ;; Since inline wasm cannot be used with (hoot eval), we instead
+     ;; take a slow path when we're building a program capable of
+     ;; using the interpreter.
+     (runtime-modules
+      (make-vtable nfields field-names printer name
+                   constructor properties parents
+                   mutable-fields compare applicable?))
+     ;; Otherwise, we can expand directly to some inline wasm.
+     (else
+      (%%make-vtable nfields field-names printer name
+                     constructor properties parents
+                     mutable-fields compare applicable?))))
   (define (%vtable-name vtable)
     (cond-expand
      (guile-vm
