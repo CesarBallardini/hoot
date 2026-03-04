@@ -47,6 +47,7 @@ SOURCES = 					\
   hoot/lists.scm				\
   hoot/match.scm				\
   hoot/modules.scm				\
+  hoot/module-syntax.scm			\
   hoot/not.scm					\
   hoot/numbers.scm				\
   hoot/pairs.scm				\
