@@ -67,6 +67,7 @@
           (only (hoot numbers) 1+ 1- = zero? most-positive-fixnum)
           (hoot pairs)
           (hoot parameters)
+          (hoot ports)
           (hoot procedures)
           (hoot records)
           (hoot strings)
@@ -77,9 +78,13 @@
           (hoot tree-il)
           (hoot values)
           (hoot vectors)
-          (only (hoot write) number->string)
-          (only (guile) object->string)
+          (only (hoot write) write number->string)
           (ice-9 match))
+
+  (define* (object->string obj #:optional (print write))
+    (let ((port (open-output-string)))
+      (print obj port)
+      (get-output-string port)))
 
   (define expansion-environment (make-parameter #f))
 
