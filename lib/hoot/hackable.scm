@@ -35,6 +35,7 @@
           (hoot eq)
           (hoot equal)
           (hoot eval)
+          (hoot features)
           (hoot file)
           (hoot interfaces)
           (hoot library)
@@ -95,9 +96,6 @@
                 exports)
       mod))
 
-  (define base-hoot-features
-    '(r7rs exact-closed ieee-float full-unicode ratios wasm hoot hoot-1.0))
-
   (define (define-module* modname ifaces exports)
     (let ((mod (resolve-module (the-root-module) modname #:define? #t)))
       (for-each (lambda (iface) (import-interface! mod iface)) ifaces)
@@ -130,7 +128,7 @@
 
   (define (load-module root exp)
     (let ((stx (if (syntax? exp) exp (datum->syntax #f exp))))
-      (match (parse-library stx #f #:features base-hoot-features)
+      (match (parse-library stx #f #:features (features))
         (($ <library> src name version trusted? duplicates exports
                       replacements isets body)
          ;; Parse isets before defining the module so that the module
