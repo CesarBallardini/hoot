@@ -1,5 +1,5 @@
 ;;; WebAssembly binary parser
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -228,48 +228,57 @@
 
 (test-wat->wasm
  #vu8(0 97 115 109 1 0 0 0 1 8 2 96 0 0 96 0 1 127 3 2 1 1 13 5 2 0 0 0 0 10
-        17 1 15 0 6 127 8 0 7 1 65 42 25 65 205 0 11 11)
+        24 1 22 0 2 127 2 64 31 127 2 0 1 0 2 1 8 0 11 11 0 11 65 42 11)
  (module
   (tag $foo)
   (tag $bar)
   (func (result i32)
-        (try (result i32)
-             (do (throw $foo))
-             (catch $bar (i32.const 42))
-             (catch_all (i32.const 77))))))
+        (block $handle-all (result i32)
+               (block $handle-bar
+                      (try_table
+                       (result i32)
+                       (catch $bar $handle-bar)
+                       (catch_all $handle-all)
+                       (throw $foo)))
+               (unreachable))
+        (i32.const 42))))
 
 (test-wat->wasm
  #vu8(0 97 115 109 1 0 0 0 1 9 2 96 1 127 0 96 0 1 127 3 2 1 1 13 3 1 0 0 10
-        26 1 24 0 6 127 6 64 65 197 0 8 0 24 0 0 7 0 65 42 106 25 65 205 0 11 11)
+        33 1 31 0 2 127 31 127 1 0 0 0 2 100 105 31 64 1 3 0 65 197 0 8 0 11 11 10 11 11
+        65 42 106 11)
  (module
   (tag $foo (param i32))
   (func (result i32)
-        (try $bloop (result i32)
-             (do (try
-                  (do (i32.const 69)
-                      (throw $foo))
-                  (delegate $bloop))
-                 (unreachable))
-             (catch $foo
-               (i32.const 42)
-               (i32.add))
-             (catch_all (i32.const 77))))))
+        (block $outer (result i32)
+               (try_table (result i32)
+                          (catch $foo $outer)
+                          (block $inner (result (ref exn))
+                                 (try_table (catch_all_ref $inner)
+                                            (i32.const 69)
+                                            (throw $foo)))
+                          (throw_ref)))
+        (i32.const 42)
+        (i32.add))))
 
 (test-wat->wasm
- #vu8(0 97 115 109 1 0 0 0 1 8 2 96 0 0 96 0 1 127 3 2 1 1 13 3 1 0 0 10 24 1
-        22 0 6 127 6 127 8 0 7 0 9 0 25 0 11 7 0 65 42 25 0 11 11)
+ #vu8(0 97 115 109 1 0 0 0 1 8 2 96 0 0 96 0 1 127 3 2 1 1 13 3 1 0 0 10
+        30 1 28 0 2 64 31 64 1 0 0 0 2 100 105 31 64 1 1 0 0 8 0 11 11 10 11 11
+        65 42 11)
  (module
   (tag $foo)
   (func (result i32)
-        (try $l1 (result i32)
-             (do (try $l2 (result i32)
-                      (do (throw $foo))
-                      (catch $foo
-                        (rethrow $l2))
-                      (catch_all (unreachable))))
-             (catch $foo
-               (i32.const 42))
-             (catch_all (unreachable))))))
+        (block
+         $l1
+         (try_table
+          (catch $foo $l1)
+          (block
+           $l2 (result (ref exn))
+           (try_table
+            (catch_ref $foo $l2)
+            (throw $foo)))
+          (throw_ref)))
+        (i32.const 42))))
 
 ;; Test name section
 (test-wat->wasm/emit-names

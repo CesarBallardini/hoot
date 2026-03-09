@@ -1,5 +1,5 @@
 ;;; WebAssembly text format parser and unparser
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
 ;;;
@@ -144,7 +144,10 @@
 
   (define (valid-heap-type? x)
     (match x
-      ((or 'func 'extern 'any 'none 'noextern 'nofunc 'eq 'struct 'array 'i31
+      ((or 'func 'nofunc
+           'extern 'noextern
+           'any 'eq 'struct 'array 'i31 'none
+           'exn 'noexn
            'string 'stringview_iter 'stringview_wtf8 'stringview_wtf16
            (? id-or-idx?))
        #t)
@@ -159,10 +162,12 @@
       (('ref ht) (make-ref-type #f (parse-heap-type ht)))
       ('funcref (make-ref-type #t 'func))
       ('externref (make-ref-type #t 'extern))
+      ('exnref (make-ref-type #t 'exn))
       ('anyref (make-ref-type #t 'any))
       ('nullref (make-ref-type #t 'none))
       ('nullexternref (make-ref-type #t 'noextern))
       ('nullfuncref (make-ref-type #t 'nofunc))
+      ('nullexnref (make-ref-type #t 'noexn))
       ('eqref (make-ref-type #t 'eq))
       ('structref (make-ref-type #t 'struct))
       ('arrayref (make-ref-type #t 'array))
@@ -381,29 +386,23 @@
             (finish test consequent '()))
            ((test ... ('then consequent ...) ('else alternate ...))
             (finish test consequent alternate)))))
-      (('try . body)
+      (('try_table . body)
        (let*-values (((label body) (parse-id body))
                      ((type body) (parse-block-type body)))
-         (define (finish body catches catch-all)
-           `(try ,@(if label `(,label) '()) ,@(unfold-type-use type)
-                 ,@body
-                 ,@(apply append catches)
-                 catch_all ,@catch-all
-                 end))
-         (match body
-           ((('do body ...) ('delegate label))
-            `(try_delegate ,@(if label `(,label) '()) ,@(unfold-type-use type)
-                           ,@body end ,label))
-           ((('do body ...))
-            (finish body '() '()))
-           ((('do body ...) (and catches ('catch _ ...)) ...)
-            (finish body catches '()))
-           ((('do body ...) (and catches ('catch _ ...)) ... ('catch_all catch-all ...))
-            (finish body catches catch-all))
-           ((('do body ...) ('catch_all catch-all ...))
-            (finish body '() catch-all)))))
+         (let lp ((catches '()) (body body))
+           (match body
+             (((and head
+                    ((or 'catch 'catch_ref 'catch_all 'catch_all_ref) . _))
+               . tail)
+              (lp (cons head catches) tail))
+             (_
+              `(try_table ,@(if label `(,label) '())
+                          ,@(unfold-type-use type)
+                          ,@(reverse catches)
+                          ,@body
+                          end))))))
       (((and tag (or 'br 'br_if 'call 'local.get 'local.set 'local.tee
-                     'global.get 'global.set 'throw 'rethrow))
+                     'global.get 'global.set 'throw))
         idx
         . args)
        `(,@args ,tag ,idx))
@@ -535,36 +534,22 @@
             (unless (eq? block-kind 'then)
               (error "unexpected 'else'"))
             (values (reverse out) (cons 'else in)))
-           ('try
+           ('try_table
             (let*-values (((label in) (parse-id in))
-                          ((type in) (parse-block-type in))
-                          ((body in) (parse-block in 'do)))
+                          ((type in) (parse-block-type in)))
               (let loop ((in in) (catches '()))
                 (match in
-                  (('catch tag . in)
-                   (let-values (((catch in) (parse-block in 'catch)))
-                     (loop in (cons (cons tag catch) catches))))
-                  (('catch_all . in)
-                   (let-values (((catch-all in) (parse-block in 'catch_all)))
+                  (((and catch (or ('catch (? id-or-idx?) (? id-or-idx?))
+                                   ('catch_ref (? id-or-idx?) (? id-or-idx?))
+                                   ('catch_all (? id-or-idx?))
+                                   ('catch_all_ref (? id-or-idx?))))
+                    . in)
+                   (loop in (cons catch catches)))
+                  (_
+                   (let-values (((body in) (parse-block in inst)))
                      (lp/block label in
-                               `(,inst ,label ,type ,body
-                                       ,(reverse catches)
-                                       ,catch-all))))))))
-           ('try_delegate
-            (let*-values (((label in) (parse-id in))
-                          ((type in) (parse-block-type in))
-                          ((body in) (parse-block in 'do)))
-              (match in
-                (((? id-or-idx? id) . in)
-                 (lp/block label in `(,inst ,label ,type ,body ,id))))))
-           ('catch
-             (unless (memq block-kind '(do catch))
-               (error "unexpected 'catch'"))
-             (values (reverse out) (cons 'catch in)))
-           ('catch_all
-             (unless (memq block-kind '(do catch))
-               (error "unexpected 'catch_all'"))
-             (values (reverse out) (cons 'catch_all in)))
+                               `(,inst ,label ,type ,(reverse catches)
+                                       ,body))))))))
            ('end
             (when (eq? block-kind 'body)
               (error "unexpected 'end'"))
@@ -575,7 +560,7 @@
                (lp/inst in `(,inst ,id)))))
            ((or 'br 'br_if
                 'call 'local.get 'local.set 'local.tee 'global.get
-                'global.set 'throw 'rethrow)
+                'global.set 'throw)
             (let-values (((idx in) (parse-id-or-idx in)))
               (unless idx (error "missing idx" inst in))
               (lp/inst in `(,inst ,idx))))
@@ -997,18 +982,11 @@
           `(,op ,@(if label `(,label) '())
                 ,@(block-type-repr bt)
                 ,@(instrs-repr body)))
-         (('try label bt body catches catch-all)
-          `(try ,@(if label `(,label) '())
-                ,@(block-type-repr bt)
-                ,@(if (null? catches)
-                      '()
-                      (map (match-lambda
-                             ((tag body ...)
-                              `(catch ,tag ,@(instrs-repr body))))
-                           catches))
-                ,@(if (null? catch-all)
-                      '()
-                      `(catch_all ,@(instrs-repr catch-all)))))
+         (('try_table label bt catches body)
+          `(try_table ,@(if label `(,label) '())
+                      ,@(block-type-repr bt)
+                      ,@catches
+                      ,@(instrs-repr body)))
          (_ instr)))
      (define (instrs-repr instrs)
        (map instr-repr instrs))

@@ -1,5 +1,5 @@
 ;;; WebAssembly resolver
-;;; Copyright (C) 2023, 2025 Igalia, S.L.
+;;; Copyright (C) 2023, 2025, 2026 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
@@ -214,14 +214,7 @@
             (adjoin-type-uses-from-body
              alternate
              (adjoin-type-use-for-block-type type types))))
-          (('try label type body ((tag . catches) ...) catch-all)
-           (fold1 adjoin-type-uses-from-body (cons body catches)
-                  (adjoin-type-use-for-block-type
-                   type
-                   (if catch-all
-                       (adjoin-type-uses-from-body catch-all types)
-                       types))))
-          (('try_delegate label type body handler)
+          (('try_table label type catches body)
            (adjoin-type-uses-from-body
             body
             (adjoin-type-use-for-block-type type types)))
@@ -313,8 +306,10 @@
 
      (define (resolve-heap-type ht)
        (match ht
-         ((or 'func 'extern
-              'any 'eq 'i31 'noextern 'nofunc 'struct 'array 'none
+         ((or 'func 'nofunc
+              'extern 'noextern
+              'any 'eq 'i31 'struct 'array 'none
+              'exn 'noexn
               'string 'stringview_wtf8 'stringview_wtf16 'stringview_iter)
           ht)
          (_ (resolve-type ht))))
@@ -322,9 +317,10 @@
      (define (resolve-val-type vt)
        (match vt
          ((or 'i32 'i64 'f32 'f64 'v128
-              'funcref 'externref 'anyref 'eqref 'i31ref
-              'nullexternref 'nullfuncref
-              'structref 'arrayref 'nullref
+              'funcref 'nullfuncref
+              'externref 'nullexternref
+              'anyref 'eqref 'i31ref 'structref 'arrayref 'nullref
+              'exnref 'nullexnref
               'stringref
               'stringview_wtf8ref 'stringview_wtf16ref 'stringview_iterref)
           vt)
@@ -434,23 +430,22 @@
                  `(if ,label ,(resolve-block-type type)
                       ,(resolve* consequent labels)
                       ,(resolve* alternate labels))))
-              (('try label type body catches catch-all)
+              (('try_table label type catches body)
                (let ((labels (cons label labels)))
-                 `(try ,label ,(resolve-block-type type)
-                       ,(resolve* body labels)
-                       ,(map (match-lambda
-                               ((tag . body)
-                                (cons (resolve-tag tag)
-                                      (resolve* body labels))))
-                             catches)
-                       ,(resolve* catch-all labels))))
-              (('try_delegate label type body handler)
-               (let ((labels (cons label labels)))
-                 `(try_delegate ,label ,(resolve-block-type type)
-                                ,(resolve* body labels)
-                                ,(resolve-label handler))))
+                 `(try_table ,label ,(resolve-block-type type)
+                             ,(map (match-lambda
+                                     (((and catch-one (or 'catch 'catch_ref))
+                                       tag label)
+                                      `(,catch-one ,(resolve-tag tag)
+                                                   ,(resolve-label label)))
+                                     (((and catch-all
+                                            (or 'catch_all 'catch_all_ref))
+                                       label)
+                                      `(,catch-all ,(resolve-label label))))
+                                   catches)
+                             ,(resolve* body labels))))
               (('throw tag) `(,op ,(resolve-tag tag)))
-              (((or 'br 'br_if 'rethrow) label)
+              (((or 'br 'br_if) label)
                `(,op ,(resolve-label label)))
               (('br_table targets default)
                `(br_table ,(map resolve-label targets) ,(resolve-label default)))

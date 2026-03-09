@@ -1,5 +1,5 @@
 ;;; Replace indices with symbolic identifiers
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -272,22 +272,22 @@
                `(if ,label ,(visit-block-type type)
                     ,(visit-expr consequent labels)
                     ,(visit-expr alternate labels))))
-            (('try label type body catches catch-all)
+            (('try_table label type catches body)
              (let ((labels (cons label labels)))
-               `(try ,label ,(visit-block-type type)
-                     ,(visit-expr body labels)
-                     ,(map (lambda (body)
-                             (visit-expr body labels))
-                           catches)
-                     ,(and catch-all
-                           (visit-expr catch-all labels)))))
-            (('try_delegate label type body handler)
-             (let ((labels (cons label labels)))
-               `(try_delegate ,label ,(visit-block-type type)
-                              ,(visit-expr body labels)
-                              ,(label-name handler))))
+               `(try_table ,label ,(visit-block-type type)
+                           ,(map (match-lambda
+                                   (((and catch-one (or 'catch 'catch_ref))
+                                     tag label)
+                                    `(,catch-one ,(tag-name tag)
+                                                 ,(label-name label)))
+                                   (((and catch-all
+                                          (or 'catch_all 'catch_all_ref))
+                                     label)
+                                    `(,catch-all ,(label-name label))))
+                                 catches)
+                           ,(visit-expr body labels))))
             (((and inst 'throw) tag) `(,inst ,(tag-name tag)))
-            (((and inst (or 'br 'br_if 'rethrow)) label)
+            (((and inst (or 'br 'br_if)) label)
              `(,inst ,(label-name label)))
             (('br_table targets default)
              `(br_table ,(map label-name targets) ,(label-name default)))

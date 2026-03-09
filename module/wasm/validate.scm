@@ -30,6 +30,7 @@
   #:use-module (srfi srfi-9 gnu)
   #:use-module (wasm parse)
   #:use-module (wasm stack)
+  #:use-module (wasm subtyping)
   #:use-module (wasm canonical-types)
   #:use-module (wasm types)
   #:export (validate-wasm
@@ -211,6 +212,45 @@
        (for-each (lambda (init)
                    (validate-const type init))
                  inits))))
+  (define (validate-catch ctx catch)
+    (define (tag-params tag-idx)
+      (check-tag tag-idx)
+      (match (lookup-tag tag-idx)
+        (($ <tag-type>
+            _ ($ <type-use>
+                 _ ($ <func-sig>
+                      (($ <param> _ params) ...)
+                      ())))
+         params)
+        (type
+         (validation-error "invalid tag type" type))))
+    (define (extract-throw-args-and-target catch)
+      (match catch
+        (('catch tag label)
+         (values (tag-params tag) label))
+        (('catch_ref tag label)
+         (values (append (tag-params tag)
+                         (list (make-ref-type #f 'exn)))
+                 label))
+        (('catch_all label)
+         (values '() label))
+        (('catch_all_ref label)
+         (values (list (make-ref-type #f 'exn)) label))))
+
+    (call-with-values (lambda () (extract-throw-args-and-target catch))
+      (lambda (throw-args target)
+        (define block-type
+          (match (false-if-exception (lookup-block ctx target))
+            (#f (validation-error "failed to find catch block" target))
+            (block
+             (block-branch-arg-types block))))
+
+        (unless (and (= (length block-type) (length throw-args))
+                     (every (lambda (t1 t2)
+                              (val-type<=? t1 t2 canonicalization))
+                            throw-args block-type))
+          (validation-error "catch handler has incompatible type"
+                            target block-type throw-args)))))
   (define (validate-func func)
     (match func
       (($ <func> _ ($ <type-use> _ type) _ body)
@@ -247,36 +287,11 @@
                (validate-branch (push-block* ctx 'block bt) body))
               (('loop _ (= lookup-block-type bt) body)
                (validate-branch (push-block* ctx 'loop bt) body))
-              (('try _ (= lookup-block-type bt) body catches catch-all)
-               (match bt
-                 (($ <func-sig> _ try-results)
-                  (validate-branch (push-block* ctx 'try bt) body)
-                  (for-each (match-lambda
-                              ((tag-idx . body)
-                               (check-tag tag-idx)
-                               (match (lookup-tag tag-idx)
-                                 (($ <tag-type>
-                                     _ ($ <type-use>
-                                          _ ($ <func-sig>
-                                               (($ <param> _ params) ...)
-                                               ())))
-                                  (let ((ctx (push-block ctx #f 'catch
-                                                         params
-                                                         try-results)))
-                                    (validate-branch ctx body)))
-                                 (type
-                                  (validation-error "invalid tag type" type)))))
-                            catches)
-                  (validate-branch (push-block ctx #f 'catch '() try-results)
-                                   catch-all))))
-              (('try_delegate _ (= lookup-block-type bt) body label)
-               (validate-branch (push-block* ctx 'try bt) body))
+              (('try_table _ (= lookup-block-type bt) catches body)
+               (for-each (lambda (catch) (validate-catch ctx catch))
+                         catches)
+               (validate-branch (push-block* ctx 'try_table bt) body))
               (('throw idx) (check-tag idx))
-              (('rethrow idx)
-               (match (lookup-block ctx idx)
-                 (($ <block> _ 'catch) #t)
-                 (($ <block> _ type)
-                  (validation-error "rethrow of a non-catch block" idx type))))
               (('i32.const x) (assert-s32 x))
               (('i64.const x) (assert-s64 x))
               (('f32.const x) (assert-f32 x))

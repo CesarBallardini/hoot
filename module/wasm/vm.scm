@@ -617,6 +617,7 @@ given WebAssembly value type."
        (match ht
          ('i31 (s31? x))
          ('extern #t)
+         ('exn (wasm-exception? x))
          ((or 'eq 'any) (or (s31? x) (wasm-struct? x) (wasm-array? x)))
          ('func (wasm-func? x))
          ('struct (wasm-struct? x))
@@ -824,7 +825,7 @@ given WebAssembly value type."
                   (let ((tail-cont #f))
                     (call-with-block
                      (lambda (tag)
-                       (execute* body base-path instance stack (list tag) locals '()))
+                       (execute* body base-path instance stack (list tag) locals))
                      (lambda (k)
                        (set! tail-cont k)))
                     (if tail-cont
@@ -833,7 +834,7 @@ given WebAssembly value type."
               (make-wasm-func wasm-proc ht)))))
        (define (exec-init base-path init)
          (let ((stack (make-wasm-stack)))
-           (execute* init (reverse base-path) instance stack '() #() '())
+           (execute* init (reverse base-path) instance stack '() #())
            (stack-pop! stack)))
        ;; Process imports.
        (let loop ((wasm-imports wasm-imports)
@@ -1024,7 +1025,7 @@ given WebAssembly value type."
 (define current-instruction-listener
   (make-parameter (lambda (instr path instance stack blocks locals) #t)))
 
-(define (execute instr path instance stack blocks locals exns)
+(define (execute instr path instance stack blocks locals)
   (define (runtime-error msg . irritants)
     (let ((path* (reverse path)))
       (raise-exception
@@ -1068,15 +1069,10 @@ given WebAssembly value type."
   (define (return) (return* #f))
   (define (return-call f) (return* (lambda () (call* f))))
   (define (branch l) (abort-to-prompt (list-ref blocks l) #f))
-  (define* (block path body branch #:optional exn)
+  (define* (block path body branch)
     (call-with-block
      (lambda (block)
-       (execute* body path instance stack (cons block blocks) locals
-                 ;; For 'catch' blocks, we associate the block with an
-                 ;; exception in order to support 'rethrow'.
-                 (if exn
-                     (cons (cons block exn) exns)
-                     exns)))
+       (execute* body path instance stack (cons block blocks) locals))
      (lambda (thunk)
        (when (procedure? thunk)
          (thunk))
@@ -1285,36 +1281,33 @@ given WebAssembly value type."
      (let ((i (s32->u32 (pop))))
        (branch (if (< i (length l*)) (list-ref l* i) l))))
     ;; Exceptions:
-    (('try _ _ body catches catch-all)
+    (('try_table _ _ catches body)
      (define (handler exn)
        (let ((tag (wasm-exception-tag exn)))
-         (push-all (wasm-exception-args exn))
+         (define (push-args-and-branch push-ref? label)
+           (push-all (wasm-exception-args exn))
+           (when push-ref?
+             (push exn))
+           (branch label))
          ;; Look for a matching catch block.
-         (let loop ((catches catches) (i 1))
+         (let loop ((catches catches))
            (match catches
-             (()
-              ;; No catch for tag, run catch-all, if present, or
-              ;; rethrow.
-              (if (null? catch-all)
-                  (raise-exception exn)
-                  (block (cons i path) catch-all end exn)))
-             (((tag-idx . body) . rest)
-              (if (eq? (tag-ref tag-idx) (wasm-exception-tag exn))
-                  (block (cons i path) body end exn)
-                  (loop rest (+ i 1))))))))
+             (() (raise-exception exn))
+             ((('catch (= tag-ref tag) label) . catches)
+              (if (eq? tag (wasm-exception-tag exn))
+                  (push-args-and-branch #f label)
+                  (loop catches)))
+             ((('catch_ref (= tag-ref tag) label) . catches)
+              (if (eq? tag (wasm-exception-tag exn))
+                  (push-args-and-branch #t label)
+                  (loop catches)))
+             ((('catch_all label) . catches)
+              (push-args-and-branch #f label))
+             ((('catch_all_ref label) . catches)
+              (push-args-and-branch #t label))))))
      (with-exception-handler handler
        (lambda ()
-         (block (cons 0 path) body end))
-       #:unwind? #t
-       #:unwind-for-type &wasm-exception))
-    (('try_delegate _ _ body l)
-     (define (handler exn)
-       (abort-to-prompt (list-ref blocks l)
-                        (lambda ()
-                          (raise-exception exn))))
-     (with-exception-handler handler
-       (lambda ()
-         (block (cons 0 path) body end))
+         (block path body end))
        #:unwind? #t
        #:unwind-for-type &wasm-exception))
     (('throw tag-idx)
@@ -1322,8 +1315,8 @@ given WebAssembly value type."
             (nargs (length (func-sig-params (wasm-tag-type tag)))))
        (raise-exception
         (make-wasm-exception tag (pop-n nargs)))))
-    (('rethrow l)
-     (raise-exception (assq-ref exns (list-ref blocks l))))
+    (('throw_ref)
+     (raise-exception (pop)))
     ;; Parametric:
     (('drop) (pop))
     (('select)
@@ -1640,10 +1633,10 @@ given WebAssembly value type."
      (lets (iter k) (push (wasm-string-iterator-advance! iter k))))
     (_ (runtime-error "unimplemented" instr))))
 
-(define (execute* instrs path instance stack blocks locals exns)
+(define (execute* instrs path instance stack blocks locals)
   (let loop ((instrs instrs) (i 0))
     (match instrs
       (() 'end)
       ((instr . rest)
-       (execute instr (cons i path) instance stack blocks locals exns)
+       (execute instr (cons i path) instance stack blocks locals)
        (loop rest (+ i 1))))))

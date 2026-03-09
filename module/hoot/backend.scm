@@ -1,5 +1,5 @@
 ;;; WebAssembly compiler
-;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025, 2026 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
@@ -829,12 +829,8 @@
                  (('if label type consequent alternate)
                   `((if ,label ,type
                         ,(rename-expr consequent) ,(rename-expr alternate))))
-                 (('try label type body catches catch-all)
-                  `((try ,label ,type ,(rename-expr body)
-                         ,(map rename-expr catches)
-                         ,(and catch-all (rename-expr catch-all)))))
-                 (('try_delegate label type body handler)
-                  `((try_delegate ,label ,type ,(rename-expr body) ,handler)))
+                 (('try_table label type catches body)
+                  `((try_table ,label ,type ,catches ,(rename-expr body))))
                  (('local.get id)
                   (or (assq-ref named-locals id)
                       (begin
@@ -2682,11 +2678,7 @@
             (('if label type consequent alternate)
              (visit-expr consequent)
              (visit-expr alternate))
-            (('try label type body catches catch-all)
-             (visit-expr body)
-             (for-each visit-expr catches)
-             (when catch-all (visit-expr catch-all)))
-            (('try_delegate label type body handler)
+            (('try_table label type catches body)
              (visit-expr body))
             (((or 'local.set 'local.tee) label)
              (let ((type (type-for-named-temporary label)))

@@ -1,5 +1,5 @@
 ;;; WebAssembly assembler
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -126,20 +126,6 @@
         (($ <type-use> _ ($ <func-sig> (($ <param> _ params) ...) results))
          (%visit-block kind label params results body ctx))))
 
-    (define (visit-catch tag-id try-label try-type body ctx)
-      (match (lookup-tag ctx tag-id)
-        (($ <tag-type>
-            _ ($ <type-use> _ ($ <func-sig> (($ <param> _ tag-params)) ())))
-         (match try-type
-           (($ <type-use> _ ($ <func-sig> try-params try-results))
-            (%visit-block 'catch try-label tag-params try-results body
-                          ctx))))))
-
-    (define (visit-catch-all try-label try-type body ctx)
-      (match try-type
-        (($ <type-use> _ ($ <func-sig> try-params try-results))
-         (%visit-block 'catch-all try-label '() try-results body ctx))))
-
     (define (visit-inst inst ctx stack)
       (define stack-effect (compute-stack-effect ctx inst))
       (define effect (compute-effect inst))
@@ -176,20 +162,9 @@
                     `(if ,label ,type
                          ,(visit-block 'if label type consequent ctx)
                          ,(visit-block 'if label type alternate ctx)))
-                   (('try label type body catches catch-all)
-                    `(try ,label ,type
-                          ,(visit-block 'try label type body ctx)
-                          ,(map
-                            (match-lambda
-                              ((tag-id . body)
-                               (visit-catch tag-id label type body ctx)))
-                            catches)
-                          ,(and catch-all
-                                (visit-catch-all label type body ctx))))
-                   (('try_delegate label type body handler)
-                    `(try_delegate ,label ,type
-                                   ,(visit-block 'try label type body ctx)
-                                   ,handler))
+                   (('try_table label type catches body)
+                    `(try_table ,label ,type ,catches
+                                ,(visit-block 'try_table label type body ctx)))
                    (_ inst))))
               (make-packet code uses defs effect))))
          (values packet ctx* stack*))))
@@ -223,15 +198,8 @@
          `(if ,label ,type
               ,(lower-body consequent)
               ,(lower-body alternate)))
-        (('try label type body catches catch-all)
-         `(try ,label ,type
-               ,(lower-body body)
-               ,(map lower-body catches)
-               ,(and=> catch-all lower-body)))
-        (('try_delegate label type body handler)
-         `(try_delegate ,label ,type
-                        ,(lower-body body)
-                        ,handler))
+        (('try_table label type catches body)
+         `(try_table ,label ,type ,catches ,(lower-body body)))
         (inst inst)))
 
     (define (lower-body packets)

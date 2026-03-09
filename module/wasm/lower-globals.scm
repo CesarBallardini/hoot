@@ -191,15 +191,9 @@
                   (('if label type consequent alternate)
                    `(if ,label ,type ,(rewrite-global-get-in-expr consequent)
                         ,(rewrite-global-get-in-expr alternate)))
-                  (('try label type body catches catch-all)
-                   `(try ,label ,type
-                         ,(rewrite-global-get-in-expr body)
-                         ,(map rewrite-global-get-in-expr catches)
-                         ,(and=> catch-all rewrite-global-get-in-expr)))
-                  (('try_delegate label type body handler)
-                   `(try_delegate ,label ,type
-                                  ,(rewrite-global-get-in-expr body)
-                                  ,handler))
+                  (('try_table label type catches body)
+                   `(try_table ,label ,type ,catches
+                               ,(rewrite-global-get-in-expr body)))
                   (_ inst))
                 (rewrite-global-get-in-expr expr)))))
 

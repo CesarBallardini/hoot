@@ -1,5 +1,5 @@
 ;;; WebAssembly linker
-;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -124,11 +124,7 @@
         (('if label type consequent alternate)
          (visit* consequent)
          (visit* alternate))
-        (('try label type body ((tag . catch) ...) catch-all)
-         (visit* body)
-         (for-each visit* catch)
-         (when catch-all (visit* catch-all)))
-        (('try_delegate label type body handler)
+        (('try_table label type catches body)
          (visit* body))
         (_ (values))))
     (visit* body))
@@ -140,7 +136,8 @@
 
      (define (visit-heap-type! type)
        (match type
-         ((or 'func 'extern 'any 'eq 'i31 'noextern 'nofunc 'struct 'array 'none
+         ((or 'func 'extern 'any 'eq 'i31 'struct 'array 'exn
+              'nofunc 'noextern 'none 'noexn
               'string 'stringview_wtf8 'stringview_wtf16 'stringview_iter)
           (values))
          (_
@@ -148,10 +145,9 @@
      (define (visit-val-type! type)
        (match type
          ((or 'i32 'i64 'f32 'f64 'v128
-              'funcref 'externref 'anyref 'eqref 'i31ref
-              'nullexternref 'nullfuncref
+              'funcref 'externref 'anyref 'eqref 'i31ref 'exnref
               'structref 'arrayref
-              'nullref
+              'nullexternref 'nullfuncref 'nullref 'nullexnref
               'stringref
               'stringview_wtf8ref 'stringview_wtf16ref 'stringview_iterref)
           (values))
@@ -220,13 +216,18 @@
        (for-each-instruction
         (lambda (inst)
           (match-inst inst
-            (((or 'block 'loop 'if 'try_delegate) label type . _)
+            (((or 'block 'loop 'if) label type . _)
              (when type
                (visit-type-use! type)))
-            (('try label type body ((tags . _) ...) _)
+            (('try_table label type catches body)
              (when type
                (visit-type-use! type))
-             (for-each link-tag! tags))
+             (for-each (match-lambda
+                         (((or 'catch 'catch_ref) tag label)
+                          (link-tag! tag))
+                         (((or 'catch_all 'catch_all_ref) label)
+                          (values)))
+                       catches))
             (('throw tag)
              (link-tag! tag))
             (((or 'call 'return_call 'ref.func) label)

@@ -1,5 +1,5 @@
 ;;; WebAssembly inline assembly
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -46,11 +46,7 @@
         (('if label type consequent alternate)
          (and (effect-free-expr? consequent)
               (effect-free-expr? alternate)))
-        (('try label type body catches catch-all)
-         (and (effect-free-expr? body)
-              (and-map effect-free-expr? catches)
-              (or (not catch-all) (effect-free-expr? catch-all))))
-        (('try_delegate label type body handler)
+        (('try_table label type catches body)
          (effect-free-expr? body))
         ((op . args)
          (case op

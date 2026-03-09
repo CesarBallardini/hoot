@@ -55,7 +55,7 @@ subtype of the second."
      (match ht2
        ((or 'eq 'any) #t)
        (_ #f)))
-    ((or 'any 'extern 'func)
+    ((or 'any 'extern 'func 'exn)
      #f)
     ((? exact-integer?)
      (match (canonical-type-ref canonicalization ht1)
@@ -69,7 +69,9 @@ subtype of the second."
     ('noextern
      (and (not (eq? ht1 ht2)) (heap-type<=? ht2 'extern canonicalization)))
     ('none
-     (and (not (eq? ht1 ht2)) (heap-type<=? ht2 'any canonicalization)))))
+     (and (not (eq? ht1 ht2)) (heap-type<=? ht2 'any canonicalization)))
+    ('noexn
+     (and (not (eq? ht1 ht2)) (heap-type<=? ht2 'exn canonicalization)))))
 
 (define* (heap-type<=? ht1 ht2 canonicalization)
   "Given two heap types (either as symbols like @code{any}, @code{eq}, and
@@ -84,6 +86,7 @@ and so on or as @code{<ref-type>} instances), return true if the first
 is a subtype of the second."
   (define (unabbreviate type)
     (match type
+      ('nullexnref 'noexn)
       ('nullfuncref 'nofunc)
       ('nullexternref 'noextern)
       ('nullref 'none)
@@ -94,6 +97,7 @@ is a subtype of the second."
       ('i31ref 'i31)
       ('structref 'struct)
       ('arrayref 'array)
+      ('exnref 'exn)
       ('stringref 'string)
       ('stringview_wtf8ref 'stringview_wtf8)
       ('stringview_wtf16ref 'stringview_wtf16)

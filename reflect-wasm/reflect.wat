@@ -403,50 +403,51 @@
         (param $arg2 (ref eq))
         (param $func (ref $kvarargs))
         (local $begin-ret-sp i32)
+        (local $exn (ref null exn))
         ;; Make a note of the height of the return stack.  We'll use
         ;; this to determine if a 'catch' is in the right context to
         ;; perform the trampoline.
         (local.set $begin-ret-sp (global.get $ret-sp))
         (call $push-default-prompt)
         (loop $loop
-              (try $handler
-                   (do (call_ref $kvarargs
-                                 (local.get $nargs)
-                                 (local.get $arg0)
-                                 (local.get $arg1)
-                                 (local.get $arg2)
-                                 (local.get $func)))
-                   (catch $trampoline-tag
-                     ;; The number of return continuations pushed by
-                     ;; the thrower is on top of the stack at this
-                     ;; point, hence the single additional operand
-                     ;; below.
-                     (i32.add (local.get $begin-ret-sp))
-                     ;; It's possible that we are in a nested 'try'
-                     ;; block due to re-entrance into the Hoot ABI.
-                     ;; The correct 'catch' block is determined by
-                     ;; comparing the height of the return stack upon
-                     ;; entry to the current height of the return
-                     ;; stack. If the height upon entry is greater,
-                     ;; then we must rethrow in search of the proper
-                     ;; handler.
-                     (if (param i32 (ref eq) (ref eq) (ref eq) (ref $kvarargs))
-                         (i32.gt_s (global.get $ret-sp))
-                         (then
-                          (rethrow $handler))
-                         (else
-                          ;; The 'throw' to the $trampoline-tag tag
-                          ;; pushed a procedure call onto the stack
-                          ;; that resumes the continuation.
-                          ;; Reconfigure our locals and iterate to
-                          ;; call it in the context of a new exception
-                          ;; handler.
-                          (local.set $func)
-                          (local.set $arg2)
-                          (local.set $arg1)
-                          (local.set $arg0)
-                          (local.set $nargs)
-                          (br $loop)))))))
+          (block
+           $handle-exn
+           (result i32 (ref eq) (ref eq) (ref eq) (ref $kvarargs)
+                   i32 (ref null exn))
+           (try_table
+            (catch_ref $trampoline-tag $handle-exn)
+            (call_ref $kvarargs
+                      (local.get $nargs)
+                      (local.get $arg0)
+                      (local.get $arg1)
+                      (local.get $arg2)
+                      (local.get $func)))
+           (return))
+          ;; Store the exception, in case we need to rethrow.
+          (local.set $exn)
+          ;; The number of return continuations pushed by the thrower is
+          ;; on top of the stack at this point, hence the single
+          ;; additional operand below.
+          (i32.add (local.get $begin-ret-sp))
+          ;; It's possible that we are in a nested 'try' block due to
+          ;; re-entrance into the Hoot ABI.  The correct 'catch' block
+          ;; is determined by comparing the height of the return stack
+          ;; upon entry to the current height of the return stack.  If
+          ;; the height upon entry is greater, then we must rethrow in
+          ;; search of the proper handler.
+          (if (i32.gt_s (global.get $ret-sp))
+              (then (throw_ref (local.get $exn)))
+              (else (local.set $exn (ref.null exn))))
+          ;; The 'throw' to the $trampoline-tag tag pushed a procedure
+          ;; call onto the stack that resumes the continuation.
+          ;; Reconfigure our locals and iterate to call it in the
+          ;; context of a new exception handler.
+          (local.set $func)
+          (local.set $arg2)
+          (local.set $arg1)
+          (local.set $arg0)
+          (local.set $nargs)
+          (br $loop)))
 
   (func $call (export "call")
         (param $proc (ref $proc)) (param $args (ref $vector))

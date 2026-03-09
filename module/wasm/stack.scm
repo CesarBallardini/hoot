@@ -127,7 +127,7 @@
   (make-block id type branch-arg-types result-types parent)
   block?
   (id block-id)
-  (type block-type) ; 'block', 'loop', 'try', 'catch', etc.
+  (type block-type) ; 'block', 'loop', 'try_table', 'catch', etc.
   ;; If you jump to this block's label, what types do you pass?  Usually
   ;; the block results, but for loops it's the loop parameters.
   (branch-arg-types block-branch-arg-types)
@@ -447,7 +447,7 @@
        ('unreachable (-> '() #f))
        ('nop (-> '() '()))
 
-       ((or 'block 'loop 'try 'try_delegate)
+       ((or 'block 'loop 'try_table)
         (match args
           ((label type . _)
            (block-stack-effect type))))
@@ -465,8 +465,8 @@
                   _ ($ <type-use>
                        _ ($ <func-sig> (($ <param> _ type) ...))))))
            (-> type #f))))
-       ('rethrow
-        (-> '() #f))
+       ('throw_ref
+        (-> (list (peek ctx)) #f))
        ('br
         (match args
           ((target)

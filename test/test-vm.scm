@@ -1,5 +1,5 @@
 ;;; WebAssembly virtual machine
-;;; Copyright (C) 2023, 2024 David Thompson <dave@spritely.institute>
+;;; Copyright (C) 2023, 2024, 2026 David Thompson <dave@spritely.institute>
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -37,7 +37,10 @@
 
 (define (run-v8 read args)
   (let* ((port (apply open-pipe* OPEN_READ
-                      (v8) "--experimental-wasm-stringref" args))
+                      (v8)
+                      "--experimental-wasm-stringref"
+                      "--experimental-wasm-exnref"
+                      args))
          (result (string-trim-both (get-string-all port))))
     (if (zero? (close-pipe port))
         (call-with-input-string result read)
@@ -2169,50 +2172,61 @@
                                                 (("square" . ,square)))))))
     ((wasm-instance-export-ref inst-b "main") 4)))
 
-(test-vm "try"
+(test-vm "try_catch"
          111
          '(module
            (tag $foo (param i32))
            (func (export "main") (result i32)
-                 (try (result i32)
-                      (do (i32.const 42)
-                          (throw $foo))
-                      (catch $foo
-                        (i32.const 69)
-                        (i32.add))
-                      (catch_all
-                       (unreachable))))))
+                 (block $handle-foo (result i32)
+                        (block $handle-all
+                               (try_table (catch $foo $handle-foo)
+                                          (catch_all $handle-all)
+                                          (i32.const 42)
+                                          (throw $foo)))
+                        (unreachable))
+                 (i32.const 69)
+                 (i32.add))))
 
-(test-vm "try_delegate"
+(test-vm "try_catch_other"
          111
          '(module
            (tag $foo (param i32))
+           (tag $bar (param i32))
            (func (export "main") (result i32)
-                 (try $bloop (result i32)
-                      (do (try
-                           (do (i32.const 69)
-                               (throw $foo))
-                           (delegate $bloop))
-                          (unreachable))
-                      (catch $foo
-                        (i32.const 42)
-                        (i32.add))
-                      (catch_all (i32.const 77))))))
+                 (block $handle-foo (result i32)
+                        (block $handle-bar (result i32)
+                               (block $handle-all
+                                      (try_table (catch $bar $handle-bar)
+                                                 (catch $foo $handle-foo)
+                                                 (catch_all $handle-all)
+                                                 (i32.const 42)
+                                                 (throw $foo)))
+                               (unreachable))
+                        (unreachable))
+                 (i32.const 69)
+                 (i32.add))))
 
-(test-vm "rethrow"
-         42
+(test-vm "try_catch_all_ref_rethrow"
+         111
          '(module
-           (tag $foo)
+           (tag $foo (param i32))
+           (tag $bar (param i32))
            (func (export "main") (result i32)
-                 (try $l1 (result i32)
-                      (do (try $l2 (result i32)
-                               (do (throw $foo))
-                               (catch $foo
-                                 (rethrow $l2))
-                               (catch_all (unreachable))))
-                      (catch $foo
-                        (i32.const 42))
-                      (catch_all (unreachable))))))
+                 (block $handle-foo (result i32)
+                        (block $handle-bar (result i32)
+                               (try_table
+                                (catch $foo $handle-foo)
+                                (block $handle-all (result (ref null exn))
+                                       (try_table (catch $bar $handle-bar)
+                                                  (catch_all_ref $handle-all)
+                                                  (i32.const 42)
+                                                  (throw $foo))
+                                       (unreachable))
+                                (throw_ref))
+                               (unreachable))
+                        (unreachable))
+                 (i32.const 69)
+                 (i32.add))))
 
 (test-equal "throw across instances"
   111
@@ -2224,13 +2238,13 @@
                   (tag $err (import "other" "err") (param i32))
                   (func $foo (import "other" "foo") (param i32))
                   (func (export "main") (param $x i32) (result i32)
-                        (try (result i32)
-                         (do (call $foo (local.get $x))
-                             (unreachable))
-                         (catch $err
-                           (i32.const 69)
-                           (i32.add))
-                         (catch_all (unreachable))))))
+                        (block $err (result i32)
+                               (try_table
+                                (catch $err $err)
+                                (call $foo (local.get $x)))
+                               (unreachable))
+                        (i32.const 69)
+                        (i32.add))))
          (wasm-a (wat->wasm* wat-a))
          (wasm-b (wat->wasm* wat-b))
          (inst-a (instantiate-wasm (validate-wasm wasm-a)))

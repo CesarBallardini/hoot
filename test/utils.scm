@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -80,7 +80,9 @@
       (error "no V8 runtime available")))
 
 (define (run-v8 . args)
-  (let* ((port (apply open-pipe* OPEN_READ (v8) args))
+  (let* ((port (apply open-pipe* OPEN_READ (v8)
+                      "--experimental-wasm-exnref"
+                      args))
          (output (get-string-all port)))
     (close-port port)
     (string-trim-both output)))
