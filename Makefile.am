@@ -132,6 +132,7 @@ EXTRA_DIST = 					\
   $(EXTRA_WAT)					\
   $(js_runner_DATA)				\
   $(reflect_js_DATA)				\
+  $(repl_DATA)					\
   bin/eval.scm					\
   bin/call.scm					\
   bin/compile.scm				\
