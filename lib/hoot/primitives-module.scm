@@ -120,7 +120,20 @@
     (install/2! %logxor)
     (install/1! %make-atomic-box)
     (install/1! %make-box)
-    (install-placeholder! %make-struct)
+    ;; FIXME: Support records of > 8 fields.  This will require a new
+    ;; $struct type that acts as a catch-all for large structs over a
+    ;; certain number of fields.
+    (install! %make-struct
+              (case-lambda
+                ((id) (%make-struct id))
+                ((id a) (%make-struct id a))
+                ((id a b) (%make-struct id a b))
+                ((id a b c) (%make-struct id a b c))
+                ((id a b c d) (%make-struct id a b c d))
+                ((id a b c d e) (%make-struct id a b c d e))
+                ((id a b c d e f) (%make-struct id a b c d e f))
+                ((id a b c d e f g) (%make-struct id a b c d e f g))
+                ((id a b c d e f g h) (%make-struct id a b c d e f g h))))
     (install/2! %make-vector)
     (install/2! %modulo)
     (install/1! %null?)
