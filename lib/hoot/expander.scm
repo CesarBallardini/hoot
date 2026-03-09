@@ -1026,8 +1026,7 @@
   (define (self-evaluating? x)
     (match x
       ((or ()
-           (_ . _)
-           (? vector?)) #f)
+           (_ . _)) #f)
       (_ #t)))
 
   ;; syntax-type returns seven values: type, value, form, e, w, s, and
