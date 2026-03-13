@@ -155,6 +155,15 @@
                 (reverse (fold1 add-export abi-exports (reverse exports)))
                 start elems datas tags strings custom))))
 
+(define (export-main wasm)
+  (match wasm
+    (($ <wasm> id types imports funcs tables memories globals exports
+        start elems datas tags strings custom)
+     (make-wasm id types imports funcs tables memories globals
+                (append exports
+                        (list (make-export "main" 'func '$command:main)))
+                start elems datas tags strings custom))))
+
 (define (target-hashq x)
   (target-hash x))
 
@@ -2894,6 +2903,7 @@
 (define* (high-level-cps->wasm cps #:key
                                (import-abi? #f)
                                (export-abi? #t)
+                               (export-main? (not import-abi?))
                                (env #f)
                                (optimization-level #f)
                                (warning-level #f)
@@ -2912,6 +2922,7 @@
     (let-values (((wasm max-struct-nfields)
                   (lower-to-wasm cps #:import-abi? import-abi?)))
       (let* ((wasm (if export-abi? (export-abi wasm) wasm))
+             (wasm (if export-main? (export-main wasm) wasm))
              (stdlib (compute-stdlib import-abi? max-struct-nfields))
              (wasm (add-stdlib wasm stdlib))
              (wasm (lower-wasm wasm #:emit-names? emit-names?)))

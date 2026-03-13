@@ -4780,6 +4780,96 @@
                                         (struct.get $parameter $convert
                                                     (local.get $parameter)))))
 
+     (func $command:push-return (param $k (ref $kvarargs))
+           (local $sp i32)
+           (local.set $sp (global.get $ret-sp))
+           (global.set $ret-sp (i32.add (local.get $sp) (i32.const 1)))
+           (call $maybe-grow-ret-stack)
+           (table.set $ret-stack (local.get $sp) (local.get $k)))
+
+     (func $command:return-to-host (param $nargs i32)
+           (param $arg0 (ref eq)) (param $arg1 (ref eq)) (param $arg2 (ref eq))
+           ;; FIXME: Could receive an exit code here or something.
+           ;; FIXME: We are leaking any values returned on the stack
+           )
+
+     ;; Pop the top of the dynamic stack and tail call the continuation
+     ;; waiting on the return stack.
+     (func $command:pop-dyn-and-continue
+           (param $nargs i32)
+           (param $arg0 (ref eq))
+           (param $arg1 (ref eq))
+           (param $arg2 (ref eq))
+           (global.set $dyn-sp (i32.sub (global.get $dyn-sp) (i32.const 1)))
+           (global.set $ret-sp (i32.sub (global.get $ret-sp) (i32.const 1)))
+           (return_call_ref $kvarargs
+                            (local.get $nargs)
+                            (local.get $arg0)
+                            (local.get $arg1)
+                            (local.get $arg2)
+                            (table.get $ret-stack (global.get $ret-sp))))
+
+     ;; A duplication of default-prompt-handler in (hoot control) but in
+     ;; Wasm.  Receives a continuation and a procedure and then calls
+     ;; the procedure with the continuation as its sole argument.
+     (func $command:default-prompt-handler
+           (param $nargs i32)
+           (param $arg0 (ref eq))
+           (param $arg1 (ref eq))
+           (param $arg2 (ref eq))
+           (call $command:push-default-prompt)
+           (return_call_ref $kvarargs
+                            (i32.const 2)
+                            (local.get $arg1) ; proc
+                            (local.get $arg0) ; cont
+                            (ref.i31 (i32.const 1))
+                            (struct.get $proc $func
+                                        (ref.cast $proc (local.get $arg1)))))
+
+     ;; Push the default prompt with default handler, for call/cc.
+     (func $command:push-default-prompt
+           (call $push-dyn
+                 (struct.new $dynprompt
+                             (global.get $raw-sp)
+                             (global.get $scm-sp)
+                             (global.get $ret-sp)
+                             (i32.const 0)
+                             (call $fluid-ref
+                                   (struct.get $parameter $fluid
+                                               (ref.cast $parameter
+                                                         (global.get $default-prompt-tag))))
+                             (ref.func $command:default-prompt-handler)))
+           (call $command:push-return (ref.func $command:pop-dyn-and-continue)))
+
+     (func $command:main
+           (call $command:push-return (ref.func $command:return-to-host))
+           ;; Inline a version of reflect.wat's call-with-trampoline to
+           ;; the $load global, with no arguments, no re-entrancy, and
+           ;; no return values.
+           (call $command:push-default-prompt)
+           ;; Push: nargs, arg0, arg1, arg2, callee.
+           (i32.const 1)
+           (global.get $load)
+           (ref.i31 (i32.const 0))
+           (ref.i31 (i32.const 0))
+           (struct.get $proc $func (ref.cast $proc (global.get $load)))
+           (loop $loop (param i32 (ref eq) (ref eq) (ref eq) (ref $kvarargs))
+                 (block
+                  $handle-exn
+                  (param i32 (ref eq) (ref eq) (ref eq) (ref $kvarargs))
+                  (result i32 (ref eq) (ref eq) (ref eq) (ref $kvarargs) i32)
+                  (try_table (param i32 (ref eq) (ref eq) (ref eq) (ref $kvarargs))
+                             (catch $trampoline-tag $handle-exn)
+                             (call_ref $kvarargs))
+                  (return))
+                 ;; Unlike in reflect.wat's call-with-trampoline, we
+                 ;; assume no re-entry and thus we don't have to handle
+                 ;; rethrowing.  Drop the number of return continuations
+                 ;; pushed by the thrower.
+                 (drop)
+                 ;; Loop, passing nargs, arg0, arg1, arg2, callee.
+                 (br $loop)))
+
      (table ,@(maybe-import '$argv) 0 (ref null eq))
      (table ,@(maybe-import '$scm-stack) 0 (ref null eq))
      (table ,@(maybe-import '$ret-stack) 0 (ref null $kvarargs))
