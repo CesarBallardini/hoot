@@ -109,7 +109,7 @@ server:
      (let ((node (or %node "node"))
            (runner (in-vicinity %repl-dir "repl.js"))
            (repl-wasm (in-vicinity %repl-dir "repl.wasm")))
-       (apply execlp node node runner "--"
+       (apply execlp node node "--experimental-wasm-exnref" runner "--"
               %reflect-js-dir %reflect-wasm-dir repl-wasm load-path)))))
   ((_ "server" . args)
    (define default
