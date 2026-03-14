@@ -1,5 +1,5 @@
 ;;; Exception definitions
-;;; Copyright (C) 2024, 2025 Igalia, S.L.
+;;; Copyright (C) 2024, 2025, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -276,7 +276,7 @@ object @var{exception}."
       (define-exception-constructor (make-index-error val size who)
         (make-with-irritants (make-error) "index out of range" who (list val)))
       (define-exception-constructor (make-range-error val min max who)
-        (make-with-irritants (make-error) "value out of range" who (list val)))
+        (make-with-irritants (make-error) "value out of range" who (list min val max)))
       (define-exception-constructor (make-start-offset-error val size who)
         (make-with-irritants (make-error) "start offset out of range" who
                              (list val)))
