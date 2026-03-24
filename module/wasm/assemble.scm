@@ -28,6 +28,9 @@
   #:export (assemble-wasm))
 
 (define (assemble-wasm wasm)
+  (define (port-position port)
+    (seek port 0 SEEK_CUR))
+
   (define (put-uleb port val)
     (let lp ((val val))
       (let ((next (ash val -7)))
@@ -185,7 +188,15 @@
   (define (emit-end port)
     (emit-u8 port #x0B))
 
-  (define (emit-instruction port inst)
+  (define (emit-label! ctx label)
+    (match ctx
+      ('no-labels (error "labels not allowed"))
+      (#(port base labels)
+       (when (hashq-ref labels label)
+         (error "duplicate label"))
+       (hashq-set! labels label (+ (port-position port) base)))))
+
+  (define (emit-instruction port ctx inst)
     (define (bad-instruction) (error "bad instruction" inst))
 
     (define-values (op args)
@@ -193,6 +204,10 @@
         ((op args ...) (values op args))
         (op (values op '()))))
 
+    (define (emit-label)
+      (match args
+        ((label)
+         (emit-label! ctx label))))
     (define (emit code)
       (match args
         (() (emit-u8 port code))
@@ -202,7 +217,7 @@
         ((label bt insts)
          (emit-u8 port code)
          (emit-block-type port bt)
-         (emit-instructions port insts)
+         (emit-instructions port ctx insts)
          (emit-end port))
         (_ (bad-instruction))))
     (define (emit-if code)
@@ -211,10 +226,10 @@
         ((label bt consequent alternate)
          (emit-u8 port code)
          (emit-block-type port bt)
-         (emit-instructions port consequent)
+         (emit-instructions port ctx consequent)
          (unless (null? alternate)
            (emit-u8 port else-code)
-           (emit-instructions port alternate))
+           (emit-instructions port ctx alternate))
          (emit-end port))
         (_ (bad-instruction))))
     (define (emit-try_table code)
@@ -239,7 +254,7 @@
                        (('catch_all_ref label)
                         (emit-u8 port #x03)
                         (emit-u32 port label)))))
-         (emit-instructions port body)
+         (emit-instructions port ctx body)
          (emit-end port))))
     (define (emit-idx code)
       (match args
@@ -359,6 +374,7 @@
         (_ (bad-instruction))))
 
     (match op
+      ('$label              (emit-label))
       ('unreachable         (emit #x00))
       ('nop                 (emit #x01))
       ('block               (emit-block #x02))
@@ -653,11 +669,11 @@
 
       (_ (bad-instruction))))
 
-  (define (emit-instructions port insts)
-    (for-each (lambda (inst) (emit-instruction port inst)) insts))
+  (define (emit-instructions port ctx insts)
+    (for-each (lambda (inst) (emit-instruction port ctx inst)) insts))
 
   (define (emit-expr port expr)
-    (emit-instructions port expr)
+    (emit-instructions port 'no-labels expr)
     (emit-end port))
 
   (define (emit-type-def port def)
@@ -805,7 +821,7 @@
        (emit-ref-type port type)
        (emit-vec port expr emit-expr))))
 
-  (define (emit-func-def port func)
+  (define (emit-func-def port ctx func)
     (define (emit-compressed-locals port locals)
       (define compressed
         (let compress ((locals locals))
@@ -828,7 +844,8 @@
                     (call-with-output-bytevector
                      (lambda (port)
                        (emit-compressed-locals port locals)
-                       (emit-expr port body)))))))
+                       (emit-instructions port ctx body)
+                       (emit-end port)))))))
 
   (define (emit-data port data)
     (match data
@@ -949,7 +966,18 @@
           (emit-section port 12 (call-with-output-bytevector
                                  (lambda (port)
                                    (emit-u32 port (length datas))))))
-        (emit-vec-section port 10 funcs emit-func-def)
+        (define labels (make-hash-table))
+        (unless (null? funcs)
+          (emit-section
+           port 10
+           (call-with-output-bytevector
+            (lambda (port)
+              (emit-vec
+               port funcs
+               (lambda (sub-port func)
+                 (define label-ctx
+                   (vector sub-port (port-position port) labels))
+                 (emit-func-def sub-port label-ctx func)))))))
         (emit-vec-section port 11 datas emit-data)
         (unless (null? custom)
           (for-each (lambda (custom)

@@ -444,6 +444,7 @@
   (match inst
     ((op . args)
      (match op
+       ('$label (-> '() '()))
        ('unreachable (-> '() #f))
        ('nop (-> '() '()))
 
