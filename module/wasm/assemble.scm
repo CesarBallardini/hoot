@@ -27,6 +27,10 @@
   #:use-module (wasm types)
   #:export (assemble-wasm))
 
+;; -> 5 values: .debug_info, .debug_abbrev, .debug_str, .debug_loc, .debug_lines
+(define (link-debug funcs labels sources)
+  (values #f #f #f #f #f))
+
 (define (assemble-wasm wasm)
   (define (port-position port)
     (seek port 0 SEEK_CUR))
@@ -191,10 +195,18 @@
   (define (emit-label! ctx label)
     (match ctx
       ('no-labels (error "labels not allowed"))
-      (#(port base labels)
+      (#(port base labels sources)
        (when (hashq-ref labels label)
          (error "duplicate label"))
        (hashq-set! labels label (+ (port-position port) base)))))
+
+  (define (emit-source! ctx src)
+    (match ctx
+      ('no-labels (error "sources not allowed"))
+      (#(port base labels sources)
+       (variable-set! sources
+                      (acons (+ (port-position port) base) src
+                             (variable-ref sources))))))
 
   (define (emit-instruction port ctx inst)
     (define (bad-instruction) (error "bad instruction" inst))
@@ -208,6 +220,10 @@
       (match args
         ((label)
          (emit-label! ctx label))))
+    (define (emit-source)
+      (match args
+        ((src)
+         (emit-source! ctx src))))
     (define (emit code)
       (match args
         (() (emit-u8 port code))
@@ -375,6 +391,7 @@
 
     (match op
       ('$label              (emit-label))
+      ('$source             (emit-source))
       ('unreachable         (emit #x00))
       ('nop                 (emit #x01))
       ('block               (emit-block #x02))
@@ -967,6 +984,7 @@
                                  (lambda (port)
                                    (emit-u32 port (length datas))))))
         (define labels (make-hash-table))
+        (define sources (make-variable '()))
         (unless (null? funcs)
           (emit-section
            port 10
@@ -976,7 +994,7 @@
                port funcs
                (lambda (sub-port func)
                  (define label-ctx
-                   (vector sub-port (port-position port) labels))
+                   (vector sub-port (port-position port) labels sources))
                  (emit-func-def sub-port label-ctx func)))))))
         (emit-vec-section port 11 datas emit-data)
         (unless (null? custom)
@@ -985,4 +1003,20 @@
                                     (call-with-output-bytevector
                                      (lambda (port)
                                        (emit-custom port custom)))))
-                    custom)))))))
+                    custom))
+        (call-with-values (lambda ()
+                            (link-debug funcs labels
+                                        (reverse (variable-ref sources))))
+          (lambda (debug_info debug_abbrev debug_str debug_loc debug_lines)
+            (define (maybe-emit-custom name bytes)
+              (when bytes
+                (emit-section port 0
+                              (call-with-output-bytevector
+                               (lambda (port)
+                                 (emit-name port name)
+                                 (put-bytevector port bytes))))))
+            (maybe-emit-custom ".debug_info" debug_info)
+            (maybe-emit-custom ".debug_abbrev" debug_abbrev)
+            (maybe-emit-custom ".debug_str" debug_str)
+            (maybe-emit-custom ".debug_loc" debug_loc)
+            (maybe-emit-custom ".debug_lines" debug_lines))))))))

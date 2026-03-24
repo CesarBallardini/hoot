@@ -445,6 +445,7 @@
     ((op . args)
      (match op
        ('$label (-> '() '()))
+       ('$source (-> '() '()))
        ('unreachable (-> '() #f))
        ('nop (-> '() '()))
 

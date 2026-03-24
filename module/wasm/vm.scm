@@ -1241,6 +1241,7 @@ given WebAssembly value type."
   (match instr
     ;; Control:
     (('$label _) instr)
+    (('$source _) instr)
     (('nop) 'nop)
     (('unreachable)
      (runtime-error "unreachable"))

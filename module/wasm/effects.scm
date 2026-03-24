@@ -107,6 +107,7 @@
     ((op . args)
      (match op
        ('$label               (fx () ()))
+       ('$source              (fx () ()))
        ('unreachable          (fx! () ()))
        ('nop                  (fx () ()))
        ('block                (fx! * *))
