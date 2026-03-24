@@ -1240,8 +1240,8 @@ given WebAssembly value type."
   ((current-instruction-listener) path instr instance stack blocks locals)
   (match instr
     ;; Control:
-    (('$label _) instr)
     (('$source _) instr)
+    (('$func-name _) instr)
     (('nop) 'nop)
     (('unreachable)
      (runtime-error "unreachable"))

@@ -2325,33 +2325,53 @@
               (y  `((block #f ,void-block-type
                            ,(node-within label ys (push-block y ctx)))
                     . ,(do-tree y ctx)))))))
+      (define (attach-src src tail)
+        (if (< debug-level 1)
+            tail
+            (match src
+              ((or #f #(#f #f #f)) tail)
+              (src (cons `($source ,src) tail)))))
+      (define (attach-name name tail)
+        (if (or (< debug-level 1) (not name))
+            tail
+            (cons `($func-name ,name) tail)))
       (define (emit-term label term ctx)
         ;; could change to bind names at continuation?
         (match term
           (($ $continue k src exp)
-           (match (intmap-ref cps k)
-             (($ $ktail)
-              (compile-tail src exp))
-             (($ $kargs _ vars)
-              `(,@(compile-values src exp)
-                ,@(reverse (map local.set vars))
-                . ,(do-branch label k ctx)))
-             (($ $kreceive ($ $arity req () rest () #f) kargs)
-              (error "kreceive should be tailified away"))))
+           (attach-src
+            src
+            (match (intmap-ref cps k)
+              (($ $ktail)
+               (compile-tail src exp))
+              (($ $kargs _ vars)
+               `(,@(compile-values src exp)
+                 ,@(reverse (map local.set vars))
+                 . ,(do-branch label k ctx)))
+              (($ $kreceive ($ $arity req () rest () #f) kargs)
+               (error "kreceive should be tailified away")))))
           (($ $branch kf kt src op param args)
-           `(,@(compile-test src op param args)
-             (if #f ,void-block-type
-                 ,(do-branch label kt (push-if ctx))
-                 ,(do-branch label kf (push-if ctx)))))
+           (attach-src
+            src
+            `(,@(compile-test src op param args)
+              (if #f ,void-block-type
+                  ,(do-branch label kt (push-if ctx))
+                  ,(do-branch label kf (push-if ctx))))))
           (($ $switch kf kt* src arg)
-           `(,(local.get arg)
-             (i32.wrap_i64)
-             (br_table ,(map (lambda (k) (lookup-label k ctx)) kt*)
-                       ,(lookup-label kf ctx))))
+           (attach-src
+            src
+            `(,(local.get arg)
+              (i32.wrap_i64)
+              (br_table ,(map (lambda (k) (lookup-label k ctx)) kt*)
+                        ,(lookup-label kf ctx)))))
           (($ $prompt k kh src escape? tag)
-           (error "prompts should be removed by tailification?"))
+           (attach-src
+            src
+            (error "prompts should be removed by tailification?")))
           (($ $throw src op param args)
-           (compile-throw src op param args))))
+           (attach-src
+            src
+            (compile-throw src op param args)))))
       (define (emit-fun/dispatch label self kentry ctx)
         ;; An arity-checking function; let the clause check
         ;; the arity.
@@ -2646,12 +2666,14 @@
           (($ $kreceive)
            (error "kreceive should be tailified away"))
           (($ $kfun src meta self ktail kentry)
-           (match (intmap-ref cps kentry)
-             (($ $kclause)
-              (emit-fun/dispatch label self kentry ctx))
-             (($ $kargs names vars _)
-              (let ((vars (if self (cons self vars) vars)))
-                (emit-fun/direct kentry vars ctx)))))
+           (attach-src
+            src
+            (match (intmap-ref cps kentry)
+              (($ $kclause)
+               (emit-fun/dispatch label self kentry ctx))
+              (($ $kargs names vars _)
+               (let ((vars (if self (cons self vars) vars)))
+                 (emit-fun/direct kentry vars ctx))))))
           (($ $kclause arity kbody kalt)
            (emit-clause label arity kbody kalt ctx))
           (($ $ktail)
@@ -2742,7 +2764,11 @@
                                 vars)
                            '()))))
                  locals
-                 (init-joins code))))
+                 (attach-name
+                  (match (intmap-ref cps kfun)
+                    (($ $kfun src meta self ktail kentry)
+                     (assq-ref meta 'name)))
+                  (init-joins code)))))
 
   (define (compute-globals)
     (fold1 (lambda (entry globals)

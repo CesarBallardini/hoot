@@ -444,8 +444,8 @@
   (match inst
     ((op . args)
      (match op
-       ('$label (-> '() '()))
        ('$source (-> '() '()))
+       ('$func-name (-> '() '()))
        ('unreachable (-> '() #f))
        ('nop (-> '() '()))
 
