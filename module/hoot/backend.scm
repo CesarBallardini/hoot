@@ -2762,7 +2762,7 @@
       (cond
        ((< debug-level 1) exports)
        (else
-        (cons* (make-export "%instance-code" 'func '$%instance-code)
+        (cons* (make-export "%instance-code" 'table '$%instance-code)
                (make-export "%instance-code-name" 'func '$%instance-code-name)
                (make-export "%instance-code-source" 'func '$%instance-code-source)
                exports))))
@@ -2846,16 +2846,6 @@
      ((< debug-level 1) '())
      (else
       (list
-       (make-func '$%instance-code
-                  (make-type-use #f (make-func-sig
-                                     (list (make-param '$i 'i32))
-                                     (list (make-ref-type #t 'func))))
-                  '()
-                  `(,(dispatch-funcs-by-index
-                      (lambda (kfun)
-                        `((ref.func ,(func-label kfun))
-                          (return))))
-                    (ref.null func)))
        (make-func '$%instance-code-name
                   (make-type-use #f (make-func-sig
                                      (list (make-param '$i 'i32))
@@ -2878,18 +2868,62 @@
                           (return))))
                     (unreachable)))))))
 
+  (define (compute-introspection-tables)
+    (cond
+     ((< debug-level 1) '())
+     (else
+      (let ((size (intset-fold (lambda (_ size) (1+ size))
+                               funcs-needing-metadata 0)))
+        (list
+         (make-table '$%instance-code
+                     (make-table-type (make-limits size size)
+                                      (make-ref-type #t 'func))
+                     '((ref.null func))))))))
+
+  (define (compute-introspection-elems)
+    (cond
+     ((< debug-level 1) '())
+     (else
+      (list
+       (make-elem '$%instance-code 'active '$%instance-code
+                  (make-ref-type #t 'func)
+                  '((i32.const 0))
+                  (intset-fold-right
+                   (lambda (kfun inits)
+                     (cons `((ref.func ,(func-label kfun))) inits))
+                   funcs-needing-metadata '()))))))
+
+  #;
+  (define (compute-introspection-custom-section)
+    (make-custom
+     'introspection-metadata
+     (let lp ((idx #f) (out '()))
+       (match (intset-prev funcs-needing-metadata idx)
+         (#f out)
+         (kfun
+          (lp (1- idx)
+              (match (intmap-ref cps kfun)
+                (($ $kfun src meta self kentry ktail)
+                 (match (cons (and=> (assq-ref meta 'name) symbol->string) src)
+                   ((#f . (or #f #(#f #f #f)))
+                    out)
+                   ((name . (or #f #(#f #f #f)))
+                    (cons (vector label name) out))
+                   ((name . #(file line col))
+                    (cons (vector label name file (1+ line) col) out)))))))))))
+
   (let* ((funcs
           (intmap-map->list lower-func (compute-reachable-functions cps 0)))
          (start-func (compute-start-function funcs))
          (introspection-funcs (compute-introspection-funcs))
          (types (append (intmap-map->list make-closure-type closure-types)
                         (make-struct-types)))
-         (tables '())
+         (tables (compute-introspection-tables))
          (memories '())
          (globals (compute-globals))
          (exports (compute-exports))
          (start '$start)
-         (elems '())
+         (elems (compute-introspection-elems))
          (tags '())
          (datas (reverse datas))
          (strings '())

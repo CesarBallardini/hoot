@@ -831,15 +831,15 @@
     (match instances
       (() (values #f #f))
       ((instance . instances)
-       (let ((get-code (wasm-instance-export-ref instance "%instance-code")))
-         (if get-code
-             (let check-funcs ((i 0))
-               (match (get-code i)
-                 ((? wasm-null?) (check-instances instances))
-                 (func (if (equal? func code)
-                           (values instance i)
-                           (check-funcs (1+ i))))))
-             (values #f #f)))))))
+       (match (wasm-instance-export-ref instance "%instance-code")
+         (#f (check-instances instances))
+         (funcs-by-idx
+          (let check-funcs ((i 0))
+            (if (< i (wasm-table-size funcs-by-idx))
+                (if (equal? (wasm-table-ref funcs-by-idx i) code)
+                    (values instance i)
+                    (check-funcs (1+ i)))
+                (check-instances instances)))))))))
 
 (define (code-meta code getter not-found)
   ;; O(n) and not cached, as there is a cycle between instances and

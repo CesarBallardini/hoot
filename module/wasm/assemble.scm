@@ -763,26 +763,30 @@
        (emit-u32 port id))))
 
   (define (emit-element port elem)
+    (define (funcref? t)
+      (match t
+        ((or 'funcref ($ <ref-type> #t 'func)) #t)
+        (_ #f)))
     (match elem
-      (($ <elem> id 'active 0 'funcref offset ((('ref.func idx)) ...))
+      (($ <elem> id 'active 0 (? funcref?) offset ((('ref.func idx)) ...))
        (emit-u8 port #x00)
        (emit-expr port offset)
        (emit-vec port idx emit-u32))
-      (($ <elem> id 'passive #f 'funcref #f ((('ref.func idx)) ...))
+      (($ <elem> id 'passive #f (? funcref?) #f ((('ref.func idx)) ...))
        (emit-u8 port #x01)
        (emit-u8 port #x00) ;; elemkind: funcref
        (emit-vec port idx emit-u32))
-      (($ <elem> id 'active table 'funcref offset ((('ref.func idx)) ...))
+      (($ <elem> id 'active table (? funcref?) offset ((('ref.func idx)) ...))
        (emit-u8 port #x02)
        (emit-u32 port table)
        (emit-expr port offset)
        (emit-u8 port #x00) ;; elemkind: funcref
        (emit-vec port idx emit-u32))
-      (($ <elem> id 'declarative #f 'funcref #f ((('ref.func idx)) ...))
+      (($ <elem> id 'declarative #f (? funcref?) #f ((('ref.func idx)) ...))
        (emit-u8 port #x03)
        (emit-u8 port #x00) ;; elemkind: funcref
        (emit-vec port idx emit-u32))
-      (($ <elem> id 'active 0 'funcref offset (expr ...))
+      (($ <elem> id 'active 0 (? funcref?) offset (expr ...))
        (emit-u8 port #x04)
        (emit-expr port offset)
        (emit-vec port expr emit-expr))

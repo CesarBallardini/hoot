@@ -751,7 +751,14 @@ class SchemeModule {
         if (SchemeModule.#code_origins.has(code))
             return SchemeModule.#code_origins.get(code);
         for (let mod of SchemeModule.#all_modules) {
-            for (let i = 0, x = null; x = mod.instance_code(i); i++) {
+            let funcs = mod.instance_code();
+            if (!funcs)
+                continue;
+
+            for (let i = 0; i < funcs.length; i++) {
+                let x = funcs.get(i);
+                if (x === null)
+                    continue;
                 let origin = [mod, i];
                 if (!SchemeModule.#code_origins.has(x))
                     SchemeModule.#code_origins.set(x, origin);
@@ -1046,9 +1053,9 @@ class SchemeModule {
             return this.all_exports()[name];
         throw new Error(`unknown export: ${name}`)
     }
-    instance_code(idx) {
+    instance_code() {
         if ('%instance-code' in this.all_exports()) {
-            return this.all_exports()['%instance-code'](idx);
+            return this.all_exports()['%instance-code'];
         }
         return null;
     }
