@@ -107,7 +107,7 @@
     ((op . args)
      (match op
        ('$source              (fx () ()))
-       ('$func-name           (fx () ()))
+       ('$attr                (fx () ()))
        ('unreachable          (fx! () ()))
        ('nop                  (fx () ()))
        ('block                (fx! * *))

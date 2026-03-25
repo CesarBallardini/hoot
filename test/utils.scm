@@ -46,7 +46,8 @@
             test-await
             test-end*
             with-imports
-            with-additional-imports))
+            with-additional-imports
+            with-debug-options))
 
 (define test-hosts (string-split (or (getenv "WASM_HOST") "node,hoot") #\,))
 (define use-d8? (make-parameter (member "d8" test-hosts)))
@@ -167,6 +168,7 @@
                    (and (or (use-node?) (use-d8?)) v8-expr)))
 
 (define %imports (make-parameter '((scheme base))))
+(define %debug-options (make-parameter '()))
 
 (define (imports-for-expr expr)
   ;; In the test suite we sometimes compile datums; don't load any
@@ -180,12 +182,23 @@
 
 (define cache (make-hash-table))
 (define (compile/cache expr . args)
-  (cond
-   ((hash-ref cache (cons expr args)))
-   (else
-    (let ((result (apply compile expr #:imports (imports-for-expr expr) args)))
-      (hash-set! cache (cons expr args) result)
-      result))))
+  (let ((args (cons* #:debug-options (%debug-options)
+                     #:imports (imports-for-expr expr)
+                     args)))
+    (cond
+     ((hash-ref cache (cons expr args)))
+     (else
+      (let* ((result (apply compile expr args))
+             (result (if (or (memq 'introspection (%debug-options))
+                             (memq 'sources (%debug-options)))
+                         ;; These debugging facilities rely on DWARF
+                         ;; data, which is only written at
+                         ;; assembly-time.
+                         (call-with-input-bytevector (assemble-wasm result)
+                                                     parse-wasm)
+                         result)))
+        (hash-set! cache (cons expr args) result)
+        result)))))
 
 (define (compile-main expr)
   (compile/cache expr))
@@ -238,4 +251,8 @@
 
 (define-syntax-rule (with-additional-imports (ispec ...) . body)
   (parameterize ((%imports (cons* 'ispec ... (%imports))))
+    . body))
+
+(define-syntax-rule (with-debug-options (opt ...) . body)
+  (parameterize ((%debug-options (cons* 'opt ... (%debug-options))))
     . body))

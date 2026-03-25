@@ -46,6 +46,7 @@
      (eval . (put 'record-case         'scheme-indent-function 1))
      (eval . (put 'syntax-parameterize 'scheme-indent-function 1))
      (eval . (put 'with-additional-imports 'scheme-indent-function 1))
+     (eval . (put 'with-debug-options 'scheme-indent-function 1))
      (eval . (put 'hoot:define-record-type 'scheme-indent-function 1))
      (eval . (put 'import 'scheme-indent-function 0))
      (eval . (put 'match-inst 'scheme-indent-function 1))

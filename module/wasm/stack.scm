@@ -445,7 +445,7 @@
     ((op . args)
      (match op
        ('$source (-> '() '()))
-       ('$func-name (-> '() '()))
+       ('$attr (-> '() '()))
        ('unreachable (-> '() #f))
        ('nop (-> '() '()))
 

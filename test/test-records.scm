@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -207,13 +207,16 @@
                  (make-cool-procedure procedure)
                  cool-procedure?)
                (hoot:applicable-record? (make-cool-procedure list))))
-  (test-call "list"
-             (lambda ()
-               (hoot:define-record-type <cool-procedure>
-                 #:parent hoot:<applicable-record>
-                 (make-cool-procedure procedure)
-                 cool-procedure?)
-               (procedure-name (make-cool-procedure list))))
+  ;; FIXME: Allow D8/Node once we port DWARF parsing to reflect.js.
+  (parameterize ((use-d8? #f) (use-node? #f))
+    (with-debug-options (introspection)
+      (test-call "list"
+                 (lambda ()
+                   (hoot:define-record-type <cool-procedure>
+                     #:parent hoot:<applicable-record>
+                     (make-cool-procedure procedure)
+                     cool-procedure?)
+                   (procedure-name (make-cool-procedure list))))))
   (test-call "10"
              (lambda ()
                (hoot:define-record-type <counter>

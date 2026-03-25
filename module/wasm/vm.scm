@@ -1241,7 +1241,7 @@ given WebAssembly value type."
   (match instr
     ;; Control:
     (('$source _) instr)
-    (('$func-name _) instr)
+    (('$attr _ _) instr)
     (('nop) 'nop)
     (('unreachable)
      (runtime-error "unreachable"))

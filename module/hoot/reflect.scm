@@ -26,6 +26,7 @@
   #:use-module (hoot finalization)
   #:use-module (hoot promises)
   #:use-module (hoot scheduler)
+  #:use-module (ice-9 control)
   #:use-module (ice-9 match)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 binary-ports)
@@ -33,12 +34,15 @@
   #:use-module (ice-9 regex)
   #:use-module (ice-9 weak-vector)
   #:use-module (rnrs bytevectors)
+  #:use-module ((scheme base) #:select (bytevector-append))
   #:use-module (srfi srfi-9)
   #:use-module (srfi srfi-9 gnu)
   #:use-module ((srfi srfi-19) #:hide (current-time))
+  #:use-module (system vm dwarf)
   #:use-module (wasm parse)
   #:use-module (wasm validate)
   #:use-module (wasm vm)
+  #:use-module (wasm types)
   #:export (hoot-object?
             hoot-complex?
             hoot-complex-real
@@ -841,21 +845,132 @@
                     (check-funcs (1+ i)))
                 (check-instances instances)))))))))
 
-(define (code-meta code getter not-found)
+(define make-dwarf-meta
+  (record-constructor (@@ (system vm dwarf) <dwarf-meta>)))
+(define make-dwarf-context
+  (record-constructor (@@ (system vm dwarf) <dwarf-context>)))
+
+(define (wasm-instance->dwarf-context instance)
+  (define (lookup-custom name custom)
+    (let lp ((custom custom))
+      (match custom
+        (() #f)
+        ((($ <custom> name' bytes) . custom)
+         (if (equal? name name')
+             bytes
+             (lp custom)))
+        ((_ . custom) (lp custom)))))
+  (define (compute-end bv prev)
+    (+ prev (if bv (bytevector-length bv) 0)))
+  (let* ((custom (wasm-custom (validated-wasm-ref
+                               (wasm-instance-module instance))))
+         (info (lookup-custom ".debug_info" custom))
+         (abbrevs (lookup-custom ".debug_abbrev" custom))
+         (strtab (lookup-custom ".debug_str" custom))
+         (loc (lookup-custom ".debug_loc" custom))
+         (line (lookup-custom ".debug_line" custom))
+         (pubnames (lookup-custom ".debug_pubnames" custom))
+         (aranges (lookup-custom ".debug_aranges" custom))
+         (info-end (compute-end info 0))
+         (abbrevs-end (compute-end abbrevs info-end))
+         (strtab-end (compute-end strtab abbrevs-end))
+         (loc-end (compute-end loc strtab-end))
+         (line-end (compute-end line loc-end))
+         (pubnames-end (compute-end pubnames line-end))
+         (aranges-end (compute-end aranges pubnames-end))
+         (bv (bytevector-append (or info #vu8())
+                                (or abbrevs #vu8())
+                                (or strtab #vu8())
+                                (or loc #vu8())
+                                (or line #vu8())
+                                (or pubnames #vu8())
+                                (or aranges #vu8()))))
+    (make-dwarf-context
+     bv
+     4                                  ; initial offset size
+     (endianness little)
+     (make-dwarf-meta 4                 ; word size
+                      0                 ; vaddr
+                      0                 ; memsz
+                      "" ""             ; path, lib-path
+                      0
+                      info-end
+                      info-end
+                      abbrevs-end
+                      abbrevs-end
+                      strtab-end
+                      strtab-end
+                      loc-end
+                      (and line loc-end)
+                      (and line line-end)
+                      (and pubnames line-end)
+                      (and pubnames pubnames-end)
+                      (and aranges pubnames-end)
+                      (and aranges aranges-end))
+     #()                                ; abbrevs
+     #f                                 ; parent
+     #f                                 ; die
+     0                                  ; start
+     info-end                           ; end
+     '())))                             ; children
+
+(define introspectable?-attr #x2da4)
+
+(define (find-die-by-idx ctx idx)
+  (define (fold1 f l seed)
+    (match l
+      (() seed)
+      ((elt . l) (fold1 f l (f elt seed)))))
+
+  (let/ec k
+    (let ()
+      (define (visit die count)
+        (let ((count (cond
+                      ((die-ref die introspectable?-attr)
+                       (when (eqv? count idx)
+                         (k die))
+                       (1+ count))
+                      (else count))))
+          (fold-die-children die visit count)))
+      (fold1 visit (read-die-roots ctx) 0)
+      #f)))
+
+(define (code-debug code)
   ;; O(n) and not cached, as there is a cycle between instances and
   ;; their funcs, and Guile doesn't currently have ephemeron tables.
   (call-with-values (lambda () (code-origin code))
     (lambda (instance idx)
       (if instance
-          (match (wasm-instance-export-ref instance getter)
-            (#f (not-found))
-            (getter (getter idx)))
-          (not-found)))))
+          (let ((ctx (wasm-instance->dwarf-context instance)))
+            (values instance idx ctx (find-die-by-idx ctx idx)))
+          (values #f #f #f #f)))))
 
 (define (code-name code)
-  (code-meta code "%instance-code-name" (lambda () #f)))
+  (call-with-values (lambda () (code-debug code))
+    (lambda (instance idx ctx die)
+      (and die (die-name die)))))
+
 (define (code-source code)
-  (code-meta code "%instance-code-source" (lambda () (values #f 0 0))))
+  (define (not-found) (values #f 0 0))
+  (call-with-values (lambda () (code-debug code))
+    (lambda (instance idx ctx die)
+      (cond
+       ((and die (die-low-pc die) (die-line-prog die))
+        => (lambda (prog)
+             (define pc (die-low-pc die))
+             (call-with-values
+                 (lambda () (line-prog-scan-to-pc prog pc))
+               (lambda (pc* file line col)
+                 (if (and pc*
+                          (or (= pc pc*)
+                              (and (not exact?)
+                                   (and=> (die-high-pc die)
+                                          (lambda (hi) (< pc hi))))))
+                     ;; DWARF lines and columns are 1-based.
+                     (values file (and=> line 1-) (and=> col 1-))
+                     (not-found))))))
+       (else
+        (not-found))))))
 
 (define *finalization-registries* (make-weak-key-hash-table))
 (define (poll-finalization-registries!)

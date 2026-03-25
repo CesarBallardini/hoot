@@ -117,11 +117,9 @@
          (high-pc ,code-size)
          (stmt-list 0))
       ,@(map (match-lambda
-               (#(name low-pc high-pc)
+               (#(attrs low-pc high-pc)
                 `(subprogram
-                  (@ ,@(if name
-                           `((name ,(symbol->string name)))
-                           '())
+                  (@ ,@attrs
                      (low-pc ,low-pc)
                      (high-pc ,(- high-pc low-pc))))))
              (reverse funcs))))
@@ -135,12 +133,17 @@
   ;; file -> code
   (define files vlist-null)
 
+  (define (attribute-name->code* attr)
+    (if (eq? attr 'introspectable?)
+        #x2da4
+        (attribute-name->code attr)))
+
   (define (write-abbrev code tag has-children? attrs forms)
     (put-uleb128 abbrev-port code)
     (put-uleb128 abbrev-port (tag-name->code tag))
     (put-u8 abbrev-port (children-name->code (if has-children? 'yes 'no)))
     (for-each (lambda (attr form)
-                (put-uleb128 abbrev-port (attribute-name->code attr))
+                (put-uleb128 abbrev-port (attribute-name->code* attr))
                 (put-uleb128 abbrev-port (form-name->code form)))
               attrs forms)
     (put-uleb128 abbrev-port 0)
@@ -303,13 +306,15 @@
       ('high-pc val)
       ('producer (string-table-intern! strtab val))
       ('language (language-name->code val))
-      ('stmt-list val)))
+      ('stmt-list val)
+      ('introspectable? val)))
 
   (define (choose-form attr val code)
     (cond
      ((string? val) 'strp)
      ((eq? attr 'stmt-list) 'sec-offset)
      ((eq? attr 'low-pc) 'addr)
+     ((eqv? val #t) 'flag-present)
      ((exact-integer? code)
       (cond
        ((< code 0) 'sleb128)
@@ -322,6 +327,7 @@
 
   (define (write-value code form)
     (match form
+      ('flag-present (values))
       ('data1 (put-u8 die-port code))
       ('data2 (put-u16 die-port code))
       ('data4 (put-u32 die-port code))
@@ -528,17 +534,17 @@
   (define (emit-end port)
     (emit-u8 port #x0B))
 
-  (define (make-debug-ctx) (vector '() #f))
+  (define (make-debug-ctx) (vector '() '()))
   (define (add-source! ctx pc src)
     (match ctx
       ('no-ctx (error "sources not allowed"))
-      (#(sources func-name)
+      (#(sources attrs)
        (vector-set! ctx 0 (acons pc src sources)))))
-  (define (set-function-name! ctx name)
+  (define (add-attr! ctx name val)
     (match ctx
       ('no-ctx (error "name not allowed"))
-      (#(sources func-name)
-       (vector-set! ctx 1 func-name))))
+      (#(sources attrs)
+       (vector-set! ctx 1 (cons (list name val) attrs)))))
 
   (define (emit-instruction port ctx inst)
     (define (bad-instruction) (error "bad instruction" inst))
@@ -552,10 +558,10 @@
       (match args
         ((src)
          (add-source! ctx (port-position port) src))))
-    (define (emit-func-name)
+    (define (emit-attr)
       (match args
-        ((name)
-         (set-function-name! ctx name))))
+        ((name val)
+         (add-attr! ctx name val))))
     (define (emit code)
       (match args
         (() (emit-u8 port code))
@@ -723,7 +729,7 @@
 
     (match op
       ('$source             (emit-source))
-      ('$func-name          (emit-func-name))
+      ('$attr               (emit-attr))
       ('unreachable         (emit #x00))
       ('nop                 (emit #x01))
       ('block               (emit-block #x02))
@@ -1201,12 +1207,12 @@
        (define high-pc (+ low-pc (bytevector-length bytes)))
        (put-bytevector port bytes)
        (match debug-ctx
-         (#(local-sources name)
+         (#(local-sources attrs)
           (values (map (match-lambda
                          ((pc . src)
                           (cons (+ pc low-pc) src)))
                        local-sources)
-                  (vector name low-pc high-pc)))))))
+                  (vector (reverse attrs) low-pc high-pc)))))))
 
   (define (emit-data port data)
     (match data
@@ -1346,9 +1352,9 @@
         (emit-vec-section port 11 datas emit-data)
         (call-with-values
             (lambda ()
-              (match (pk (vector meta sources))
-                (#((#(#f _ _) ...) ())
-                 ;; No function names and no sources?  No debuginfo.
+              (match (vector meta sources)
+                (#((#(() _ _) ...) ())
+                 ;; No attrs and no sources?  No debuginfo.
                  (values #f #f #f #f #f))
                 (_
                  (link-debug meta sources code-section-size))))
