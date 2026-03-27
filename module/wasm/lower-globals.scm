@@ -29,7 +29,9 @@
 ;;; initexprs can only reference globals with a lower index.  Then we
 ;;; run a post-pass to transform non-constant initexpr into
 ;;; placeholders, and synthesize a start function containing the needed
-;;; initializations.
+;;; initializations.  Because this start function can end up being very
+;;; long, we might split the initializations into a number of
+;;; sub-functions.
 ;;;
 ;;; Code:
 
@@ -53,7 +55,7 @@
      (define imported-global-count
        (fold (lambda (import count)
                (match import
-                 (($ <import> mod name 'func) (1+ count))
+                 (($ <import> mod name 'global) (1+ count))
                  (_ count)))
              0 imports))
 
@@ -115,14 +117,6 @@
             globals
             (iota (length globals) imported-global-count)))
 
-     (define deferred-initexpr
-       (append-map (lambda (idx)
-                     (match (hashq-ref deferred-initializations idx)
-                       (($ <global> id type init)
-                        (append init `((global.set ,(or id idx)))))
-                       (#f '())))
-                   (iota (length globals) imported-global-count)))
-
      (define existing-start-func
        (and start
             (let lp ((funcs funcs) (idx imported-func-count))
@@ -135,7 +129,7 @@
 
      (define existing-start-func-type
        (match existing-start-func
-         (($ <func> id type locals body) type)
+         (($ <func> _ ($ <type-use> id sig) locals body) id)
          (#f (or-map (match-lambda
                       (($ <type> id ($ <func-sig> () ()))
                        id)
@@ -149,25 +143,55 @@
            types
            (append types (list new-start-func-type))))
 
+     (define initialization-funcs
+       (let ((nglobals (+ (length globals) imported-global-count))
+             (max-init-function-size 5000))
+         (define (finish base-idx insts)
+           (make-func (string->symbol (format #f "$__init_~a" base-idx))
+                      (make-type-use (or existing-start-func-type '$__start)
+                                     (make-func-sig '() '()))
+                      '()
+                      insts))
+         (let lp ((idx imported-global-count) (instruction-count 0) (inits '()))
+           (cond
+            ((> instruction-count max-init-function-size)
+             (cons (finish idx (reverse inits)) (lp idx 0 '())))
+            ((< idx nglobals)
+             (match (hashq-ref deferred-initializations idx)
+               (($ <global> id type init)
+                (lp (1+ idx) (+ instruction-count (length init) 1)
+                    (cons `(global.set ,(or id idx))
+                          (fold cons inits init))))
+               (#f (lp (1+ idx) instruction-count inits))))
+            (else
+             (list (finish idx (reverse inits))))))))
+
      (define new-start-func-id (or start '$__start))
      (define new-start-func
-       (match existing-start-func
-         (($ <func> id type locals body)
-          (make-func id type locals (append deferred-initexpr body)))
-         (#f
-          (make-func new-start-func-id
-                     (make-type-use (or existing-start-func-type '$__start)
-                                    (make-func-sig '() '()))
-                     '() deferred-initexpr))))
+       (let ((call-initialization-funcs
+              (map (match-lambda
+                     (($ <func> id type locals body) `(call ,id)))
+                   initialization-funcs)))
+         (match existing-start-func
+           (($ <func> id type locals body)
+            (make-func id type locals (append call-initialization-funcs body)))
+           (#f
+            (make-func new-start-func-id
+                       (make-type-use (or existing-start-func-type '$__start)
+                                      (make-func-sig '() '()))
+                       '() call-initialization-funcs)))))
 
      (define new-funcs
-       (let lp ((funcs funcs))
+       (let lp ((funcs funcs) (replaced? #f))
          (match funcs
            ((func . funcs)
             (if (eq? existing-start-func func)
-                (cons new-start-func funcs)
-                (cons func (lp funcs))))
-           (() (list new-start-func)))))
+                (cons new-start-func (lp funcs #t))
+                (cons func (lp funcs replaced?))))
+           (()
+            (if replaced?
+                initialization-funcs
+                (append initialization-funcs (list new-start-func)))))))
 
      (define (rewrite-global-get-in-expr expr)
        (define (global-needs-cast? g)

@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023 Igalia, S.L.
+;;; Copyright (C) 2023, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -49,11 +49,13 @@
                 (global $g3 (mut (ref null $i32)) (ref.null $i32))
                 (func $succ (param i32) (result i32)
                       (local.get 0) (i32.const 1) (i32.add))
-                (func $__start
+                (func $__init_4
                       (global.get $g1) (struct.get $i32 0)
                       (call $succ) (struct.new $i32) (global.set $g2)
                       (global.get $g2) (ref.as_non_null) (struct.get $i32 0)
                       (call $succ) (struct.new $i32) (global.set $g3))
+                (func $__start
+                      (call $__init_4))
                 (start $__start))
               (wasm->wat (lower-globals mod))))
 

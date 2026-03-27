@@ -85,7 +85,7 @@
                       (local.set 1)
                       (local.get 1)
                       (call 0))
-                (func $__start
+                (func $__init_2
                       (i32.const 0)
                       (i32.const 3)
                       (array.new_data 0 0)
@@ -93,7 +93,9 @@
                       (global.get 0)
                       (ref.as_non_null)
                       (global.set 1))
-                (start 7))
+                (func $__start
+                      (call 7))
+                (start 8))
               (wasm->wat (lower-wasm mod #:stringref-lowering 'wtf8))))
 
 (test-end* "test-lower")
