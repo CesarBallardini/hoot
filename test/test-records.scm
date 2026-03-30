@@ -207,16 +207,14 @@
                  (make-cool-procedure procedure)
                  cool-procedure?)
                (hoot:applicable-record? (make-cool-procedure list))))
-  ;; FIXME: Allow D8/Node once we port DWARF parsing to reflect.js.
-  (parameterize ((use-d8? #f) (use-node? #f))
-    (with-debug-options (introspection)
-      (test-call "list"
-                 (lambda ()
-                   (hoot:define-record-type <cool-procedure>
-                     #:parent hoot:<applicable-record>
-                     (make-cool-procedure procedure)
-                     cool-procedure?)
-                   (procedure-name (make-cool-procedure list))))))
+  (with-debug-options (introspection)
+    (test-call "list"
+               (lambda ()
+                 (hoot:define-record-type <cool-procedure>
+                   #:parent hoot:<applicable-record>
+                   (make-cool-procedure procedure)
+                   cool-procedure?)
+                 (procedure-name (make-cool-procedure list)))))
   (test-call "10"
              (lambda ()
                (hoot:define-record-type <counter>

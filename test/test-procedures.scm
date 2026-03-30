@@ -181,10 +181,8 @@
 ;;                              (lp (1+ n))
 ;;                              n))))
 
-;; FIXME: Allow D8/Node once we port DWARF parsing to reflect.js.
-(parameterize ((use-d8? #f) (use-node? #f))
-  (with-debug-options (introspection)
-    (with-additional-imports ((only (hoot procedures) procedure-name))
-      (test-call "list" procedure-name list))))
+(with-debug-options (introspection)
+  (with-additional-imports ((only (hoot procedures) procedure-name))
+    (test-call "list" procedure-name list)))
 
 (test-end* "test-procedures")
