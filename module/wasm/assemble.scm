@@ -14,6 +14,26 @@
 ;;; See the License for the specific language governing permissions and
 ;;; limitations under the License.
 
+;;; DWARF support based on Guile's (system vm assembler), which has the
+;;; following copyright:
+;;; Guile bytecode assembler
+
+;;; Copyright (C) 2001, 2009-2023, 2025, 2025 Free Software Foundation, Inc.
+;;;
+;;; This library is free software; you can redistribute it and/or
+;;; modify it under the terms of the GNU Lesser General Public
+;;; License as published by the Free Software Foundation; either
+;;; version 3 of the License, or (at your option) any later version.
+;;;
+;;; This library is distributed in the hope that it will be useful,
+;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+;;; Lesser General Public License for more details.
+;;;
+;;; You should have received a copy of the GNU Lesser General Public
+;;; License along with this library; if not, write to the Free Software
+;;; Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+
 ;;; Commentary:
 ;;;
 ;;; Assembler for WebAssembly.
@@ -23,9 +43,338 @@
 (define-module (wasm assemble)
   #:use-module (ice-9 binary-ports)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 vlist)
   #:use-module (rnrs bytevectors)
+  #:use-module (system vm dwarf)
+  #:use-module ((system vm linker)
+                #:select (make-string-table
+                          string-table-intern!
+                          string-table-size
+                          string-table-writer))
   #:use-module (wasm types)
-  #:export (assemble-wasm))
+  #:export (dwarf-producer
+            dwarf-language
+            assemble-wasm))
+
+(define dwarf-producer
+  (make-parameter "Hoot"))
+(define dwarf-language
+  (make-parameter 'scheme))
+
+(define (string-table-finish strtab)
+  (let ((bv (make-bytevector (string-table-size strtab))))
+    ((string-table-writer strtab) bv)
+    bv))
+
+(define (port-position port)
+  (seek port 0 SEEK_CUR))
+
+;; -> 5 values: .debug_info, .debug_abbrev, .debug_str, .debug_loc, .debug_lines
+;; Mostly derived from Guile's (system vm assembler).
+(define (link-debug funcs sources code-size)
+  (define (put-uleb128 port val)
+    (let lp ((val val))
+      (let ((next (ash val -7)))
+        (if (zero? next)
+            (put-u8 port val)
+            (begin
+              (put-u8 port (logior #x80 (logand val #x7f)))
+              (lp next))))))
+
+  (define (put-sleb128 port val)
+    (let lp ((val val))
+      (if (<= 0 (+ val 64) 127)
+          (put-u8 port (logand val #x7f))
+          (begin
+            (put-u8 port (logior #x80 (logand val #x7f)))
+            (lp (ash val -7))))))
+
+  (define (put-s8 port val)
+    (let ((bv (make-bytevector 1)))
+      (bytevector-s8-set! bv 0 val)
+      (put-bytevector port bv)))
+
+  (define (put-u16 port val)
+    (let ((bv (make-bytevector 2)))
+      (bytevector-u16-set! bv 0 val (endianness little))
+      (put-bytevector port bv)))
+
+  (define (put-u32 port val)
+    (let ((bv (make-bytevector 4)))
+      (bytevector-u32-set! bv 0 val (endianness little))
+      (put-bytevector port bv)))
+
+  (define (put-u64 port val)
+    (let ((bv (make-bytevector 8)))
+      (bytevector-u64-set! bv 0 val (endianness little))
+      (put-bytevector port bv)))
+
+  (define (make-compile-unit-die)
+    `(compile-unit
+      (@ (producer ,(dwarf-producer))
+         (language ,(dwarf-language))
+         (low-pc 0)
+         (high-pc ,code-size)
+         (stmt-list 0))
+      ,@(map (match-lambda
+               (#(attrs low-pc high-pc)
+                `(subprogram
+                  (@ ,@attrs
+                     (low-pc ,low-pc)
+                     (high-pc ,(- high-pc low-pc))))))
+             (reverse funcs))))
+
+  (define-values (die-port get-die-bv) (open-bytevector-output-port))
+  (define-values (abbrev-port get-abbrev-bv) (open-bytevector-output-port))
+  ;; (tag has-kids? attrs forms) -> code
+  (define abbrevs vlist-null)
+  (define strtab (make-string-table))
+  (define-values (line-port get-line-bv) (open-bytevector-output-port))
+  ;; file -> code
+  (define files vlist-null)
+
+  (define (attribute-name->code* attr)
+    (if (eq? attr 'introspectable?)
+        #x2da4
+        (attribute-name->code attr)))
+
+  (define (write-abbrev code tag has-children? attrs forms)
+    (put-uleb128 abbrev-port code)
+    (put-uleb128 abbrev-port (tag-name->code tag))
+    (put-u8 abbrev-port (children-name->code (if has-children? 'yes 'no)))
+    (for-each (lambda (attr form)
+                (put-uleb128 abbrev-port (attribute-name->code* attr))
+                (put-uleb128 abbrev-port (form-name->code form)))
+              attrs forms)
+    (put-uleb128 abbrev-port 0)
+    (put-uleb128 abbrev-port 0))
+
+  (define (intern-abbrev tag has-children? attrs forms)
+    (let ((key (list tag has-children? attrs forms)))
+      (match (vhash-assoc key abbrevs)
+        ((_ . code) code)
+        (#f (let ((code (1+ (vlist-length abbrevs))))
+              (set! abbrevs (vhash-cons key code abbrevs))
+              (write-abbrev code tag has-children? attrs forms)
+              code)))))
+
+  (define (intern-file file)
+    (match (vhash-assoc file files)
+      ((_ . code) code)
+      (#f (let ((code (1+ (vlist-length files))))
+            (set! files (vhash-cons file code files))
+            code))))
+
+  (define (write-sources)
+    (define base -4)
+    (define range 15)
+    (define min-inc 1)                ; Minimum PC increment.
+
+    (let lp ((sources sources)
+             (out '()))
+      (match sources
+        (((pc . #(file line col)) . sources)
+         (lp sources
+             ;; Guile line and column numbers are 0-indexed, but
+             ;; they are 1-indexed for DWARF.
+             (if (and line col)
+                 (cons (list pc
+                             (if (string? file) (intern-file file) 0)
+                             (1+ line)
+                             (1+ col))
+                       out)
+                 out)))
+        (()
+         ;; Compilation unit header for .debug_line.  We write in
+         ;; DWARF 2 format because more tools understand it than DWARF
+         ;; 4, which incompatibly adds another field to this header.
+
+         (put-u32 line-port 0)    ; Length; will patch later.
+         (put-u16 line-port 2)    ; DWARF 2 format.
+         (put-u32 line-port 0)    ; Prologue length; will patch later.
+         (put-u8 line-port min-inc) ; Minimum instruction length: 1 byte.
+         (put-u8 line-port 1)       ; Default is-stmt: true.
+
+         (put-s8 line-port base) ; Line base.  See the DWARF standard.
+         (put-u8 line-port range) ; Line range.  See the DWARF standard.
+         (put-u8 line-port 10) ; Opcode base: the first "special" opcode.
+
+         ;; A table of the number of uleb128 arguments taken by each
+         ;; of the standard opcodes.
+         (put-u8 line-port 0)         ; 1: copy
+         (put-u8 line-port 1)         ; 2: advance-pc
+         (put-u8 line-port 1)         ; 3: advance-line
+         (put-u8 line-port 1)         ; 4: set-file
+         (put-u8 line-port 1)         ; 5: set-column
+         (put-u8 line-port 0)         ; 6: negate-stmt
+         (put-u8 line-port 0)         ; 7: set-basic-block
+         (put-u8 line-port 0)         ; 8: const-add-pc
+         (put-u8 line-port 1)         ; 9: fixed-advance-pc
+
+         ;; Include directories, as a zero-terminated sequence of
+         ;; nul-terminated strings.  Nothing, for the moment.
+         (put-u8 line-port 0)
+
+         ;; File table.  For each file that contributes to this
+         ;; compilation unit, a nul-terminated file name string, and a
+         ;; uleb128 for each of directory the file was found in, the
+         ;; modification time, and the file's size in bytes.  We pass
+         ;; zero for the latter three fields.
+         (vlist-fold-right
+          (lambda (pair seed)
+            (match pair
+              ((file . code)
+               (put-bytevector line-port (string->utf8 file))
+               (put-u8 line-port 0)
+               (put-uleb128 line-port 0)   ; directory
+               (put-uleb128 line-port 0)   ; mtime
+               (put-uleb128 line-port 0))) ; size
+            seed)
+          #f
+          files)
+         (put-u8 line-port 0)         ; 0 byte terminating file list.
+
+         ;; Patch prologue length.
+         (let ((offset (port-position line-port)))
+           (seek line-port 6 SEEK_SET)
+           (put-u32 line-port (- offset 10))
+           (seek line-port offset SEEK_SET))
+
+         ;; Now write the statement program.
+         (let ()
+           (define (extended-op opcode payload-len)
+             (put-u8 line-port 0)                     ; extended op
+             (put-uleb128 line-port (1+ payload-len)) ; payload-len + opcode
+             (put-uleb128 line-port opcode))
+           (define (end-sequence pc)
+             (let ((pc-inc (/ (- code-size pc) min-inc)))
+               (put-u8 line-port 2)   ; advance-pc
+               (put-uleb128 line-port pc-inc))
+             (extended-op 1 0))
+           (define (advance-pc pc-inc line-inc)
+             (let ((spec (+ (- line-inc base)
+                            (* (/ pc-inc min-inc) range)
+                            10)))
+               (cond
+                ((or (< line-inc base) (>= line-inc (+ base range)))
+                 (advance-line line-inc)
+                 (advance-pc pc-inc 0))
+                ((<= spec 255)
+                 (put-u8 line-port spec))
+                ((< spec 500)
+                 (put-u8 line-port 8) ; const-advance-pc
+                 (advance-pc (- pc-inc (* (floor/ (- 255 10) range) min-inc))
+                             line-inc))
+                (else
+                 (put-u8 line-port 2) ; advance-pc
+                 (put-uleb128 line-port (/ pc-inc min-inc))
+                 (advance-pc 0 line-inc)))))
+           (define (advance-line inc)
+             (put-u8 line-port 3)
+             (put-sleb128 line-port inc))
+           (define (set-file file)
+             (put-u8 line-port 4)
+             (put-uleb128 line-port file))
+           (define (set-column col)
+             (put-u8 line-port 5)
+             (put-uleb128 line-port col))
+
+           (let lp ((in out) (pc 0) (file 1) (line 1) (col 0))
+             (match in
+               (()
+                (when (null? out)
+                  ;; There was no source info in the first place.  Set
+                  ;; file register to 0 before adding final row.
+                  (set-file 0))
+                (end-sequence pc))
+               (((pc* file* line* col*) . in*)
+                (cond
+                 ((and (eqv? file file*) (eqv? line line*) (eqv? col col*))
+                  (lp in* pc file line col))
+                 (else
+                  (unless (eqv? col col*)
+                    (set-column col*))
+                  (unless (eqv? file file*)
+                    (set-file file*))
+                  (advance-pc (- pc* pc) (- line* line))
+                  (lp in* pc* file* line* col*)))))))))))
+
+  (define (compute-code attr val)
+    (match attr
+      ('name (string-table-intern! strtab val))
+      ('low-pc val)
+      ('high-pc val)
+      ('producer (string-table-intern! strtab val))
+      ('language (language-name->code val))
+      ('stmt-list val)
+      ('introspectable? val)))
+
+  (define (choose-form attr val code)
+    (cond
+     ((string? val) 'strp)
+     ((eq? attr 'stmt-list) 'sec-offset)
+     ((eq? attr 'low-pc) 'addr)
+     ((eqv? val #t) 'flag-present)
+     ((exact-integer? code)
+      (cond
+       ((< code 0) 'sleb128)
+       ((<= code #xff) 'data1)
+       ((<= code #xffff) 'data2)
+       ((<= code #xffffffff) 'data4)
+       ((<= code #xffffffffffffffff) 'data8)
+       (else 'uleb128)))
+     (else (error "unhandled case" attr val code))))
+
+  (define (write-value code form)
+    (match form
+      ('flag-present (values))
+      ('data1 (put-u8 die-port code))
+      ('data2 (put-u16 die-port code))
+      ('data4 (put-u32 die-port code))
+      ('data8 (put-u64 die-port code))
+      ('uleb128 (put-uleb128 die-port code))
+      ('sleb128 (put-sleb128 die-port code))
+      ('addr (put-u32 die-port code))
+      ('sec-offset (put-u32 die-port code))
+      ('strp (put-u32 die-port code))))
+
+  (define (write-die die)
+    (match die
+      ((tag ('@ (attrs vals) ...) children ...)
+       (let* ((codes (map compute-code attrs vals))
+              (forms (map choose-form attrs vals codes))
+              (has-children? (not (null? children)))
+              (abbrev-code (intern-abbrev tag has-children? attrs forms)))
+         (put-uleb128 die-port abbrev-code)
+         (for-each write-value codes forms)
+         (when has-children?
+           (for-each write-die children)
+           (put-uleb128 die-port 0))))))
+
+  ;; Compilation unit header.
+  (put-u32 die-port 0)                  ; Length; will patch later.
+  (put-u16 die-port 4)                  ; DWARF 4.
+  (put-u32 die-port 0)                  ; Abbrevs offset.
+  (put-u8 die-port 4)                   ; Address size.
+
+  (write-die (make-compile-unit-die))
+
+  ;; Terminate the abbrevs list.
+  (put-uleb128 abbrev-port 0)
+
+  (write-sources)
+
+  (define (patch-length bv)
+    ;; Patch DWARF32 length.
+    (bytevector-u32-set! bv 0 (- (bytevector-length bv) 4)
+                         (endianness little))
+    bv)
+
+  (values (make-custom ".debug_info" (patch-length (get-die-bv)))
+          (make-custom ".debug_abbrev" (get-abbrev-bv))
+          (make-custom ".debug_str" (string-table-finish strtab))
+          (make-custom ".debug_loc" #vu8())
+          (make-custom ".debug_line" (patch-length (get-line-bv)))))
 
 (define (assemble-wasm wasm)
   (define (put-uleb port val)
@@ -185,7 +534,19 @@
   (define (emit-end port)
     (emit-u8 port #x0B))
 
-  (define (emit-instruction port inst)
+  (define (make-debug-ctx) (vector '() '()))
+  (define (add-source! ctx pc src)
+    (match ctx
+      ('no-ctx (error "sources not allowed"))
+      (#(sources attrs)
+       (vector-set! ctx 0 (acons pc src sources)))))
+  (define (add-attr! ctx name val)
+    (match ctx
+      ('no-ctx (error "name not allowed"))
+      (#(sources attrs)
+       (vector-set! ctx 1 (cons (list name val) attrs)))))
+
+  (define (emit-instruction port ctx inst)
     (define (bad-instruction) (error "bad instruction" inst))
 
     (define-values (op args)
@@ -193,6 +554,14 @@
         ((op args ...) (values op args))
         (op (values op '()))))
 
+    (define (emit-source)
+      (match args
+        ((src)
+         (add-source! ctx (port-position port) src))))
+    (define (emit-attr)
+      (match args
+        ((name val)
+         (add-attr! ctx name val))))
     (define (emit code)
       (match args
         (() (emit-u8 port code))
@@ -202,7 +571,7 @@
         ((label bt insts)
          (emit-u8 port code)
          (emit-block-type port bt)
-         (emit-instructions port insts)
+         (emit-instructions port ctx insts)
          (emit-end port))
         (_ (bad-instruction))))
     (define (emit-if code)
@@ -211,10 +580,10 @@
         ((label bt consequent alternate)
          (emit-u8 port code)
          (emit-block-type port bt)
-         (emit-instructions port consequent)
+         (emit-instructions port ctx consequent)
          (unless (null? alternate)
            (emit-u8 port else-code)
-           (emit-instructions port alternate))
+           (emit-instructions port ctx alternate))
          (emit-end port))
         (_ (bad-instruction))))
     (define (emit-try_table code)
@@ -239,7 +608,7 @@
                        (('catch_all_ref label)
                         (emit-u8 port #x03)
                         (emit-u32 port label)))))
-         (emit-instructions port body)
+         (emit-instructions port ctx body)
          (emit-end port))))
     (define (emit-idx code)
       (match args
@@ -359,6 +728,8 @@
         (_ (bad-instruction))))
 
     (match op
+      ('$source             (emit-source))
+      ('$attr               (emit-attr))
       ('unreachable         (emit #x00))
       ('nop                 (emit #x01))
       ('block               (emit-block #x02))
@@ -653,11 +1024,11 @@
 
       (_ (bad-instruction))))
 
-  (define (emit-instructions port insts)
-    (for-each (lambda (inst) (emit-instruction port inst)) insts))
+  (define (emit-instructions port ctx insts)
+    (for-each (lambda (inst) (emit-instruction port ctx inst)) insts))
 
   (define (emit-expr port expr)
-    (emit-instructions port expr)
+    (emit-instructions port 'no-debug-ctx expr)
     (emit-end port))
 
   (define (emit-type-def port def)
@@ -763,26 +1134,30 @@
        (emit-u32 port id))))
 
   (define (emit-element port elem)
+    (define (funcref? t)
+      (match t
+        ((or 'funcref ($ <ref-type> #t 'func)) #t)
+        (_ #f)))
     (match elem
-      (($ <elem> id 'active 0 'funcref offset ((('ref.func idx)) ...))
+      (($ <elem> id 'active 0 (? funcref?) offset ((('ref.func idx)) ...))
        (emit-u8 port #x00)
        (emit-expr port offset)
        (emit-vec port idx emit-u32))
-      (($ <elem> id 'passive #f 'funcref #f ((('ref.func idx)) ...))
+      (($ <elem> id 'passive #f (? funcref?) #f ((('ref.func idx)) ...))
        (emit-u8 port #x01)
        (emit-u8 port #x00) ;; elemkind: funcref
        (emit-vec port idx emit-u32))
-      (($ <elem> id 'active table 'funcref offset ((('ref.func idx)) ...))
+      (($ <elem> id 'active table (? funcref?) offset ((('ref.func idx)) ...))
        (emit-u8 port #x02)
        (emit-u32 port table)
        (emit-expr port offset)
        (emit-u8 port #x00) ;; elemkind: funcref
        (emit-vec port idx emit-u32))
-      (($ <elem> id 'declarative #f 'funcref #f ((('ref.func idx)) ...))
+      (($ <elem> id 'declarative #f (? funcref?) #f ((('ref.func idx)) ...))
        (emit-u8 port #x03)
        (emit-u8 port #x00) ;; elemkind: funcref
        (emit-vec port idx emit-u32))
-      (($ <elem> id 'active 0 'funcref offset (expr ...))
+      (($ <elem> id 'active 0 (? funcref?) offset (expr ...))
        (emit-u8 port #x04)
        (emit-expr port offset)
        (emit-vec port expr emit-expr))
@@ -820,11 +1195,24 @@
                      (emit-val-type port vt))))))
     (match func
       (($ <func> id type locals body)
-       (emit-vec/u8 port
-                    (call-with-output-bytevector
-                     (lambda (port)
-                       (emit-compressed-locals port locals)
-                       (emit-expr port body)))))))
+       (define debug-ctx (make-debug-ctx))
+       (define bytes
+         (call-with-output-bytevector
+          (lambda (port)
+            (emit-compressed-locals port locals)
+            (emit-instructions port debug-ctx body)
+            (emit-end port))))
+       (emit-u32 port (bytevector-length bytes))
+       (define low-pc (port-position port))
+       (define high-pc (+ low-pc (bytevector-length bytes)))
+       (put-bytevector port bytes)
+       (match debug-ctx
+         (#(local-sources attrs)
+          (values (map (match-lambda
+                         ((pc . src)
+                          (cons (+ pc low-pc) src)))
+                       local-sources)
+                  (vector (reverse attrs) low-pc high-pc)))))))
 
   (define (emit-data port data)
     (match data
@@ -945,12 +1333,49 @@
           (emit-section port 12 (call-with-output-bytevector
                                  (lambda (port)
                                    (emit-u32 port (length datas))))))
-        (emit-vec-section port 10 funcs emit-func-def)
+        (define sources '())
+        (define meta '())
+        (define code-section-size 0)
+        (unless (null? funcs)
+          (emit-section
+           port 10
+           (call-with-output-bytevector
+            (lambda (port)
+              (emit-vec
+               port funcs
+               (lambda (port func)
+                 (call-with-values (lambda () (emit-func-def port func))
+                   (lambda (func-sources func-meta)
+                     (set! sources (append func-sources sources))
+                     (set! meta (cons func-meta meta))))))
+              (set! code-section-size (port-position port))))))
         (emit-vec-section port 11 datas emit-data)
-        (unless (null? custom)
-          (for-each (lambda (custom)
-                      (emit-section port 0
-                                    (call-with-output-bytevector
-                                     (lambda (port)
-                                       (emit-custom port custom)))))
-                    custom)))))))
+        (call-with-values
+            (lambda ()
+              (match (vector meta sources)
+                (#((#(() _ _) ...) ())
+                 ;; No attrs and no sources?  No debuginfo.
+                 (values #f #f #f #f #f))
+                (_
+                 (link-debug meta sources code-section-size))))
+          (lambda (debug_info debug_abbrev debug_str debug_loc debug_lines)
+            (define (maybe-adjoin custom . maybe-sections)
+              (let lp ((maybe-sections maybe-sections) (out custom))
+                (match maybe-sections
+                  (() out)
+                  ((#f . maybe-sections) (lp maybe-sections out))
+                  ((section . maybe-sections)
+                   (lp maybe-sections (cons section out))))))
+            (let ((custom (maybe-adjoin custom
+                                        debug_info
+                                        debug_abbrev
+                                        debug_str
+                                        debug_loc
+                                        debug_lines)))
+              (unless (null? custom)
+                (for-each (lambda (custom)
+                            (emit-section port 0
+                                          (call-with-output-bytevector
+                                           (lambda (port)
+                                             (emit-custom port custom)))))
+                          custom))))))))))

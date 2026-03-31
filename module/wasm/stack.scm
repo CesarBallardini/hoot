@@ -444,6 +444,8 @@
   (match inst
     ((op . args)
      (match op
+       ('$source (-> '() '()))
+       ('$attr (-> '() '()))
        ('unreachable (-> '() #f))
        ('nop (-> '() '()))
 

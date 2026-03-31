@@ -1,5 +1,5 @@
 ;;; WebAssembly compiler
-;;; Copyright (C) 2023, 2024, 2025, 2025 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025, 2025, 2026 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;; Copyright (C) 2023 David Thompson <dave@spritely.institute>
 ;;;
@@ -46,7 +46,9 @@
             default-debug-level))
 
 (define (available-debug-options)
-  '((names 1 "emit WebAssembly name section")
+  '((introspection 1 "emit ability to map function values to their names")
+    (sources 1 "emit DWARF source location information")
+    (names 2 "emit WebAssembly name section")
     (runtime-modules 1 "register all definitions with run-time module system")
     (mutable-defs 2 "allow all definitions to be updated at run-time")))
 (define (lookup-debug-option opt debug-options debug-level)
@@ -472,6 +474,10 @@ module bindings (private and exported) to be mutated at run-time."
                   (opts '()))
   (define emit-names?
     (lookup-debug-option 'names debug-options debug-level))
+  (define emit-introspection?
+    (lookup-debug-option 'introspection debug-options debug-level))
+  (define emit-sources?
+    (lookup-debug-option 'sources debug-options debug-level))
   (define tree-il
     (scheme->sealed-tree-il expr #:imports imports
                             #:import-abi? import-abi?
@@ -500,6 +506,8 @@ module bindings (private and exported) to be mutated at run-time."
                          #:dump-cps? dump-cps?
                          #:dump-wasm? dump-wasm?
                          #:emit-names? emit-names?
+                         #:emit-introspection? emit-introspection?
+                         #:emit-sources? emit-sources?
                          #:opts opts)))
 
 (define* (read-and-compile port #:key

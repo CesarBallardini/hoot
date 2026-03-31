@@ -229,7 +229,7 @@
         (_ joins)))
     cps empty-intset)))
 
-(define* (lower-to-wasm cps #:key import-abi? (debug-level 1))
+(define* (lower-to-wasm cps #:key import-abi? emit-sources? emit-introspection?)
   (define max-args 0)
   ;; interning constants into constant table
   ;; finalizing constant table
@@ -2325,33 +2325,53 @@
               (y  `((block #f ,void-block-type
                            ,(node-within label ys (push-block y ctx)))
                     . ,(do-tree y ctx)))))))
+      (define (attach-src src tail)
+        (if emit-sources?
+            (match src
+              ((or #f #(#f #f #f)) tail)
+              (src (cons `($source ,src) tail)))
+            tail))
+      (define (attach-name name tail)
+        (if (and emit-introspection? name)
+            (cons `($attr name ,(symbol->string name)) tail)
+            tail))
       (define (emit-term label term ctx)
         ;; could change to bind names at continuation?
         (match term
           (($ $continue k src exp)
-           (match (intmap-ref cps k)
-             (($ $ktail)
-              (compile-tail src exp))
-             (($ $kargs _ vars)
-              `(,@(compile-values src exp)
-                ,@(reverse (map local.set vars))
-                . ,(do-branch label k ctx)))
-             (($ $kreceive ($ $arity req () rest () #f) kargs)
-              (error "kreceive should be tailified away"))))
+           (attach-src
+            src
+            (match (intmap-ref cps k)
+              (($ $ktail)
+               (compile-tail src exp))
+              (($ $kargs _ vars)
+               `(,@(compile-values src exp)
+                 ,@(reverse (map local.set vars))
+                 . ,(do-branch label k ctx)))
+              (($ $kreceive ($ $arity req () rest () #f) kargs)
+               (error "kreceive should be tailified away")))))
           (($ $branch kf kt src op param args)
-           `(,@(compile-test src op param args)
-             (if #f ,void-block-type
-                 ,(do-branch label kt (push-if ctx))
-                 ,(do-branch label kf (push-if ctx)))))
+           (attach-src
+            src
+            `(,@(compile-test src op param args)
+              (if #f ,void-block-type
+                  ,(do-branch label kt (push-if ctx))
+                  ,(do-branch label kf (push-if ctx))))))
           (($ $switch kf kt* src arg)
-           `(,(local.get arg)
-             (i32.wrap_i64)
-             (br_table ,(map (lambda (k) (lookup-label k ctx)) kt*)
-                       ,(lookup-label kf ctx))))
+           (attach-src
+            src
+            `(,(local.get arg)
+              (i32.wrap_i64)
+              (br_table ,(map (lambda (k) (lookup-label k ctx)) kt*)
+                        ,(lookup-label kf ctx)))))
           (($ $prompt k kh src escape? tag)
-           (error "prompts should be removed by tailification?"))
+           (attach-src
+            src
+            (error "prompts should be removed by tailification?")))
           (($ $throw src op param args)
-           (compile-throw src op param args))))
+           (attach-src
+            src
+            (compile-throw src op param args)))))
       (define (emit-fun/dispatch label self kentry ctx)
         ;; An arity-checking function; let the clause check
         ;; the arity.
@@ -2646,12 +2666,14 @@
           (($ $kreceive)
            (error "kreceive should be tailified away"))
           (($ $kfun src meta self ktail kentry)
-           (match (intmap-ref cps kentry)
-             (($ $kclause)
-              (emit-fun/dispatch label self kentry ctx))
-             (($ $kargs names vars _)
-              (let ((vars (if self (cons self vars) vars)))
-                (emit-fun/direct kentry vars ctx)))))
+           (attach-src
+            src
+            (match (intmap-ref cps kentry)
+              (($ $kclause)
+               (emit-fun/dispatch label self kentry ctx))
+              (($ $kargs names vars _)
+               (let ((vars (if self (cons self vars) vars)))
+                 (emit-fun/direct kentry vars ctx))))))
           (($ $kclause arity kbody kalt)
            (emit-clause label arity kbody kalt ctx))
           (($ $ktail)
@@ -2742,7 +2764,11 @@
                                 vars)
                            '()))))
                  locals
-                 (init-joins code))))
+                 (attach-name
+                  (match (intmap-ref cps kfun)
+                    (($ $kfun src meta self ktail kentry)
+                     (assq-ref meta 'name)))
+                  (init-joins code)))))
 
   (define (compute-globals)
     (fold1 (lambda (entry globals)
@@ -2759,13 +2785,10 @@
 
   (define (compute-exports)
     (define (add-introspection exports)
-      (cond
-       ((< debug-level 1) exports)
-       (else
-        (cons* (make-export "%instance-code" 'func '$%instance-code)
-               (make-export "%instance-code-name" 'func '$%instance-code-name)
-               (make-export "%instance-code-source" 'func '$%instance-code-source)
-               exports))))
+      (if emit-introspection?
+          (cons (make-export "%instance-code" 'table '$%instance-code)
+                exports)
+          exports))
     (add-introspection
      (list (make-export "$load" 'global '$load))))
 
@@ -2817,85 +2840,58 @@
                  (global.set $load)
                  . ,relocs)))
 
-  (define (compute-introspection-funcs)
+  (define (compute-introspection-tables)
+    (if emit-introspection?
+        (let ((size (intset-fold (lambda (_ size) (1+ size))
+                                 funcs-needing-metadata 0)))
+          (list
+           (make-table '$%instance-code
+                       (make-table-type (make-limits size size)
+                                        (make-ref-type #t 'func))
+                       '((ref.null func)))))
+        '()))
+
+  (define (compute-introspection-elems)
+    (if emit-introspection?
+        (list
+         (make-elem '$%instance-code 'active '$%instance-code
+                    (make-ref-type #t 'func)
+                    '((i32.const 0))
+                    (intset-fold-right
+                     (lambda (kfun inits)
+                       (cons `((ref.func ,(func-label kfun))) inits))
+                     funcs-needing-metadata '())))
+        '()))
+
+  (define (attach-introspectable-attributes funcs)
     ;; FIXME: Remove this when we require Guile 3.0.11.
     (set! funcs-needing-metadata (persistent-intset funcs-needing-metadata))
-    (define (func-source kfun)
-      (match (intmap-ref cps kfun)
-        (($ $kfun src meta self kentry ktail)
-         (push-source src))))
-    (define (func-name kfun)
-      (match (intmap-ref cps kfun)
-        (($ $kfun src meta self kentry ktail)
-         (match (assq-ref meta 'name)
-           (#f `((ref.null string)))
-           (name `((string.const ,(symbol->string name))))))))
-    (define (dispatch-funcs-by-index handler)
-      (define (intset-map f set)
-        (intset-fold-right (lambda (i out) (cons (f i) out)) set '()))
-      `(block $not-found ,void-block-type
-              ,(intset-fold
-                (lambda (kfun out)
-                  `((block ,(func-label kfun) ,void-block-type ,out)
-                    . ,(handler kfun)))
-                funcs-needing-metadata
-                `((local.get $i)
-                  (br_table ,(intset-map func-label funcs-needing-metadata)
-                            $not-found)))))
-    (cond
-     ((< debug-level 1) '())
-     (else
-      (list
-       (make-func '$%instance-code
-                  (make-type-use #f (make-func-sig
-                                     (list (make-param '$i 'i32))
-                                     (list (make-ref-type #t 'func))))
-                  '()
-                  `(,(dispatch-funcs-by-index
-                      (lambda (kfun)
-                        `((ref.func ,(func-label kfun))
-                          (return))))
-                    (ref.null func)))
-       (make-func '$%instance-code-name
-                  (make-type-use #f (make-func-sig
-                                     (list (make-param '$i 'i32))
-                                     (list (make-ref-type #t 'string))))
-                  '()
-                  `(,(dispatch-funcs-by-index
-                      (lambda (kfun)
-                        `(,@(func-name kfun)
-                          (return))))
-                    (ref.null string)))
-       (make-func '$%instance-code-source
-                  (make-type-use #f
-                                 (make-func-sig
-                                  (list (make-param '$i 'i32))
-                                  (list (make-ref-type #t 'string) 'i32 'i32)))
-                  '()
-                  `(,(dispatch-funcs-by-index
-                      (lambda (kfun)
-                        `(,@(func-source kfun)
-                          (return))))
-                    (unreachable)))))))
+    (define (annotate-introspectable kfun func)
+      (if (intset-ref funcs-needing-metadata kfun)
+          (match func
+            (($ <func> id type locals body)
+             (make-func id type locals
+                        (cons '($attr introspectable? #t) body))))
+          func))
+    (intmap-map->list annotate-introspectable funcs))
 
-  (let* ((funcs
-          (intmap-map->list lower-func (compute-reachable-functions cps 0)))
+  (let* ((funcs (attach-introspectable-attributes
+                 (intmap-map lower-func (compute-reachable-functions cps 0))))
          (start-func (compute-start-function funcs))
-         (introspection-funcs (compute-introspection-funcs))
          (types (append (intmap-map->list make-closure-type closure-types)
                         (make-struct-types)))
-         (tables '())
+         (tables (compute-introspection-tables))
          (memories '())
          (globals (compute-globals))
          (exports (compute-exports))
          (start '$start)
-         (elems '())
+         (elems (compute-introspection-elems))
          (tags '())
          (datas (reverse datas))
          (strings '())
          (custom '()))
     (values (make-wasm '$scheme types imports
-                       (cons start-func (append introspection-funcs funcs))
+                       (cons start-func funcs)
                        tables memories globals exports
                        start elems datas tags strings custom)
             max-struct-nfields)))
@@ -2909,6 +2905,8 @@
                                (warning-level #f)
                                (dump-cps? #f)
                                (dump-wasm? #f)
+                               (emit-introspection? #f)
+                               (emit-sources? #f)
                                (emit-names? #f)
                                (opts '()))
   (define (lower-and-tailify cps)
@@ -2920,7 +2918,9 @@
     (when dump-cps?
       (dump cps))
     (let-values (((wasm max-struct-nfields)
-                  (lower-to-wasm cps #:import-abi? import-abi?)))
+                  (lower-to-wasm cps #:import-abi? import-abi?
+                                 #:emit-introspection? emit-introspection?
+                                 #:emit-sources? emit-sources?)))
       (let* ((wasm (if export-abi? (export-abi wasm) wasm))
              (wasm (if export-main? (export-main wasm) wasm))
              (stdlib (compute-stdlib import-abi? max-struct-nfields))

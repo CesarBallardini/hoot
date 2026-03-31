@@ -1,5 +1,5 @@
 ;;; Test script to compile Scheme expressions to wasm, then apply via V8
-;;; Copyright (C) 2023, 2024 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -43,40 +43,45 @@
      (lambda () (f wasm-file-name))
      (lambda () (delete-file wasm-file-name)))))
 
+(define (call-with-compiled-wasm-files wasm* f)
+  (match wasm*
+    (() (f '()))
+    ((wasm . wasm*)
+     (call-with-compiled-wasm-file
+      wasm
+      (lambda (file)
+        (call-with-compiled-wasm-files wasm*
+                                       (lambda (files)
+                                         (f (cons file files)))))))))
+
 (define (run-v8 . args)
   (let* ((v8 (or %node %d8))
-         (pid (spawn v8 (cons v8 args))))
+         (pid (spawn v8 (cons* v8 "--experimental-wasm-exnref" args))))
     (exit (status:exit-val (cdr (waitpid pid))))))
 
-(define (compile-call form)
-  (let lp ((form form) (files '()) (first? #t))
-    (match form
-      (()
-       (let ((runner (in-vicinity %js-runner-dir "call.js")))
-         (apply run-v8 runner "--" %reflect-js-dir %reflect-wasm-dir
-                (reverse files))))
-      ((x . form)
-       (call-with-compiled-wasm-file
-        (compile x #:import-abi? (not first?) #:export-abi? first?)
-        (lambda (file)
-          (lp form (cons file files) #f)))))))
+(define (perform-call proc args)
+  (call-with-compiled-wasm-files
+   (cons proc args)
+   (lambda (files)
+     (let ((runner (in-vicinity %js-runner-dir "call.js")))
+       (apply run-v8 runner "--" %reflect-js-dir %reflect-wasm-dir
+              files)))))
 
-(define (read1 str)
+(define (scheme-string->wasm str proc?)
   (call-with-input-string
    str
    (lambda (port)
-     (let ((expr (read port)))
-       (when (eof-object? expr)
-         (error "No expression to evaluate"))
-       (let ((tail (read port)))
-         (unless (eof-object? tail)
-           (error "Unexpected trailing expression" tail)))
-       expr))))
+     (read-and-compile port
+                       #:debug-level 1
+                       #:import-abi? (not proc?)
+                       #:export-abi? proc?))))
 
 (when (batch-mode?)
   (match (program-arguments)
     ((arg0 f . args)
-     (compile-call (cons (read1 f) (map read1 args))))
+     (perform-call (scheme-string->wasm f #t)
+                   (map (lambda (arg) (scheme-string->wasm arg #f))
+                        args)))
     ((arg0 . _)
      (format (current-error-port) "usage: ~a FUNC ARG...\n" arg0)
      (exit 1))))

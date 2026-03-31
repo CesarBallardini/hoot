@@ -106,6 +106,8 @@
   (match inst
     ((op . args)
      (match op
+       ('$source              (fx () ()))
+       ('$attr                (fx () ()))
        ('unreachable          (fx! () ()))
        ('nop                  (fx () ()))
        ('block                (fx! * *))

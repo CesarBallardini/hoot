@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2024, 2025 Igalia, S.L.
+;;; Copyright (C) 2023, 2024, 2025, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -181,7 +181,8 @@
 ;;                              (lp (1+ n))
 ;;                              n))))
 
-(with-additional-imports ((only (hoot procedures) procedure-name))
-  (test-call "list" procedure-name list))
+(with-debug-options (introspection)
+  (with-additional-imports ((only (hoot procedures) procedure-name))
+    (test-call "list" procedure-name list)))
 
 (test-end* "test-procedures")
