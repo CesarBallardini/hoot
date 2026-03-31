@@ -2564,7 +2564,7 @@ equality testing."
         ('weak-key (weak-key-hashtable-set! table* key val))
         ('weak-value (weak-value-hashtable-set! table* key val))
         ('doubly-weak (doubly-weak-hashtable-set! table* key val)))
-      (if #f #f)))
+      val))
   (define (hash-set! table key val)
     "Find the entry in @var{table} associated with @var{key} and store
 @var{val} there.  Uses @code{equal?} for equality testing."

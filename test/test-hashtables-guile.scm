@@ -62,6 +62,13 @@
                  (hash-set! table "baz" 3)
                  (hash-count (lambda (key val) #t) table))))
 
+  ;; hash-set! and friends return the value.
+  (test-call "(1 2 3)"
+             (lambda ()
+               (list (hashq-set! (make-hash-table) 'foo 1)
+                     (hashv-set! (make-hash-table) 'bar 2)
+                     (hash-set!  (make-hash-table) 'baz 3))))
+
   ;; clear, fold, and for-each on an empty table should no-op because
   ;; we don't yet know the concrete table type.
   (test-call "#t"
