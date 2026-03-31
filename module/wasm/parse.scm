@@ -1177,7 +1177,10 @@
                             (let ((name (get-name port)))
                               (if (string=? name "name")
                                   (parse-names port)
-                                  (make-custom name (get-bytevector-all port)))))
+                                  (make-custom name
+                                               (match (get-bytevector-all port)
+                                                 ((? eof-object?) #vu8())
+                                                 (bytes bytes))))))
                           (lambda () #f))
       (#f custom)
       (sec (parse-custom port (cons sec custom)))))
