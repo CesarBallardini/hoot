@@ -62,7 +62,7 @@
      x))
   x)
 
-(define default-debug-level (make-parameter 0 level-validator))
+(define default-debug-level (make-parameter 1 level-validator))
 
 (define base-features
   '(r7rs exact-closed ieee-float full-unicode ratios wasm hoot hoot-1.0))
