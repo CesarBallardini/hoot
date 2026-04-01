@@ -663,9 +663,13 @@ of available warnings.
 Specify optimization passes to run; use @code{-Ohelp} for a list of
 available optimizations
 
-@item -g, -g@var{n}, -g@var{opt}
+@item -g@var{n}, -g@var{opt}
 Control level and kind of debugging code; use @var{-ghelp} for a list
 of available options.
+
+@item -f@var{opt}
+Control optional feature flags; use @var{-fhelp} for a list of
+available options.
 
 @item --mode=@var{mode}
 Compile the Wasm in @var{mode}.
@@ -3259,7 +3263,7 @@ is typically reserved for @emph{development builds only}, as its main
 use case is for interactive development and their presence
 significantly increases binary size.  To use the runtime module
 system, ensure that programs are compiled with
-@code{-gruntime-modules}.
+@code{-fruntime-modules}.
 
 @deffn {Parameter} the-root-module
 Parameter containing the current root of the runtime module graph.

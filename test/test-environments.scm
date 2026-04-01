@@ -13,7 +13,6 @@
 ;;; limitations under the License.
 
 (use-modules (srfi srfi-64)
-             ((hoot compile) #:select (default-debug-level))
              (test utils))
 
 (test-begin "test-environments")
@@ -22,17 +21,17 @@
                           (hoot environments)
                           (hoot syntax-transformers))
 
-  (parameterize ((default-debug-level 1)
-                 ;; FIXME: Re-enable when hoot-vm is faster.
-                 (use-hoot-vm? #f))
-    (test-call "#t"
-               (lambda ()
-                 (module? (environment))))
+  ;; FIXME: Re-enable when hoot-vm is faster.
+  (parameterize ((use-hoot-vm? #f))
+    (with-feature-options (runtime-modules)
+      (test-call "#t"
+                 (lambda ()
+                   (module? (environment))))
 
-    (test-call "#t"
-               (lambda ()
-                 (syntax-transformer?
-                  (module-ref (environment '(hoot core-syntax)) 'if
-                              #:private? #t))))))
+      (test-call "#t"
+                 (lambda ()
+                   (syntax-transformer?
+                    (module-ref (environment '(hoot core-syntax)) 'if
+                                #:private? #t)))))))
 
 (test-end* "test-environments")

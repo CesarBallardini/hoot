@@ -13,7 +13,6 @@
 ;;; limitations under the License.
 
 (use-modules (srfi srfi-64)
-             ((hoot compile) #:select (default-debug-level))
              (test utils))
 
 (test-begin "test-eval")
@@ -52,7 +51,7 @@
      (syntax-case stx ()
        ((_ form)
         (let ((repr (object->string (primitive-eval (syntax->datum #'form)))))
-          #`(parameterize ((default-debug-level 1))
+          #`(with-feature-options (runtime-modules)
               (test-call #,repr
                          (lambda (exp)
                            (eval exp (environment '(hoot core-syntax))))

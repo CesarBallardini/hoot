@@ -43,7 +43,7 @@ $(top_builddir)/reflect-wasm/reflect.wasm: reflect-wasm/reflect.wat module/hoot/
 
 $(top_builddir)/repl/repl.wasm: repl/repl.scm
 	$(AM_V_GEN)$(MKDIR_P) $(dir $@) && \
-	  $(top_builddir)/pre-inst-env $(GUILD) compile-wasm -gruntime-modules \
+	  $(top_builddir)/pre-inst-env $(GUILD) compile-wasm -fruntime-modules \
 	    -o "$@" "$<"
 
 TEST_EXTENSIONS = .scm

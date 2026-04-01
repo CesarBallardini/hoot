@@ -130,6 +130,20 @@
                         (else
                          (fail "unexpected `-g' argument: ~a; try `-ghelp'"
                                arg))))))))
+        (option '(#\f) #t #f
+                (lambda (opt name arg result)
+                  (let ((arg (string->symbol arg)))
+                    (cond
+                     ((assq arg (available-feature-options))
+                      (acons 'feature-options
+                             (cons arg (assq-ref result 'feature-options))
+                             result))
+                     ((eq? arg 'help)
+                      (show-feature-help)
+                      (exit 0))
+                     (else
+                      (fail "unexpected `-f' argument: ~a; try `-fhelp'"
+                            arg))))))
         (option '("r7rs") #f #f
 		(lambda (opt name arg result)
 		  (alist-cons 'install-r7rs? #t result)))
@@ -199,6 +213,7 @@ options."
                (optimization-level . ,(default-optimization-level))
                (debug-level . ,(default-debug-level))
                (debug-options . ())
+               (feature-options . ())
                (warnings unsupported-warning)
                (mode . primary))))
 
@@ -251,7 +266,18 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
             (available-debug-options))
   (format #t "~%")
   (format #t "You may also specify debug options as `-g0`, `-g1', or `-g2`.~%")
-  (format #t "Passing `-g` is the same as `-g1'.~%"))
+  (format #t "The default debug level is ~a.~%" (default-debug-level))
+  ;; FIXME: Print this when -g with no arg actually works.
+  ;; (format #t "Passing `-g' is the same as `-g1'.~%")
+  )
+
+(define (show-feature-help)
+  (format #t "The available features are:~%~%")
+  (for-each (match-lambda
+              ((opt help)
+               (format #t "  -f~22A ~A~%" opt help)))
+            (available-feature-options))
+  (format #t "~%"))
 
 (define (unwind-protect body unwind)
   (call-with-values
@@ -317,31 +343,32 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
 
 (define (compile-wasm . args)
   (let* ((options         (parse-args args))
-         (help?           (assoc-ref options 'help?))
-         (warning-level   (assoc-ref options 'warning-level))
-         (optimization-level (assoc-ref options 'optimization-level))
+         (help?           (assq-ref options 'help?))
+         (warning-level   (assq-ref options 'warning-level))
+         (optimization-level (assq-ref options 'optimization-level))
          (import-abi?     (match (assq-ref options 'mode)
                             ((or 'standalone 'primary) #f)
                             ('secondary #t)))
          (export-abi?     (match (assq-ref options 'mode)
                             ('primary #t)
                             ((or 'standalone 'secondary) #f)))
-         (dump-wasm?      (assoc-ref options 'dump-wasm?))
-         (dump-cps?       (assoc-ref options 'dump-cps?))
-         (dump-tree-il?   (assoc-ref options 'dump-tree-il?))
-         (debug-level     (assoc-ref options 'debug-level))
-         (debug-options   (assoc-ref options 'debug-options))
+         (dump-wasm?      (assq-ref options 'dump-wasm?))
+         (dump-cps?       (assq-ref options 'dump-cps?))
+         (dump-tree-il?   (assq-ref options 'dump-tree-il?))
+         (debug-level     (assq-ref options 'debug-level))
+         (debug-options   (assq-ref options 'debug-options))
+         (feature-options (assq-ref options 'feature-options))
          (compile-opts    `(#:warnings
-                            ,(assoc-ref options 'warnings)
+                            ,(assq-ref options 'warnings)
                             ,@(append-map
                                (lambda (opt)
                                  (match opt
                                    (('optimizations . opts) opts)
                                    (_ '())))
                                options)))
-         (input-files     (assoc-ref options 'input-files))
-	 (output-file     (assoc-ref options 'output-file))
-         (bundle-dir      (match (assoc-ref options 'bundle-dir)
+         (input-files     (assq-ref options 'input-files))
+	 (output-file     (assq-ref options 'output-file))
+         (bundle-dir      (match (assq-ref options 'bundle-dir)
                             (#f #f)
                             (#t
                              (unless output-file
@@ -351,12 +378,12 @@ There is NO WARRANTY, to the extent permitted by law.~%"))
                              (unless output-file
                                (fail "`-b' must be used with `-o'"))
                              dir)))
-	 (vm              (or (assoc-ref options 'vm)
+	 (vm              (or (assq-ref options 'vm)
                               (and (not output-file)
                                    'hoot)))
-         (user-imports    (and=> (assoc-ref options 'user-imports)
+         (user-imports    (and=> (assq-ref options 'user-imports)
                                  canonicalize-path))
-         (async?          (assoc-ref options 'async?)))
+         (async?          (assq-ref options 'async?)))
     (when (or help? (null? input-files))
       (format #t "Usage: compile-wasm [OPTION] FILE
 Compile the Guile source file FILE into a WebAssembly module file.
@@ -408,6 +435,8 @@ Compile the Guile source file FILE into a WebAssembly module file.
                        online debugging, e.g. from an interactive REPL
   -gN, -gOPT           control level and kind of debugging code; use `-ghelp`
                        for a list of available options
+  -fOPT                control optional feature flags; use `-fhelp' for a
+                       list of available options
 
 Report bugs to <~A>.~%"
               %guile-bug-report-address)
@@ -442,6 +471,7 @@ Report bugs to <~A>.~%"
                                    #:dump-wasm? dump-wasm?
                                    #:debug-level debug-level
                                    #:debug-options debug-options
+                                   #:feature-options feature-options
                                    #:opts compile-opts))))
          (call-with-output-file-as-needed
           (lambda (out)

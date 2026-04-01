@@ -47,7 +47,8 @@
             test-end*
             with-imports
             with-additional-imports
-            with-debug-options))
+            with-debug-options
+            with-feature-options))
 
 (define test-hosts (string-split (or (getenv "WASM_HOST") "node,hoot") #\,))
 (define use-d8? (make-parameter (member "d8" test-hosts)))
@@ -169,6 +170,7 @@
 
 (define %imports (make-parameter '((scheme base))))
 (define %debug-options (make-parameter '()))
+(define %feature-options (make-parameter '()))
 
 (define (imports-for-expr expr)
   ;; In the test suite we sometimes compile datums; don't load any
@@ -183,6 +185,7 @@
 (define cache (make-hash-table))
 (define (compile/cache expr . args)
   (let ((args (cons* #:debug-options (%debug-options)
+                     #:feature-options (%feature-options)
                      #:imports (imports-for-expr expr)
                      args)))
     (cond
@@ -255,4 +258,8 @@
 
 (define-syntax-rule (with-debug-options (opt ...) . body)
   (parameterize ((%debug-options (cons* 'opt ... (%debug-options))))
+    . body))
+
+(define-syntax-rule (with-feature-options (opt ...) . body)
+  (parameterize ((%feature-options (cons* 'opt ... (%feature-options))))
     . body))
