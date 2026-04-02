@@ -286,13 +286,19 @@
                 `((i32.const ,(target-hashq x))
                   (i32.const ,(bitvector-length x))
                   ,@(let* ((u32v (uniform-array->bytevector x))
-                           (u32len (/ (bytevector-length u32v) 4)))
-                      (unless (eq? (native-endianness) (endianness little))
-                        (error "unsupported"))
+                           (u32len (/ (bytevector-length u32v) 4))
+                           (s32-ref
+                            ;; Reverse byte order on big endian hosts
+                            ;; since wasm target is little endian.
+                            (if (eq? (native-endianness) (endianness little))
+                                (lambda (i)
+                                  (bytevector-s32-native-ref u32v (* i 4)))
+                                (lambda (i)
+                                  (bytevector-s32-ref u32v (* i 4)
+                                                      (endianness big))))))
                       (let lp ((i 0))
                         (if (< i u32len)
-                            (cons `(i32.const
-                                    ,(bytevector-s32-native-ref u32v (* i 4)))
+                            (cons `(i32.const ,(s32-ref i))
                                   (lp (1+ i)))
                             '())))
                   (array.new_fixed $raw-bitvector
