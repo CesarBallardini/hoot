@@ -21,6 +21,7 @@ SOURCES = 					\
   wasm/parse.scm				\
   wasm/canonical-types.scm			\
   wasm/stack.scm				\
+  wasm/strip.scm				\
   wasm/subtyping.scm				\
   wasm/symbolify.scm				\
   wasm/validate.scm				\
