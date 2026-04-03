@@ -2,8 +2,10 @@
 -*- scheme -*-
 !#
 
-(use-modules (hoot config)
+(use-modules (hoot cli)
+             (hoot config)
              (hoot frontend)
+             (hoot frontend-cli)
              (hoot web-server)
              (ice-9 binary-ports)
              (ice-9 match)
@@ -35,14 +37,8 @@
     ("help" dispatch-help)
     ("repl" dispatch-repl)
     ("server" dispatch-server)
+    ("compile" dispatch-compile)
     (_ #f)))
-
-(define %version-option
-  (option '(#\v "version") #f #f
-          (lambda (opt name arg result)
-            (display %version)
-            (newline)
-            (exit 0))))
 
 (define %repl-options
   (list %version-option
@@ -149,6 +145,7 @@ See \"Invoking hoot server\" in the manual, for more.
 Hoot WebAssembly toolkit.
 
 Available commands:
+  compile
   help
   repl 
   server

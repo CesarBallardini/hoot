@@ -26,10 +26,12 @@ SOURCES = 					\
   wasm/validate.scm				\
   wasm/vm.scm					\
   hoot/backend.scm				\
+  hoot/cli.scm				\
   hoot/config.scm				\
   hoot/compile.scm				\
   hoot/inline-wasm.scm				\
   hoot/frontend.scm				\
+  hoot/frontend-cli.scm				\
   hoot/library.scm				\
   hoot/library-group.scm			\
   hoot/primitives.scm				\
