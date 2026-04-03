@@ -2132,6 +2132,8 @@
           (#('syntax? #f (a))           `(,(local.get a) (ref.test ,(make-ref-type #f '$syntax))))
           (#('procedure? #f (a))        `(,(local.get a) (ref.test ,(make-ref-type #f '$proc))))
           (#('bytevector? #f (a))       `(,(local.get a) (ref.test ,(make-ref-type #f '$bytevector))))
+          (#('mutable-bytevector? #f (a))  `(,(local.get a) (ref.test ,(make-ref-type #f '$mutable-bytevector))))
+          (#('immutable-bytevector? #f (a)) `(,(local.get a) (ref.test ,(make-ref-type #f '$bytevector))))
           (#('weak-table? #f (a))       `(,(local.get a) (ref.test ,(make-ref-type #f '$weak-table))))
           (#('bitvector? #f (a))        `(,(local.get a) (ref.test ,(make-ref-type #f '$bitvector))))
           (#('port? #f (a))             `(,(local.get a) (ref.test ,(make-ref-type #f '$port))))
