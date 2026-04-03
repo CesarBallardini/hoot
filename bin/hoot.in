@@ -2,8 +2,10 @@
 -*- scheme -*-
 !#
 
-(use-modules (hoot config)
+(use-modules (hoot cli)
+             (hoot config)
              (hoot frontend)
+             (hoot frontend-cli)
              (hoot web-server)
              (ice-9 binary-ports)
              (ice-9 match)
@@ -12,54 +14,6 @@
 
 (define %default-http-port 8080)
 (define %default-repl-port 37146)
-
-(define %info-options
-  (list (option '(#\v "version") #f #f
-                (lambda (opt name arg result)
-                  (display %version)
-                  (newline)
-                  (exit 0)))
-        (option '(#\h "help") #f #f
-                (lambda (opt name arg result)
-                  (display "hoot SUBCOMMAND [OPTION] ...
-
-subcommands:
-  repl
-  server
-
-common:
-  -h, --help             print this help message
-  -v, --version          print version
-
-repl:
-  -L, --load-path=DIR    add DIR to module load path
-  -c, --connect[=PORT]   connect to REPL server listening on PORT or 37146
-
-server:
-  -p, --port=PORT        listen for HTTP requests on PORT
-  --repl-port=PORT       listen for REPL clients on PORT
-")
-                  (exit 0)))))
-
-(define %repl-options
-  (cons* (option '(#\L "load-path") #t #f
-                 (lambda (opt name arg result)
-                   (alist-cons 'load-path arg result)))
-         (option '(#\c "connect") #f #t
-                 (lambda (opt name arg result)
-                   (define port
-                     (if arg (string->number arg) %default-repl-port))
-                   (alist-cons 'port port result)))
-         %info-options))
-
-(define %server-options
-  (cons* (option '(#\p "port") #t #f
-                 (lambda (opt name arg result)
-                   (alist-cons 'port (string->number arg) result)))
-         (option '("repl-port") #t #f
-                 (lambda (opt name arg result)
-                   (alist-cons 'repl-port (string->number arg) result)))
-         %info-options))
 
 (define* (parse-args options args #:optional (default '()))
   (args-fold args options
@@ -78,48 +32,146 @@ server:
          (cons v (collect alist key))
          (collect alist key)))))
 
-(match (command-line)
-  ((_ "repl" . args)
-   (define opts (parse-args %repl-options args))
-   (define load-path (append (hoot-load-path) (collect opts 'load-path)))
-   (define port (assq-ref opts 'port))
-   (cond
-    ;; Connect to a remote REPL.
-    (port
-     (let* ((sock (socket PF_INET SOCK_STREAM IPPROTO_TCP))
-            (pollset (vector (current-input-port) sock)))
-       ;; XXX: Not using fibers here since it's currently an optional
-       ;; dependency.
-       (setsockopt sock IPPROTO_TCP TCP_NODELAY 1)
-       (setvbuf sock 'block 1024)
-       (connect sock AF_INET INADDR_LOOPBACK port)
-       (let lp ()
-         (match (select pollset #() #())
-           ((#(in) _ _)
-            (match (get-bytevector-some in)
-              ((? eof-object?)
-               (values))
-              (bv
-               (let ((out (if (eq? in sock) (current-output-port) sock)))
-                 (put-bytevector out bv)
-                 (force-output out)
-                 (lp)))))))))
-    ;; Spawn a local REPL.
-    (else
-     (let ((node (or %node "node"))
-           (runner (in-vicinity %repl-dir "repl.js"))
-           (repl-wasm (in-vicinity %repl-dir "repl.wasm")))
-       (apply execlp node node "--experimental-wasm-exnref" runner "--"
-              %reflect-js-dir %reflect-wasm-dir repl-wasm load-path)))))
-  ((_ "server" . args)
-   (define default
-     `((port . ,%default-http-port)
-       (repl-port . ,%default-repl-port)))
-   (define opts (parse-args %server-options args default))
-   (serve #:port (assq-ref opts 'port)
-          #:repl-port (assq-ref opts 'repl-port)))
-  ((_ . args)
-   ;; Parse args in case of --help or --version.
-   (parse-args %info-options args)
-   (display "Run `hoot --help' for more information.\n")
-   (exit 1)))
+(define (command-dispatcher command)
+  (match command
+    ("help" dispatch-help)
+    ("repl" dispatch-repl)
+    ("server" dispatch-server)
+    ("compile" dispatch-compile)
+    (_ #f)))
+
+(define %repl-options
+  (list %version-option
+        (option '(#\h "help") #f #f
+                (lambda (opt name arg result)
+                  (display "Usage: hoot repl [OPTION] ...
+
+Run a Hoot REPL, either locally using Hoot's repl.wasm running on Node,
+or connecting to a remote REPL hosted by \"hoot server\".
+
+Available options:
+  -h, --help             print this help message
+  -v, --version          print version
+  -L, --load-path=DIR    add DIR to module load path
+  -c, --connect[=PORT]   connect to REPL server listening on PORT or 37146
+
+See \"Invoking hoot repl\" in the manual, for more.
+")
+                  (exit 0)))
+        (option '(#\L "load-path") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'load-path arg result)))
+        (option '(#\c "connect") #f #t
+                (lambda (opt name arg result)
+                  (define port
+                    (if arg (string->number arg) %default-repl-port))
+                  (alist-cons 'port port result)))))
+
+(define (dispatch-repl args)
+  (define opts (parse-args %repl-options args))
+  (define load-path (append (hoot-load-path) (collect opts 'load-path)))
+  (define port (assq-ref opts 'port))
+  (cond
+   ;; Connect to a remote REPL.
+   (port
+    (let* ((sock (socket PF_INET SOCK_STREAM IPPROTO_TCP))
+           (pollset (vector (current-input-port) sock)))
+      ;; XXX: Not using fibers here since it's currently an optional
+      ;; dependency.
+      (setsockopt sock IPPROTO_TCP TCP_NODELAY 1)
+      (setvbuf sock 'block 1024)
+      (connect sock AF_INET INADDR_LOOPBACK port)
+      (let lp ()
+        (match (select pollset #() #())
+          ((#(in) _ _)
+           (match (get-bytevector-some in)
+             ((? eof-object?)
+              (values))
+             (bv
+              (let ((out (if (eq? in sock) (current-output-port) sock)))
+                (put-bytevector out bv)
+                (force-output out)
+                (lp)))))))))
+   ;; Spawn a local REPL.
+   (else
+    (let ((node (or %node "node"))
+          (runner (in-vicinity %repl-dir "repl.js"))
+          (repl-wasm (in-vicinity %repl-dir "repl.wasm")))
+      (apply execlp node node "--experimental-wasm-exnref" runner "--"
+             %reflect-js-dir %reflect-wasm-dir repl-wasm load-path)))))
+
+(define %server-options
+  (list %version-option
+        (option '(#\h "help") #f #f
+                (lambda (opt name arg result)
+                  (display "Usage: hoot server [OPTION] ...
+
+Development web server with REPL proxy from browser.
+
+Available options:
+  -h, --help             print this help message
+  -v, --version          print version
+  -p, --port=PORT        listen for HTTP requests on PORT
+  --repl-port=PORT       listen for REPL clients on PORT
+
+See \"Invoking hoot server\" in the manual, for more.
+")
+                  (exit 0)))
+        (option '(#\p "port") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'port (string->number arg) result)))
+        (option '("repl-port") #t #f
+                (lambda (opt name arg result)
+                  (alist-cons 'repl-port (string->number arg) result)))))
+
+(define (dispatch-server args)
+  (define default
+    `((port . ,%default-http-port)
+      (repl-port . ,%default-repl-port)))
+  (define opts (parse-args %server-options args default))
+  (serve #:port (assq-ref opts 'port)
+         #:repl-port (assq-ref opts 'repl-port)))
+
+(define (dispatch-help args)
+  (match args
+    (((= command-dispatcher (and dispatch (not #f))) . args)
+     (dispatch (cons "--help" args)))
+    (((or "-v" "--version") . _)
+     (display %version)
+     (newline))
+    (_
+     (display "Usage: hoot COMMAND [OPTION] ...
+
+Hoot WebAssembly toolkit.
+
+Available commands:
+  compile
+  help
+  repl 
+  server
+
+Try \"hoot help COMMAND\" for more on a specific command.
+")
+     (newline))))
+
+(define (dispatch-main args)
+  (match args
+    ;; Strip off argv0.
+    ((_ . args)
+     (match args
+       (((= command-dispatcher dispatch) . args)
+        (dispatch args)
+        (exit 0))
+       ((or ()
+            ((or "-h" "--help" "-v" "--version") . _))
+        (dispatch-help args))
+       ((arg . _)
+        (if (string-prefix? "-" arg)
+            (format (current-error-port) "Invalid option: ~a\n" arg)
+            (format (current-error-port) "Unknown subcommand: ~a\n" arg))
+        (format (current-error-port)
+                "Run `hoot --help' for more information.\n")
+        (exit 1))))))
+
+(when (batch-mode?)
+  (dispatch-main (command-line)))
