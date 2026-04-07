@@ -504,8 +504,8 @@
            (-> type #f))))
        ('return_call_indirect
         (match args
-          (((= %lookup-func-sig
-               ($ <func-sig> (($ <param> id type) ...) results)))
+          ((table (= %lookup-func-sig
+                     ($ <func-sig> (($ <param> id type) ...) results)))
            (-> (append type '(i32)) #f))))
        ('call_ref
         (match args
