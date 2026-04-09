@@ -219,7 +219,9 @@ any of the names in the @var{aliases} list."
             ;; follow after the newline will *not* be read.  This is
             ;; very similar to Guile's default meta-command reader.
             (append (list #,@(make-list nreq #'(read port)))
-                    (let lp ((str (string-append (read-line) "\n")))
+                    (let lp ((str (match (read-line port)
+                                    ((? eof-object?) "")
+                                    (line (string-append line "\n")))))
                       (let ((port (open-input-string str)))
                         (match (read port)
                           ((? eof-object?) '())
