@@ -1824,6 +1824,12 @@ cp $prefix/share/guile-hoot/$version/reflect-wasm/*.wasm .
 @end example
 
 Don't forget to upload the Wasm files for the Scheme programs, too!
+Altenatively, @command{guild compile-wasm} can copy the support files
+for you:
+
+@example
+guild compile-wasm --bundle -o hello.wasm hello.scm
+@end example
 
 A bit of JavaScript code is needed to bootstrap a Scheme program using
 the @file{reflect-js/reflect.js} library (@pxref{JavaScript
