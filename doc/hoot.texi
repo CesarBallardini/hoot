@@ -2081,7 +2081,7 @@ Return the N-bit signed or unsigned integer from the bytevector
 
 @deffn {Procedure} bytevector-ieee-single-native-ref bv index
 @deffnx {Procedure} bytevector-ieee-double-native-ref bv index
-Return the single or double precision IEEE floating piont number from
+Return the single or double precision IEEE floating point number from
 the bytevector @var{bv} at @var{index} using the host's native
 endianness.
 @end deffn
@@ -2100,7 +2100,7 @@ Store @var{x} as an N-bit signed or unsigned integer in the bytevector
 
 @deffn {Procedure} bytevector-ieee-single-native-set! bv index x
 @deffnx {Procedure} bytevector-ieee-double-native-set! bv index x
-Store @var{x} as a single or double precision IEEE floating piont
+Store @var{x} as a single or double precision IEEE floating point
 number in the bytevector @var{bv} at @var{index} using the host's
 native endianness.
 @end deffn
