@@ -702,7 +702,6 @@
       ("weak_map_get" . ,hashq-ref)
       ("weak_map_set" . ,hashq-set!)
       ("weak_map_delete" . ,hashq-remove!)
-      ("fsqrt" . ,sqrt)
       ("fsin" . ,sin)
       ("fcos" . ,cos)
       ("ftan" . ,tan)

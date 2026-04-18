@@ -1227,7 +1227,6 @@
            (param (ref extern)) (param i32) (param i32))
      (func $delete-file (import "io" "delete_file") (param (ref string)))
 
-     (func $fsqrt (import "rt" "fsqrt") (param f64) (result f64))
      (func $fsin (import "rt" "fsin") (param f64) (result f64))
      (func $fcos (import "rt" "fcos") (param f64) (result f64))
      (func $ftan (import "rt" "ftan") (param f64) (result f64))
@@ -4605,7 +4604,9 @@
      (func $sqrt (param $x (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
            (result (ref $flonum))
-           ,(call-fmath '$fsqrt '(local.get $x)))
+           (struct.new $flonum
+                       (i32.const 0)
+                       (f64.sqrt (call $scm->f64 (local.get $x) ,@propagate-source))))
 
      (func $sin (param $x (ref eq))
            (param $file (ref null string)) (param $line i32) (param $col i32)
