@@ -241,12 +241,12 @@ Try \"hoot help COMMAND\" for more on a specific command.
     ;; Strip off argv0.
     ((_ . args)
      (match args
-       (((= command-dispatcher dispatch) . args)
-        (dispatch args)
-        (exit 0))
        ((or ()
             ((or "-h" "--help" "-v" "--version") . _))
         (dispatch-help args))
+       (((= command-dispatcher dispatch) . args)
+        (dispatch args)
+        (exit 0))
        ((arg . _)
         (if (string-prefix? "-" arg)
             (format (current-error-port) "Invalid option: ~a\n" arg)
