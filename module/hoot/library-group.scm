@@ -652,13 +652,9 @@ procedure is called to resolve issues of duplicate definitions."
     ;; Record local definitions and allocate lexicals for them.
     (tree-il-for-each (match-lambda
                         (($ <toplevel-define> src mod name exp)
-                         (cond
-                           ((lookup-definition defs name #f)
-                            (error "duplicate top-level definition" src name))
-                           (else
-                             (add-definition! defs defs name #f duplicate-handler
-                                                  (make-lexical (gensym "top")))
-                             (values))))
+                         (add-definition! defs defs name #f duplicate-handler
+                                          (make-lexical (gensym "top")))
+                         (values))
                         (_ (values)))
                       exp)
 
