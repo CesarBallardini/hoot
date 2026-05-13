@@ -396,7 +396,7 @@ This program is written in R7RS-small Scheme.  It can be compiled to
 Wasm and run with a single command:
 
 @example
-guild compile-wasm --run tutorial.scm
+hoot compile --run tutorial.scm
 @end example
 
 If all went well, this will print the return value @code{(hoot hoot)}.
@@ -446,7 +446,7 @@ $1 = #<hoot (hoot hoot)>
 
 Ta-da!  It feels kind of funny to compile a Scheme program to Wasm
 only to load it back into Scheme, but it's a quick and easy way to
-test things out when @command{guild compile-wasm --run} doesn't
+test things out when @command{hoot compile --run} doesn't
 provide enough flexibility.
 
 For cases when you simply want to compile an expression and see the
@@ -516,7 +516,7 @@ Compile it and generate a bundle with all the necessary runtime
 libraries:
 
 @example
-guild compile-wasm --bundle -o hello.wasm hello.scm
+hoot compile --bundle -o hello.wasm hello.scm
 @end example
 
 To run @file{hello.wasm}, we need to write a small JavaScript program
@@ -611,13 +611,11 @@ compilation times than you are used to with Guile.
 @node Compiling from the command line
 @section Compiling from the command line
 
-Hoot extends Guile's @command{guild} tool with a new subcommand:
-@command{compile-wasm}.
-
-The general syntax is:
+Hoot provides the @command{hoot compile} tool for building binaries
+from the command line.  The general syntax is:
 
 @example
-guild compile-wasm [@var{options}] @var{file}
+hoot compile [@var{options}] @var{file}
 @end example
 
 Below is a basic example that compiles @file{foo.scm} to
@@ -625,7 +623,7 @@ Below is a basic example that compiles @file{foo.scm} to
 current directory:
 
 @example
-guild compile-wasm --load-path=. --output=foo.wasm foo.scm
+hoot compile --load-path=. --output=foo.wasm foo.scm
 @end example
 
 The available options are documented below.
@@ -709,13 +707,13 @@ To compile and run the above program on the Hoot VM, discarding the
 Wasm at the end, run:
 
 @example
-guild compile-wasm --run example.scm
+hoot compile --run example.scm
 @end example
 
 To do the same with NodeJS, run:
 
 @example
-guild compile-wasm --run=node example.scm
+hoot compile --run=node example.scm
 # => 42
 @end example
 
@@ -746,7 +744,7 @@ until the program resolves successfully with some return values or is
 rejected due to an error.
 
 @example
-guild compile-wasm --run --async example.scm
+hoot compile --run --async example.scm
 # => (42)
 @end example
 
@@ -810,7 +808,7 @@ of directories.
 
 @example
 $ export HOOT_LOAD_PATH="/path/to/modules:/some/other/modules"
-$ guild compile-wasm -o example.wasm example.scm
+$ hoot compile -o example.wasm example.scm
 @end example
 
 @end table
@@ -1565,11 +1563,12 @@ Below is a minimal program that runs a REPL and does nothing else:
 @end lisp
 
 In order for this program to be usable it needs to be compiled with
-the @code{-g1} (debugging level 1) flag to create a development build
-that includes the runtime module system:
+the @code{-fruntime-modules} feature flag to create a development
+build that includes the runtime module system (a prerequisite for
+runtime evaluation using the Scheme interpreter):
 
 @example
-guild compile-wasm -g1 -o web-repl.wasm web-repl.scm
+hoot compile -fruntime-modules -o web-repl.wasm web-repl.scm
 @end example
 
 To connect to the REPL running in the web browser, we require the
@@ -1807,35 +1806,22 @@ API is used to load and run them.  Hoot includes a JavaScript library,
 call Scheme procedures.  This chapter documents deploying Hoot
 artifacts and using the reflection API to run Scheme in the browser.
 
-In order to run Hoot binaries in the browser, a web server needs to
-host a copy of the Hoot JavaScript runtime.
-
-The runtime files can be found in the @file{$prefix/share/guile-hoot/}
-directory, where @code{$prefix} is the directory where Hoot was
-installed on your system.  This is typically @file{/usr} or
-@file{/usr/local} on Linux distributions such as Debian, Ubuntu,
-Fedora, etc.
-
-The runtime files can be copied to the current directory like this:
+Running Hoot programs inside a web browser requires some support
+libraries.  The @command{hoot compile} command has a convenient flag
+to copy those support files next to the Wasm binary when compiling:
 
 @example
-cp $prefix/share/guile-hoot/$version/reflect-js/reflect.js .
-cp $prefix/share/guile-hoot/$version/reflect-wasm/*.wasm .
+hoot compile --bundle -o hello.wasm hello.scm
 @end example
 
-Don't forget to upload the Wasm files for the Scheme programs, too!
-Altenatively, @command{guild compile-wasm} can copy the support files
-for you:
-
-@example
-guild compile-wasm --bundle -o hello.wasm hello.scm
-@end example
+After this command runs, there will be files such as @file{reflect.js}
+and @file{reflect.wasm} in addition to @file{hello.wasm} in the
+current directory.
 
 A bit of JavaScript code is needed to bootstrap a Scheme program using
-the @file{reflect-js/reflect.js} library (@pxref{JavaScript
-reflection}).  For example, here's an example @file{boot.js} file that
-runs the Scheme program @file{hello.wasm} and prints the return
-values:
+the @file{reflect.js} support library (@pxref{JavaScript reflection}).
+For example, here's an example @file{boot.js} file that runs the
+Scheme program @file{hello.wasm} and prints the return values:
 
 @example
 @verbatim
@@ -2958,7 +2944,7 @@ To try this out, save the above code to @file{fibers-example.scm} and
 run the following command:
 
 @example
-guild compile-wasm --run --async fibers-test.scm
+hoot compile --run --async fibers-test.scm
 @end example
 
 The expected output is:
