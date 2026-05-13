@@ -22,6 +22,7 @@
 (library (hoot typed-arrays)
   (export make-uint8array
           bytevector->uint8array
+          uint8array->bytevector
           uint8array-length
           uint8array-ref
           uint8array-set!)
@@ -50,4 +51,13 @@
         (when (< i len)
           (uint8array-set! array i (bytevector-u8-ref bv i))
           (lp (1+ i))))
-      array)))
+      array))
+
+  (define (uint8array->bytevector array)
+    (let* ((len (uint8array-length array))
+           (bv (make-bytevector len)))
+      (let lp ((i 0))
+        (when (< i len)
+          (bytevector-u8-set! bv i (uint8array-ref array i))
+          (lp (1+ i))))
+      bv)))
