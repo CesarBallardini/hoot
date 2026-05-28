@@ -36,6 +36,6 @@
 (test-number->string 42 10)
 (test-number->string "2f" 47 16)
 ;; Regression test for https://codeberg.org/spritely/hoot/issues/890
-(test-number->string "-10.3" -10.3 10)
+(test-number->string "-123.802394" -123.802394 10)
 
 (test-end* "test-number-to-string")

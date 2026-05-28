@@ -116,8 +116,7 @@
               (+ pos 2)))))
          (else
           ;; Need to insert a dot.
-          (bytevector-copy! buf (+ sign scale 1) buf (+ sign scale)
-                            (+ pos (- sign scale) 1))
+          (bytevector-copy! buf (+ sign scale 1) buf (+ sign scale) pos)
           (bytevector-u8-set! buf (+ sign scale) dot-digit)
           (1+ pos))))
       (define (finish-scientific pos scale sign)
