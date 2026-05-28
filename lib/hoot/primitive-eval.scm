@@ -288,7 +288,7 @@
                     (() (parse-rest '()))
                     ((arg . args)
                      (vector-set! env idx arg)
-                     (parse-opt (1+ idx) (1- nreq) args))))))
+                     (parse-opt (1+ idx) (1- remaining) args))))))
               (define (parse-rest args)
                 (cond
                  (rest-idx
