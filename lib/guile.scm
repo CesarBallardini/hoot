@@ -1985,6 +1985,12 @@
 
   (define (const x) (lambda args x))
 
+  (define (negate proc)
+    "Return a procedure with the same arity as PROC that returns the `not'
+of PROC's result."
+    (lambda args
+      (not (apply proc args))))
+
   ;; TODO: Implement arrays.
   (define (array? obj) #f)
   (define (make-shared-array array proc . dims)
@@ -2197,7 +2203,6 @@
 
   (define (inf) +inf.0)
   (define (nan) +nan.0)
-  (define (negate x) (- x))
 
   (define* (object->string obj #:optional (print write))
     (call-with-output-string (lambda (port) (print obj port))))
