@@ -32,6 +32,7 @@
                  define-syntax-rule
                  syntax-case syntax quasisyntax unsyntax unsyntax-splicing
                  syntax->datum datum->syntax identifier?
+                 syntax-parameterize define-syntax-parameter
                  generate-temporaries free-identifier=? bound-identifier=?
                  with-syntax identifier-syntax make-variable-transformer
                  syntax-violation procedure-property
@@ -235,6 +236,8 @@
    syntax-case syntax quasisyntax unsyntax unsyntax-splicing
    (syntax->datum . %syntax->datum)
    (datum->syntax . %datum->syntax)
+   syntax-parameterize
+   define-syntax-parameter
    identifier? generate-temporaries free-identifier=? bound-identifier=?
    with-syntax identifier-syntax make-variable-transformer
    syntax-local-binding syntax-violation procedure-property

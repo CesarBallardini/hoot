@@ -579,7 +579,6 @@
     define-option-interface
     define-private
     define-public
-    define-syntax-parameter
     defined?
     defmacro
     defmacro-public
@@ -1275,7 +1274,6 @@
     symlink
     symlinkat
     sync
-    syntax-parameterize
     syntax-source
     system
     system*
@@ -1528,6 +1526,8 @@
           define-module
           define-syntax
           define-syntax-rule
+          define-syntax-parameter
+          syntax-parameterize
           define-values
           delay
           delq

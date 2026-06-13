@@ -256,6 +256,8 @@
     (install-placeholder! include)
     (install-placeholder! include-ci)
     (install-placeholder! define-syntax)
+    (install-placeholder! define-syntax-parameter)
+    (install-placeholder! syntax-parameterize)
     (install-placeholder! let-syntax)
     (install-placeholder! letrec-syntax)
     (install-placeholder! syntax-rules)

@@ -30,6 +30,7 @@
           syntax-rules syntax-error define-syntax-rule
           syntax-case syntax quasisyntax unsyntax unsyntax-splicing
           quote-syntax with-syntax identifier-syntax
+          syntax-parameterize define-syntax-parameter
           include include-ci include-from-path)
   (import (hoot primitives)))
 

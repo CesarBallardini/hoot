@@ -29,6 +29,7 @@
           define-syntax let-syntax letrec-syntax
           syntax-rules syntax-error define-syntax-rule
           syntax-case syntax quasisyntax unsyntax unsyntax-splicing
+          syntax-parameterize define-syntax-parameter
           quote-syntax with-syntax identifier-syntax
           include include-ci include-from-path
 
