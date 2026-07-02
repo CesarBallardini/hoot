@@ -209,10 +209,7 @@
     (match (hashtable-ref (module-exports mod) name)
       (#f (raise (make-undefined-variable-error mod name)))
       ((? symbol? private-name)
-       (let ((v (hashtable-ref (module-defs mod) private-name)))
-         (unless v
-           (raise (make-undefined-variable-error mod name)))
-         v))
+       (hashtable-ref (module-defs mod) private-name))
       (v v)))
 
   (define* (module-import! dst src name #:optional (src-name name))
@@ -225,6 +222,9 @@
     (when (module-bound? dst name)
       (raise (make-duplicate-definition-error dst name)))
     (match (resolve-export src src-name)
+      ;; Guile allows exporting undefined symbols, so we allow it,
+      ;; too.
+      (#f (values))
       ((and v #(var original-mod original-name))
        (hashtable-set! (module-defs dst) name v)
        var)))
