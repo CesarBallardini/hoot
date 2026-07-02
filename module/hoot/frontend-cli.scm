@@ -379,9 +379,16 @@ options."
   ;; temporary output file.
   (define runner (in-vicinity %js-runner-dir
                               (if async? "load-async.js" "load.js")))
+  (define js-flags
+    ;; HACK: Add a temporary feature flag when NodeJS is detected.
+    (if (string-suffix? "node" js)
+        '("--experimental-wasm-exnref")
+        '()))
   (exit (status:exit-val
-         (system* js runner "--" %reflect-js-dir %reflect-wasm-dir
-                  wasm-file (or user-imports-file "")))))
+         (apply system*
+                `(,js ,@js-flags ,runner "--"
+                      ,%reflect-js-dir ,%reflect-wasm-dir ,wasm-file
+                      ,@(if user-imports-file `(,user-imports-file) '()))))))
 
 (define (dispatch-compile args)
   (let* ((options         (parse-args args))
