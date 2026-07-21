@@ -155,8 +155,8 @@
     (install/2! %string-ref)
     (install-placeholder! %string-utf8-length) ; /1
     (install/1! %string?)
-    (install-placeholder! %struct-ref) ; /2
     (install-placeholder! %struct-set!) ; /3
+    (install/2! %struct-ref)
     (install/1! %struct-vtable)
     (install/1! %struct?)
     (install/1! %symbol->keyword)
