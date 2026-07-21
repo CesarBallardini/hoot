@@ -64,6 +64,6 @@
                                         #'(import-spec ...)))))))))))
    (else
     (define-syntax-rule (define-module . args)
-      (syntax-error "No run-time module registry; recompile with -gruntime-modules"))
+      (syntax-error "No run-time module registry; recompile with -fruntime-modules"))
     (define-syntax-rule (use-modules . args)
-      (syntax-error "No run-time module registry; recompile with -gruntime-modules")))))
+      (syntax-error "No run-time module registry; recompile with -fruntime-modules")))))

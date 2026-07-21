@@ -357,4 +357,4 @@
                   (error "Unexpected error resolving module" '#,modname))
                  (else
                   (error
-                   "No run-time module registry; recompile with -g")))))))))))
+                   "No run-time module registry; recompile with -fruntime-modules")))))))))))
