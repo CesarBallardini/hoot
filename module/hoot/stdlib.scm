@@ -1,4 +1,5 @@
 ;;; Standard library for Hoot runtime
+;;; Copyright (C) 2026 David Thompson <dave@spritely.institute>
 ;;; Copyright (C) 2023,2024,2026 Igalia, S.L.
 ;;; Copyright (C) 2023 Robin Templeton <robin@spritely.institute>
 ;;;
@@ -82,6 +83,47 @@
       (field $applicable? (mut (ref eq)))))
   (define vtable-nfields (length vtable-fields))
   (define max-struct-nfields* (max max-struct-nfields vtable-nfields))
+  ;; Generates the large dispatch table for struct-ref/struct-set
+  ;; primitives.
+  (define (dispatch-struct-access who proc)
+    `(if (call $fixnum? (local.get $arg2))
+         (then
+          ;; This is pretty gnarly, but we need to pick the
+          ;; right struct type to cast to based on the field
+          ;; index.
+          (block $done 
+                 (block $out-of-bounds (ref eq)
+                        ,@(let lp ((i 0))
+                            (define (block-name nfields)
+                              (string->symbol (format #f "$field~a" nfields)))
+                            (if (= i max-struct-nfields*)
+                                `((local.get $arg1)
+                                  (i32.shr_s (i31.get_s
+                                              (ref.cast i31 (local.get $arg2)))
+                                             (i32.const 1))
+                                  (br_table ,@(map block-name
+                                                   (iota max-struct-nfields*))
+                                            $out-of-bounds)
+                                  (unreachable))
+                                `((block ,(block-name i) (ref eq)
+                                         ,@(lp (1+ i)))
+                                  (br_on_cast_fail $out-of-bounds (ref eq)
+                                                   (ref ,(struct-name (1+ i))))
+                                  ,@(proc (struct-name (1+ i)) (+ i 2))
+                                  (br $done)))))
+                 (drop)
+                 (call $raise-range-error
+                       (string.const ,who)
+                       (local.get $arg2)
+                       ,@no-source)
+                 (unreachable)))
+         (else
+          (call $raise-type-error
+                (string.const ,who)
+                (string.const "idx")
+                (local.get $arg2)
+                ,@no-source)
+          (unreachable))))
 
   (define no-source
     '((ref.null string)
@@ -755,45 +797,11 @@
            (local $val (ref eq))
            ;; Satisfy the validator by setting a default value.
            (local.set $val (ref.i31 (i32.const 1)))
-           (if (call $fixnum? (local.get $arg2))
-               (then
-                ;; This is pretty gnarly, but we need to pick the
-                ;; right struct type to cast to based on the field
-                ;; index.
-                (block $done (ref eq)
-                       (block $out-of-bounds (ref eq)
-                              ,@(let lp ((i 0))
-                                  (define (block-name nfields)
-                                    (string->symbol (format #f "$ref-field~a" nfields)))
-                                  (if (= i max-struct-nfields*)
-                                      `((local.get $arg1)
-                                        (i32.shr_s (i31.get_s
-                                                    (ref.cast i31 (local.get $arg2)))
-                                                   (i32.const 1))
-                                        (br_table ,@(map block-name
-                                                         (iota max-struct-nfields*))
-                                                  $out-of-bounds)
-                                        (unreachable))
-                                      `((block ,(block-name i) (ref eq)
-                                               ,@(lp (1+ i)))
-                                        (br_on_cast_fail $out-of-bounds (ref eq)
-                                                         (ref ,(struct-name (1+ i))))
-                                        (struct.get ,(struct-name (1+ i)) ,(+ i 2))
-                                        (br $done)))))
-                       (drop)
-                       (call $raise-range-error
-                             (string.const "struct-ref")
-                             (local.get $arg2)
-                             ,@no-source)
-                       (unreachable))
-                (local.set $val))
-               (else
-                (call $raise-type-error
-                      (string.const "struct-ref")
-                      (string.const "idx")
-                      (local.get $arg2)
-                      ,@no-source)
-                (unreachable)))
+           ,(dispatch-struct-access
+             "struct-ref"
+             (lambda (name i)
+               `((struct.get ,name ,i)
+                 (local.set $val))))
            (i32.const 1)
            (local.get $val)
            (ref.i31 (i32.const 1))
@@ -804,6 +812,23 @@
            (return_call_ref $kvarargs))
      (global $struct-ref-primitive (ref eq)
              (struct.new $proc (i32.const 0) (ref.func $struct-ref)))
+
+     (func $struct-set! (param $nargs i32) (param $arg0 (ref eq))
+           (param $arg1 (ref eq)) (param $arg2 (ref eq))
+           ,(dispatch-struct-access
+             "struct-set"
+             (lambda (name i)
+               `((struct.set ,name ,i (global.get $arg3)))))
+           (i32.const 1)
+           (ref.i31 (i32.const 33)) ; unspecified
+           (ref.i31 (i32.const 1))
+           (ref.i31 (i32.const 1))
+           (global.set $ret-sp (i32.sub (global.get $ret-sp) (i32.const 1)))
+           (global.get $ret-sp)
+           (table.get $ret-stack)
+           (return_call_ref $kvarargs))
+     (global $struct-set-primitive (ref eq)
+             (struct.new $proc (i32.const 0) (ref.func $struct-set!)))
 
      (func $raise-exception (param $exn (ref eq))
            (return_call_ref $kvarargs

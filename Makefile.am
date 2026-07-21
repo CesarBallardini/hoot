@@ -64,6 +64,7 @@ TESTS = 					\
   test/test-division.scm			\
   test/test-environments.scm			\
   test/test-eval.scm				\
+  test/test-eval-records.scm			\
   test/test-expander.scm			\
   test/test-exceptions.scm			\
   test/test-expander.scm			\

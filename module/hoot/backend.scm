@@ -788,6 +788,7 @@
              ('abort-to-prompt '((global.get $abort-to-prompt-primitive)))
              ('raise-exception '((global.get $raise-exception)))
              ('struct-ref '((global.get $struct-ref-primitive)))
+             ('struct-set! '((global.get $struct-set-primitive)))
              (_ (error "unhandled $prim" name))))
 
           (($ $primcall name param args)
