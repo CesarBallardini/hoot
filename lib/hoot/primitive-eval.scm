@@ -286,9 +286,13 @@
                  (else
                   (match args
                     (() (parse-rest '()))
-                    ((arg . args)
-                     (vector-set! env idx arg)
-                     (parse-opt (1+ idx) (1- remaining) args))))))
+                    ((arg . rest)
+                     (cond
+                      ((and kw (keyword? arg))
+                       (parse-rest args))
+                      (else
+                       (vector-set! env idx arg)
+                       (parse-opt (1+ idx) (1- remaining) rest))))))))
               (define (parse-rest args)
                 (cond
                  (rest-idx

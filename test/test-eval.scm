@@ -71,6 +71,8 @@
  (test-eval ((case-lambda ((x) x) ((x y) y)) 42 69))
  ;; Regression test for optargs parsing.
  (test-eval ((lambda* (w #:optional x y #:key z) `(,w ,x ,y ,z)) 1 2 3))
+  ;; Regression test for kwargs when optargs are omitted.
+ (test-eval ((lambda* (#:optional (x 1) #:key y) `(,x ,y)) #:y 2))
  (test-eval (if #t 42 69))
  (test-eval (if #f 42 69))
  (test-eval (let ((x 42))
