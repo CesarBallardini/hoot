@@ -189,7 +189,7 @@
     (string-join (map name-component->string name) file-name-separator-string))
 
   (define (locate-library name)
-    (search-path load-path (library-name->file-name name) %load-extensions))
+    (search-path load-path (library-name->file-name name) (hoot-load-extensions)))
 
   (lambda (load-library)
     (lambda* (name #:key (features '()))
