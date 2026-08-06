@@ -1527,7 +1527,6 @@
           define-syntax
           define-syntax-rule
           define-syntax-parameter
-          syntax-parameterize
           define-values
           delay
           delq
@@ -1825,6 +1824,7 @@
           syntax->datum
           syntax-case
           syntax-error
+          syntax-parameterize
           syntax-rules
           syntax-violation
           tan
