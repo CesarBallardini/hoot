@@ -244,7 +244,7 @@ Try \"hoot help COMMAND\" for more on a specific command.
        ((or ()
             ((or "-h" "--help" "-v" "--version") . _))
         (dispatch-help args))
-       (((= command-dispatcher dispatch) . args)
+       (((= command-dispatcher (and dispatch (not #f))) . args)
         (dispatch args)
         (exit 0))
        ((arg . _)
