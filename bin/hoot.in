@@ -16,6 +16,15 @@
 (define %default-http-port 8080)
 (define %default-repl-port 37146)
 
+(define (validate-port port-str opt-name)
+  (if port-str
+      (let ((port (string->number port-str)))
+        (unless (and (exact-integer? port) (positive? port) (< port 65536))
+          (format (current-error-port) "Invalid port for option \"~a\": ~a~%" opt-name port-str)
+          (exit 1))
+        port)
+      #f))
+
 (define* (parse-args options args #:key (default '()) (positional #f))
   (args-fold args options
              (lambda (opt name arg result)
@@ -69,9 +78,8 @@ See \"Invoking hoot repl\" in the manual, for more.
                     (alist-cons 'load-path arg result)))
           (option '(#\c "connect") #f #t
                   (lambda (opt name arg result)
-                    (define port
-                      (if arg (string->number arg) %default-repl-port))
-                    (alist-cons 'port port result)))))
+                    (let ((port (or (validate-port arg name) %default-repl-port)))
+                      (alist-cons 'port port result))))))
 
   (define opts (parse-args %options args))
   (define load-path (append (hoot-load-path) (collect opts 'load-path)))
@@ -125,10 +133,10 @@ See \"Invoking hoot server\" in the manual, for more.
                     (exit 0)))
           (option '(#\p "port") #t #f
                   (lambda (opt name arg result)
-                    (alist-cons 'port (string->number arg) result)))
+                    (alist-cons 'port (validate-port arg name) result)))
           (option '("repl-port") #t #f
                   (lambda (opt name arg result)
-                    (alist-cons 'repl-port (string->number arg) result)))))
+                    (alist-cons 'repl-port (validate-port arg name) result)))))
 
   (define default
     `((port . ,%default-http-port)
