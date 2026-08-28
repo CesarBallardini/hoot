@@ -1,4 +1,4 @@
-;;; Copyright (C) 2023, 2025 Igalia, S.L.
+;;; Copyright (C) 2023, 2025, 2026 Igalia, S.L.
 ;;;
 ;;; Licensed under the Apache License, Version 2.0 (the "License");
 ;;; you may not use this file except in compliance with the License.
@@ -64,6 +64,18 @@
 (test-write "#<procedure>" (lambda () 42))
 (test-write #:foo)
 (test-write "#<port>" (open-input-string "foo"))
+(test-write -0.0)
+(test-write 0.0)
+(test-write 4503599627370496.0) ;; 2**52
+(test-write 4503599627370496.0) ;; -2**52
+
+;; Unlike Guile, JavaScript's string->number always puts a + on an
+;; exponent, and our JS runner prints values using reflect.js's
+;; flonum_to_string.
+(parameterize ((use-node? #f) (use-d8? #f))
+  (test-write 8.98846567431158e307) ;; 2**1023
+  (test-write 8.98846567431158e307)) ;; -2**1023
+
 ;; Not yet implemented:
 ;;   Boxes
 ;;   Atomic boxes

@@ -176,7 +176,7 @@
                   (scale pos (* f be 2) 2 be be 0 B))
                 (let* ((be (ash 1 e))
                        (be1 (* be b)))
-                  (scale pos (* f be 2) (* b 2) be1 be 0 B)))
+                  (scale pos (* f be1 2) (* b 2) be1 be 0 B)))
             (if (or (= e min-e) (not (= f (ash 1 (- p 1)))))
                 (scale pos (* f 2) (* (ash 1 (- e)) 2) 1 1 0 B)
                 (scale pos (* f b 2) (* (ash 1 (- 1 e)) 2) b 1 0 B)))))
