@@ -573,14 +573,12 @@
     default-duplicate-binding-procedures
     define!
     define-library
-    define-macro
     define-module*
     define-once
     define-option-interface
     define-private
     define-public
     defined?
-    defmacro
     defmacro-public
     delete
     delete!
@@ -1523,11 +1521,13 @@
           define
           define*
           define-inlinable
+          define-macro
           define-module
           define-syntax
           define-syntax-rule
           define-syntax-parameter
           define-values
+          defmacro
           delay
           delq
           delq!
@@ -1980,6 +1980,40 @@
   ;; See https://gitlab.com/spritely/guile-hoot/-/issues/316
   (define-syntax-rule (while cond body ...)
     (let lp () (and cond (begin body ... (lp)))))
+
+  (define-syntax define-macro
+    (lambda (x)
+      "Define a defmacro."
+      (syntax-case x ()
+        ((_ (macro . args) doc body1 body ...)
+         (string? (syntax->datum #'doc))
+         #'(define-macro macro doc (lambda args body1 body ...)))
+        ((_ (macro . args) body ...)
+         #'(define-macro macro #f (lambda args body ...)))
+        ((_ macro transformer)
+         #'(define-macro macro #f transformer))
+        ((_ macro doc transformer)
+         (or (string? (syntax->datum #'doc))
+             (not (syntax->datum #'doc)))
+         #'(define-syntax macro
+             (lambda (y)
+               doc
+               #((macro-type . defmacro)
+                 (defmacro-args args))
+               (syntax-case y ()
+                 ((_ . args)
+                  (let ((v (syntax->datum #'args)))
+                    (datum->syntax y (apply transformer v)))))))))))
+
+  (define-syntax defmacro
+    (lambda (x)
+      "Define a defmacro, with the old lispy defun syntax."
+      (syntax-case x ()
+        ((_ macro args doc body1 body ...)
+         (string? (syntax->datum #'doc))
+         #'(define-macro macro doc (lambda args body1 body ...)))
+        ((_ macro args body ...)
+         #'(define-macro macro #f (lambda args body ...))))))
 
   (define (identity x) x)
 
