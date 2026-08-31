@@ -1901,7 +1901,8 @@
           (prefix (only (hoot lists) sort) list:)
           (hoot module-syntax)
           (hoot not)
-          (hoot numbers)
+          (except (hoot numbers) log)
+          (prefix (only (hoot numbers) log) numbers:)
           (hoot pairs)
           (hoot parameters)
           (hoot ports)
@@ -2071,6 +2072,9 @@ of PROC's result."
     (identifier-syntax (if #f #f)))
 
   (define (->bool x) (if x #t #f))
+
+  (define (log x)
+    (numbers:log x))
 
   (define* (iota count #:optional (start 0) (step 1))
     "Return a list of length @var{count} containing numbers starting with
