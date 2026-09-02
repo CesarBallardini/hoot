@@ -75,6 +75,9 @@
           newline
           write-string
 
+          ;; R6RS ports
+          port-has-position?
+
           standard-input-port
           standard-output-port
           standard-error-port
@@ -441,6 +444,8 @@
                  (%set-port-buffer-has-eof?! (%port-read-buffer port) #f))
                pos)))))
      (else (raise (make-not-seekable-error port 'seek)))))
+
+  (define (port-has-position? port) (procedure? (%port-seek port)))
 
   (define (%write-bytes port bv start count)
     (let ((written ((%port-write port) bv start count)))
