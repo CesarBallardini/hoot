@@ -489,6 +489,8 @@
         (lambda (stx)
           (syntax-case stx ()
             (f (identifier? #'f) #'%f)
+            ((_)
+             #'(raise (make-arity-error '() 'f)))
             ((_ x)
              #'(let ((x* x))
                  (check-type x* real? 'f)
