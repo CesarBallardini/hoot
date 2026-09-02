@@ -62,9 +62,12 @@
           truncate/
           truncate-quotient
           truncate-remainder
+          euclidean/
           euclidean-quotient
           euclidean-remainder
-          euclidean/
+          centered/
+          centered-quotient
+          centered-remainder
           gcd lcm
 
           max min
@@ -446,6 +449,13 @@
          ((negative? d) (remainder n (- d)))
          (else (remainder n d)))
         (- n (* d (if (negative? d) (ceiling (/ n d)) (floor (/ n d)))))))
+
+  (define (centered/ n d)
+    (raise (make-unimplemented-error 'centered/)))
+  (define (centered-quotient n d)
+    (raise (make-unimplemented-error 'centered-quotient)))
+  (define (centered-remainder n d)
+    (raise (make-unimplemented-error 'centered-remainder)))
 
   (define gcd
     (case-lambda
