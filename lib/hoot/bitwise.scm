@@ -20,7 +20,8 @@
 ;;; Code:
 
 (library (hoot bitwise)
-  (export logand logior logxor lognot logtest logbit? logcount ash)
+  (export logand logior logxor lognot logtest logbit? logcount ash
+          integer-length)
   (import (hoot errors)
           (hoot inline-wasm)
           (hoot syntax)
@@ -69,4 +70,7 @@
                                    (local.get $x)))))
          x)))
 
-  (define (ash x y) (%ash x y)))
+  (define (ash x y) (%ash x y))
+
+  (define (integer-length x)
+    (raise (make-unimplemented-error 'integer-length))))
