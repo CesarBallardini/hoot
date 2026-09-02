@@ -27,19 +27,14 @@
   ;; Exported in upstream (ice-9 exceptions), but can't export in Hoot
   ;; due to duplicate export errors:
   ;;
-  ;; &exception
-  ;; make-exception
-  ;; exception?
   ;; simple-exceptions
-  ;; raise-exception
-  ;; &error
   ;; &non-continuable
-  ;; with-exception-handler
   ;;
   ;; Commented lines refer to things that either Hoot doesn't have or
-  ;; has... but is using a different name, like
-  ;; make-assertion-violation instead of make-assertion-failure.
-  #:re-export (
+  ;; has under a different name.
+  #:re-export (&exception
+               make-exception
+               exception?
                ;; make-exception-type
                ;; exception-type?
                ;; exception-predicate
@@ -56,6 +51,7 @@
                make-warning
                warning?
 
+               &error
                make-error
                error?
 
@@ -72,7 +68,7 @@
 	       programming-error?
 
 	       ;; &assertion-failure
-	       ;; make-assertion-failure
+	       (make-assertion-violation . make-assertion-failure)
 	       ;; assertion-failure?
 
 	       &irritants
@@ -85,20 +81,21 @@
                exception-with-origin?
 	       exception-origin
 
-               ;; make-non-continuable-error
-               ;; non-continuable-error?
+               &non-continuable
+               (make-non-continuable-violation . make-non-continuable-error)
+               (non-continuable-violation? . non-continuable-error?)
 
                &implementation-restriction
-               ;; make-implementation-restriction-error
-               ;; implementation-restriction-error?
+               (make-implementation-restriction-violation . make-implementation-restriction-error)
+               (implementation-restriction-violation? . implementation-restriction-error?)
 
                &lexical
                ;; make-lexical-error
                ;; lexical-error?
 
-               ;; &syntax
-               ;; make-syntax-error
-               ;; syntax-error?
+               &syntax
+               make-syntax-error
+               syntax-error?
                ;; syntax-error-form
                ;; syntax-error-subform
 
@@ -107,5 +104,7 @@
                ;; undefined-variable-error?
 
                define-exception-type
+               raise-exception
                raise-continuable
+               with-exception-handler
                guard))
