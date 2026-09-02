@@ -25,23 +25,15 @@
                                        get-output-bytevector
                                        open-input-bytevector
                                        open-output-bytevector
-                                       peek-u8
                                        read-bytevector
                                        read-bytevector!
-                                       read-u8
                                        write-u8
                                        write-bytevector))
   #:use-module (rnrs bytevectors)
-  #:re-export (eof-object)
+  #:use-module (rnrs io ports)
   #:export (open-bytevector-input-port
             open-bytevector-output-port
-            get-u8
-            lookahead-u8
-            get-bytevector-n
-            get-bytevector-n!
-            get-bytevector-some
             get-bytevector-some!
-            get-bytevector-all
             get-string-n!
             put-u8
             put-bytevector
@@ -50,7 +42,14 @@
             make-custom-binary-output-port
             make-custom-binary-input/output-port
             call-with-input-bytevector
-            call-with-output-bytevector))
+            call-with-output-bytevector)
+  #:re-export (eof-object
+               get-u8
+               lookahead-u8
+               get-bytevector-n
+               get-bytevector-n!
+               get-bytevector-some
+               get-bytevector-all))
 
 (define* (open-bytevector-input-port bv #:optional transcoder)
   "Return an input port whose contents are drawn from bytevector
@@ -79,47 +78,12 @@ bytevector composed of the bytes written into the port is returned."
       (close-port port)
       bv)))
 
-(define (get-u8 port)
-  "Read an octet from @var{port}, a binary input port, blocking as
-necessary."
-  (read-u8 port))
-
-(define (lookahead-u8 port)
-  "Like @code{get-u8} but does not update @var{port} to point past the
-octet."
-  (peek-u8 port))
-
-(define (get-bytevector-n port count)
-  "Read @var{count} octets from @var{port}, blocking as necessary and
-return a bytevector containing the octets read.  If fewer bytes are
-available, a bytevector smaller than @var{count} is returned."
-  (read-bytevector count port))
-
-(define (get-bytevector-n! port bv start count)
-  "Read @var{count} bytes from @var{port} and store them in @var{bv}
-starting at index @var{start}.  Return either the number of bytes
-actually read or the end-of-file object."
-  (read-bytevector! bv port start (+ start count)))
-
-(define (get-bytevector-some port)
-  "Read from @var{port}, blocking as necessary, until bytes are available
-or an end-of-file is reached.  Return either the end-of-file object or
-a new bytevector containing some of the available bytes (at least
-one), and update the port position to point just past these bytes."
-  (raise (make-unimplemented-error 'get-bytevector-some)))
-
 (define (get-bytevector-some! port bv start count)
   "Read up to @var{count} bytes from @var{port}, blocking as necessary
 until at least one byte is available or an end-of-file is reached.
 Store them in @var{bv} starting at index @var{start}.  Return the
 number of bytes actually read, or an end-of-file object."
   (raise (make-unimplemented-error 'get-bytevector-some!)))
-
-(define (get-bytevector-all port)
-  "Read from @var{port}, blocking as necessary, until
-the end-of-file is reached.  Return either a new bytevector containing
-the data read or the end-of-file object (if no data were available)."
-  (raise (make-unimplemented-error 'get-bytevector-all)))
 
 (define (get-string-n! port str start count)
   "Read up to @var{count} characters from @var{port} into @var{str},
