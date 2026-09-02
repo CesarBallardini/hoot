@@ -670,7 +670,6 @@
     gc-enable
     gc-run-time
     gc-stats
-    gensym
     get-internal-real-time
     get-internal-run-time
     get-print-state
@@ -1576,6 +1575,7 @@
           ftell
           gcd
           generate-temporaries
+          gensym
           get-output-string
           hash
           hash-clear!
@@ -1895,6 +1895,7 @@
           (hoot exceptions)
           (hoot features)
           (hoot fluids)
+          (hoot gensym)
           (hoot hashtables)
           (hoot keywords)
           (except (hoot lists) sort)
