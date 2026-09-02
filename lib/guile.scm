@@ -750,7 +750,6 @@
     install-r6rs!
     install-r7rs!
     integer-expt
-    integer-length
     interaction-environment
     internal-time-units-per-second
     isatty?
@@ -1614,6 +1613,7 @@
           if
           imag-part
           include-from-path
+          integer-length
           (rename (exact inexact->exact))
           inet-pton
           inexact?
