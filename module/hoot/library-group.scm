@@ -89,7 +89,7 @@
 ;;          | <host-primitive>
 ;;          | <expand-time-value>
 (define-record-type <module-definitions>
-  (make-module-definitions private public replacements provenance)
+  (make-module-definitions private public replacements provenance version)
   module-definitions?
   ;; Hash table of symbol -> <value>.
   (private module-private-definitions)
@@ -102,7 +102,9 @@
   ;; Hash table of symbol -> boolean
   (replacements module-replacements)
   ;; Hash table of <value> -> <module-definitions>
-  (provenance module-provenance))
+  (provenance module-provenance)
+  ;; R6RS modules have version numbers.
+  (version module-version))
 
 (define-record-type <definition>
   (make-definition name sym val)
@@ -401,14 +403,15 @@ tail position."
   ;; A mapping from module,name,public? tuple to <binding> record, for
   ;; all modules in the library group.
   (define module-definitions (make-hash-table))
-  (define (add-module-definitions! modname)
+  (define* (add-module-definitions! modname #:optional (version '()))
     (when (hash-ref module-definitions modname)
       (error "duplicate module" modname))
     (define defs
       (make-module-definitions (make-hash-table)
                                (make-hash-table)
                                (make-hash-table)
-                               (make-hash-table)))
+                               (make-hash-table)
+                               version))
     (hash-set! module-definitions modname defs)
     defs)
   (define (lookup-module-definitions modname)
@@ -453,7 +456,7 @@ tail position."
                             (name (make-primitive name)))))
        (resolve-interface primitives))))
 
-  (define (parse-isets isets trusted?)
+  (define (parse-isets isets src trusted?)
     (define parse-iset
       (match-lambda
         (($ <iset-only> iset select)
@@ -490,22 +493,22 @@ tail position."
                     (($ <import> mod-name exported imported)
                      (make-import mod-name exported (rename imported))))
                   (parse-iset iset)))))
-        (($ <iset-library> modname version)
-         (unless (null? version)
-           (error "version references unsupported"))
+        (($ <iset-library> modname version-pred)
          (when (equal? modname primitives)
            (unless trusted?
-             (error "untrusted module cannot import primitives")))
-         (let ((exports (module-public-definitions
-                         (lookup-module-definitions modname))))
-           (define (id<? a b)
-             (string<? (symbol->string a) (symbol->string b)))
-           (define (import<? a b)
-             (id<? (import-exported-name a) (import-exported-name b)))
-           (sort (hash-map->list (lambda (name binding)
-                                   (make-import modname name name))
-                                 exports)
-                 import<?)))))
+             (error "untrusted module cannot import primitives" src)))
+         (match (lookup-module-definitions modname)
+           (($ <module-definitions> _ exports _ _ version)
+            (unless (version-pred version)
+              (error "incompatible import version" src modname version))
+            (define (id<? a b)
+              (string<? (symbol->string a) (symbol->string b)))
+            (define (import<? a b)
+              (id<? (import-exported-name a) (import-exported-name b)))
+            (sort (hash-map->list (lambda (name binding)
+                                    (make-import modname name name))
+                                  exports)
+                  import<?))))))
     (append-map parse-iset isets))
 
   ;; Because each invocation of expand-library-group gets its own
@@ -603,7 +606,8 @@ definitions.  The module may import other host libraries."
     (define fold (make-tree-il-folder))
     (fold exp (lambda (exp) (values)) f))
 
-  (define (tree-il->reversed-bindings exp modname imports exports replacements
+  (define (tree-il->reversed-bindings exp modname version
+                                      imports exports replacements
                                       duplicate-handler
                                       add-definition add-statement
                                       bindings)
@@ -614,7 +618,7 @@ or lexical definitions.  Append those @code{<binding>} nodes to
 @var{bindings}, in reverse order.  The @var{duplicate-handler}
 procedure is called to resolve issues of duplicate definitions."
     ;; Make defs for module.
-    (define defs (add-module-definitions! modname))
+    (define defs (add-module-definitions! modname version))
 
     (define (has-expand-time-value? name)
       (module-variable (resolve-module (annotate-modname modname)) name))
@@ -796,7 +800,8 @@ procedure is called to resolve issues of duplicate definitions."
                             make-namespaced-module-ref
                             make-namespaced-module-set))
     (lower
-     (tree-il->reversed-bindings expanded modname imports exports replacements
+     (tree-il->reversed-bindings expanded modname version
+                                 imports exports replacements
                                  duplicate-handler
                                  add-statement add-definition
                                  (lift '()))))
@@ -809,7 +814,7 @@ statements into a reversed list."
     (match library
       (($ <library> src modname version trusted? duplicates exports
                     replacements isets body)
-       (define imports (parse-isets isets trusted?))
+       (define imports (parse-isets isets modname trusted?))
        (define duplicate-handler (make-duplicate-handler duplicates))
        (append (module->reversed-bindings src modname version imports exports
                                           replacements duplicate-handler body
@@ -823,7 +828,7 @@ module with a fresh name will be defined for the purposes of expanding"
     (match program
       (($ <program> src trusted? duplicates isets body)
        (define modname (list (gensym "library-group-program")))
-       (define imports (parse-isets isets trusted?))
+       (define imports (parse-isets isets 'program trusted?))
        (define duplicate-handler (make-duplicate-handler duplicates))
        (append (module->reversed-bindings src modname '() imports '() '()
                                           duplicate-handler body expand-program)

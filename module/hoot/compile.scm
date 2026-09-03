@@ -299,6 +299,7 @@ module bindings (private and exported) to be mutated at run-time."
        (make-module-ref #f '(hoot hackable) 'declare-module! #t)
        (list (make-lexical-ref #f 'root root-module-lexical)
              (make-const src modname)
+             (make-const src version)
              (make-const src
                          (map (lambda (imports)
                                 (list

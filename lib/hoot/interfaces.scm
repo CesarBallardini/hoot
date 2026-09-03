@@ -84,12 +84,14 @@
                 (module-exported-names src))
       dst))
 
-  (define (iset-library->interface modname version)
-    (unless (null? version)
-      (error "version references unsupported"))
+  (define (iset-library->interface modname version-pred)
     (when (equal? modname '(hoot primitives))
       (error "untrusted module cannot import primitives"))
-    (resolve-module (the-root-module) modname #:load? #t))
+    (let* ((mod (resolve-module (the-root-module) modname #:load? #t))
+           (version (module-version mod)))
+      (unless (version-pred version)
+        (error "incompatible version" modname version))
+      mod))
 
   (define* (parse-isets isets #:key
                         (parse-only iset-only->interface)
@@ -111,8 +113,8 @@
            (parse-rename (parse-iset iset) renamings))
           (($ <iset-rename-proc> iset exp)
            (parse-rename-proc (parse-iset iset) exp))
-          (($ <iset-library> modname version)
-           (parse-library modname version)))))
+          (($ <iset-library> modname version-pred)
+           (parse-library modname version-pred)))))
     (map parse-iset isets))
 
   (define (parse-isets/syntax stx isets)

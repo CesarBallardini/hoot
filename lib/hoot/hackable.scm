@@ -61,9 +61,9 @@
     (initialize-primitives! (submodule-define! root '(hoot primitives)))
     root)
 
-  (define (declare-module! root modname imports def-names def-vars
+  (define (declare-module! root modname version imports def-names def-vars
                            exports)
-    (let ((mod (submodule-define! root modname)))
+    (let ((mod (submodule-define! root modname version)))
       (for-each (match-lambda
                   ((import-modname import-names export-names)
                    (let ((import-mod (resolve-module root import-modname)))

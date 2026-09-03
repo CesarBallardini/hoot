@@ -24,6 +24,7 @@
           the-root-module
           make-empty-module
           module-name
+          module-version
           module-root
           module-export!
           module-import!
@@ -81,10 +82,12 @@
                 (display "#<module " port)
                 (display (module-name module) port)
                 (display ">" port))
-    (%make-module name exports defs submodules state root)
+    (%make-module name version exports defs submodules state root)
     module?
     ;; list of name-component
     (name module-name)
+    ;; list of version-component
+    (version module-version)
     ;; public-name -> private-name | var
     (exports module-exports)
     ;; name -> #(var original-mod original-name)
@@ -114,12 +117,13 @@
 
   (define* (make-module #:key
                         (name '())
+                        (version '())
                         (exports (make-eq-hashtable))
                         (defs (make-eq-hashtable))
                         (submodules (make-eq-hashtable))
                         (state 'detached)
                         (root #f))
-    (%make-module name exports defs submodules state root))
+    (%make-module name version exports defs submodules state root))
 
   (define (name-component? x)
     (or (symbol? x)
@@ -281,6 +285,7 @@
          (mod (submodule-ref mod name*))))))
 
   (define* (submodule-define! mod name #:optional
+                              (version '())
                               (root (or (module-root mod)
                                         (and (null? (module-name mod))
                                              mod))))

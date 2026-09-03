@@ -25,7 +25,7 @@
           make-iset-library
           iset-library?
           iset-library-name
-          iset-library-version
+          iset-library-version-pred
 
           <iset-only>
           make-iset-only
@@ -103,10 +103,10 @@
 
   (begin
     (define-record-type <iset-library>
-      (make-iset-library name version)
+      (make-iset-library name version-pred)
       iset-library?
       (name iset-library-name)
-      (version iset-library-version))
+      (version-pred iset-library-version-pred))
 
     (define-record-type <iset-only>
       (make-iset-only iset ids)
@@ -160,22 +160,95 @@
       (define-syntax-rule (symbolic-match? name)
         (name-matches? #'name 'name))
 
-      (define (parse-r6rs-name+version name+version)
+      (define (any-version version) #t)
+
+      (define (parse-r6rs-version-reference version-reference)
+        (define (fail subform)
+          (syntax-violation 'library "invalid expression"
+                            version-reference subform))
+        (define (every preds x)
+          (let lp ((preds preds))
+            (match preds
+              (() #t)
+              ((pred . preds)
+               (and (pred x) (lp preds))))))
+        (define (any preds x)
+          (let lp ((preds preds))
+            (match preds
+              (() #f)
+              ((pred . preds)
+               (or (pred x) (lp preds))))))
+        (define (parse-subversion-reference exp)
+          (match exp
+            ((? version-component? y)
+             (lambda (x) (= x y)))
+            (('>= (? version-component? y))
+             (lambda (x) (>= x y)))
+            (('<= (? version-component? y))
+             (lambda (x) (<= x y)))
+            (('and subversions ...)
+             (let ((preds (map parse-subversion-reference subversions)))
+               (lambda (x) (every preds x))))
+            (('or subversions ...)
+             (let ((preds (map parse-subversion-reference subversions)))
+               (lambda (x) (any preds x))))
+            (('not subversion)
+             (let ((pred (parse-subversion-reference subversion)))
+               (lambda (x) (not (pred x)))))
+            (_ (fail exp))))
+        (define (parse-version-reference exp)
+          (match exp
+            (() any-version)
+            (('and versions ...)
+             (let ((preds (map parse-version-reference versions)))
+               (lambda (version) (every preds version))))
+            (('or versions ...)
+             (let ((preds (map parse-version-reference versions)))
+               (lambda (version) (any preds version))))
+            (('not version)
+             (let ((pred (parse-version-reference version)))
+               (lambda (version) (not (pred version)))))
+            ((subversion ...)
+             (let ((preds (map parse-subversion-reference subversion)))
+               (lambda (version)
+                 (let lp ((version version) (preds preds))
+                   (match version
+                     (() (null? preds))
+                     ((subversion . version)
+                      (match preds
+                        (() #t)
+                        ((pred . preds)
+                         (and (pred subversion)
+                              (lp version preds))))))))))
+            (_ (fail exp))))
+        (parse-version-reference version-reference))
+
+      (define (parse-r6rs-name name)
         (define (parse-srfi-n n)
           (let ((s (symbol->string n)))
             (if (eqv? (string-ref s 0) #\:)
                 (string->symbol (string-append "srfi-" (string-drop s 1)))
                 n)))
-        (define (parse-name name)
-          (match name
-            (('srfi n . rest)               ; canonicalize SRFI names
-             `(srfi ,(parse-srfi-n n) ,@rest))
-            (_ name)))
+        (match name
+          (('srfi n . rest) ; canonicalize SRFI names
+           `(srfi ,(parse-srfi-n n) ,@rest))
+          (_ name)))
+
+      (define (parse-r6rs-name+version name+version)
         (match name+version
           (((? id? name) ... ((? version-component? version) ...))
-           (values (parse-name name) version))
+           (values (parse-r6rs-name name) version))
           (((? id? name) ...)
-           (values (parse-name name) '()))))
+           (values (parse-r6rs-name name) '()))))
+
+      (define (parse-r6rs-name+version-reference name+version-reference)
+        (match name+version-reference
+          (((? id? name) ... (version-reference ...))
+           (values (parse-r6rs-name name)
+                   (parse-r6rs-version-reference version-reference)))
+          (((? id? name) ...)
+           (values (parse-r6rs-name name)
+                   (parse-r6rs-version-reference '())))))
 
       (define (parse-r6rs-imports import-sets)
         (define parse-import-set
@@ -202,9 +275,10 @@
                    (match tail
                      ((name+version)
                       (call-with-values (lambda ()
-                                          (parse-r6rs-name+version name+version))
-                        (lambda (name version)
-                          (make-iset-library name version))))))
+                                          (parse-r6rs-name+version-reference
+                                           name+version))
+                        (lambda (name version-pred)
+                          (make-iset-library name version-pred))))))
                (_
                 (parse-import-set `(library (,head . ,tail))))))))
         (map (match-lambda
@@ -284,7 +358,7 @@
                ('library
                    (match tail
                      ((name)
-                      (make-iset-library (parse-r7rs-name name) '()))))
+                      (make-iset-library (parse-r7rs-name name) any-version))))
                (_
                 (parse-import-set `(library (,head . ,tail))))))))
         (map (match-lambda
@@ -409,7 +483,7 @@
           (let lp ((args args) (select #f) (hide #f) (prefix #f) (renamer #f) (version #f))
             (match args
               (()
-               (values select (or hide '()) prefix renamer (or version '())))
+               (values select (or hide '()) prefix renamer (or version any-version)))
               (((= convert-sloppy-keyword kw) . args)
                (unless (keyword? kw)
                  (syntax-violation 'use-module "expected a keyword argument" ispec
@@ -461,7 +535,10 @@
                                          ispec))
                      (lp args select hide prefix renamer
                          (match val
-                           (((? version-component?) ...) val)
+                           (((? version-component?) ...)
+                            (syntax-violation 'use-module
+                                              "#:version not supported"
+                                              ispec))
                            (else
                             (syntax-violation 'use-module "invalid #:version"
                                               ispec val)))))
@@ -473,11 +550,11 @@
                                     kw)))))))
         (match (syntax->datum ispec)
           (((? id? mod) ...)
-           (make-iset-library mod '()))
+           (make-iset-library mod any-version))
           ((((? id? mod) ...) arg ...)
            (call-with-values (lambda () (parse-args arg))
-             (lambda (select hide prefix renamer version)
-               (let* ((iset (make-iset-library mod version))
+             (lambda (select hide prefix renamer version-pred)
+               (let* ((iset (make-iset-library mod version-pred))
                       (iset (if (null? hide)
                                 iset
                                 (make-iset-except iset hide)))
@@ -506,7 +583,7 @@
       (define* (finish-guile-imports imports #:key pure?)
         (if pure?
             imports
-            (cons (make-iset-library '(guile) '()) imports)))
+            (cons (make-iset-library '(guile) any-version) imports)))
 
       (define %default-guile-duplicates '(replace warn-override-core warn last))
 
@@ -539,7 +616,7 @@
             (((? id? modname) ...)
              (match (syntax->datum bindings)
                (((? id? bindings) ...)
-                (make-iset-only (make-iset-library modname '()) bindings))
+                (make-iset-only (make-iset-library modname any-version) bindings))
                (_
                 (syntax-violation 'define-module "bad #:autoload bindings"
                                   head bindings))))
@@ -554,7 +631,7 @@
         (define (parse-define-module-args args)
           (let parse ((args args)
                       (imports '()) (exports '()) (replacements '())
-                      (version '()) (pure? #f)
+                      (version #f) (pure? #f)
                       (duplicates %default-guile-duplicates))
             (syntax-case args ()
               (()
