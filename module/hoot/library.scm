@@ -554,7 +554,7 @@
         (define (parse-define-module-args args)
           (let parse ((args args)
                       (imports '()) (exports '()) (replacements '())
-                      (version #f) (pure? #f)
+                      (version '()) (pure? #f)
                       (duplicates %default-guile-duplicates))
             (syntax-case args ()
               (()
