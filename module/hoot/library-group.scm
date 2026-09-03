@@ -791,8 +791,8 @@ procedure is called to resolve issues of duplicate definitions."
                                replacements duplicate-handler))
     (define expanded
       (expand call-with-target ctmod #`(begin . #,body)
-                      #:residualize-syntax-transformers?
-                      residualize-syntax-transformers?))
+              #:residualize-syntax-transformers?
+              residualize-syntax-transformers?))
     (define-values (lift add-statement add-definition lower)
       (residualize-handlers src modname version
                             imports (append exports replacements)
