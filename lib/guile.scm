@@ -1257,7 +1257,6 @@
     substring/read-only
     supports-source-properties?
     symbol
-    symbol-append
     symbol-fref
     symbol-fset!
     symbol-hash
@@ -1819,6 +1818,7 @@
           substring/shared
           symbol->keyword
           symbol->string
+          symbol-append
           symbol?
           syntax
           syntax->datum
