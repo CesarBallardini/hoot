@@ -760,7 +760,6 @@
     list->array
     list->bitvector
     list->char-set!
-    list->symbol
     list->typed-array
     list-cdr-ref
     list-cdr-set!
@@ -1256,7 +1255,6 @@
     substring/copy
     substring/read-only
     supports-source-properties?
-    symbol
     symbol-fref
     symbol-fset!
     symbol-hash
@@ -1639,6 +1637,7 @@
           list
           list->char-set
           list->string
+          list->symbol
           list->vector
           list-copy
           list-head
@@ -1816,6 +1815,7 @@
           string?
           substring
           substring/shared
+          symbol
           symbol->keyword
           symbol->string
           symbol-append
@@ -2076,6 +2076,12 @@ of PROC's result."
 
   (define (log x)
     (numbers:log x))
+
+  (define (list->symbol . args)
+    (string->symbol (apply list->string args)))
+
+  (define (symbol . args)
+    (string->symbol (apply string args)))
 
   (define* (iota count #:optional (start 0) (step 1))
     "Return a list of length @var{count} containing numbers starting with
