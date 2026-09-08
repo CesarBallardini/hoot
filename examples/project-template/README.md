@@ -30,7 +30,8 @@ in future releases.
 
 ## Building
 
-Building this project requires [GNU Guix](https://guix.gnu.org).
+Building this project is easiest with [GNU
+Guix](https://guix.gnu.org).
 
 Once you have Guix, the development environment with all necessary
 dependencies can be created:
@@ -38,6 +39,8 @@ dependencies can be created:
 ```
 guix shell
 ```
+
+Otherwise, gather the dependencies on your own.
 
 Build the project:
 
