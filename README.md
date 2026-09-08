@@ -160,7 +160,14 @@ Maybe you want to understand better what Hoot is actually doing, or
 maybe you want to hack on the version of Guile used for Hoot, or etc!
 This section is for you.
 
-First, you need to build Guile from the `main` branch.
+Required dependencies:
+
+- Guile >= 3.0.11
+
+Optional dependencies (for `hoot server`):
+
+- [Fibers](https://codeberg.org/guile/fibers) >= 1.4.0
+- [guile-websocket](https://dthompson.us/projects/guile-websocket.html) >= 0.3.0
 
 Then you can clone and build this repo:
 
