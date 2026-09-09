@@ -87,8 +87,22 @@ SOURCES = 					\
   ice-9/rdelim.scm				\
   ice-9/regex.scm				\
   ice-9/weak-vector.scm				\
+  rnrs.scm					\
+  rnrs/arithmetic/fixnums.scm			\
+  rnrs/base.scm					\
   rnrs/bytevectors.scm				\
   rnrs/bytevectors/gnu.scm			\
+  rnrs/enums.scm				\
+  rnrs/exceptions.scm				\
+  rnrs/files.scm				\
+  rnrs/hashtables.scm				\
+  rnrs/io/ports.scm				\
+  rnrs/io/simple.scm				\
+  rnrs/r5rs.scm					\
+  rnrs/records/inspection.scm			\
+  rnrs/records/procedural.scm			\
+  rnrs/records/syntactic.scm			\
+  rnrs/syntax-case.scm				\
   scheme/base.scm				\
   scheme/case-lambda.scm			\
   scheme/char.scm				\
@@ -109,6 +123,7 @@ SOURCES = 					\
   srfi/srfi-9/gnu.scm				\
   srfi/srfi-11.scm				\
   srfi/srfi-14.scm				\
+  srfi/srfi-60.scm				\
   web/fetch.scm					\
   web/request.scm				\
   web/response.scm				\
