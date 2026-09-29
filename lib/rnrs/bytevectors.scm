@@ -88,9 +88,6 @@
           (only (hoot strings) string->utf8 utf8->string)
           (hoot syntax))
 
-  (define (bytevector=? bv1 bv2)
-    (raise (make-unimplemented-error 'bytevector=?)))
-
   (define (bytevector-fill! bv fill)
     (raise (make-unimplemented-error 'bytevector-fill!)))
 

@@ -21,6 +21,7 @@
 
 (library (hoot bytevectors)
   (export make-bytevector
+          bytevector=?
           bytevector-length
           bytevector-u8-ref
           bytevector-u8-set!
@@ -92,6 +93,7 @@
                   (%car car)
                   (%cdr cdr))
           (hoot cond-expand)
+          (hoot eq)
           (hoot errors)
           (hoot inline-wasm)
           (hoot match)
@@ -139,6 +141,15 @@
   (define (bytevector-ieee-single-native-set! bv i x) (%bytevector-ieee-single-native-set! bv i x))
   (define (bytevector-ieee-double-native-ref bv i)    (%bytevector-ieee-double-native-ref bv i))
   (define (bytevector-ieee-double-native-set! bv i x) (%bytevector-ieee-double-native-set! bv i x))
+
+  (define (bytevector=? x y)
+    (let ((n (bytevector-length x)))
+      (and (= n (bytevector-length y))
+           (let lp ((i 0))
+             (or (= i n)
+                 (and (eq? (bytevector-u8-ref x i)
+                           (bytevector-u8-ref y i))
+                      (lp (1+ i))))))))
 
   (define-syntax endianness
     (lambda (x)
