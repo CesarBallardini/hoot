@@ -54,14 +54,18 @@
           put-datum
           flush-output-port)
   (import (hoot bytevectors)
+          (hoot eq)
           (hoot errors)
+          (hoot match)
           (hoot numbers)
+          (hoot pairs)
           (rename (hoot ports)
                   (port-has-position? port-has-port-position?))
           (hoot procedures)
           (hoot read)
           (hoot strings)
           (hoot syntax)
+          (hoot values)
           (hoot write))
 
   (define (transcoded-port binary-port transcoder)
@@ -107,7 +111,32 @@ one), and update the port position to point just past these bytes."
     "Read from @var{port}, blocking as necessary, until
 the end-of-file is reached.  Return either a new bytevector containing
 the data read or the end-of-file object (if no data were available)."
-    (raise (make-unimplemented-error 'get-bytevector-all)))
+    (define chunk-size 1024)
+    (define (copy-chunks! bv i chunks)
+      (match chunks
+        (() (values))
+        ((chunk . chunks)
+         (let ((i (- i chunk-size)))
+           (bytevector-copy! bv i chunk)
+           (copy-chunks! bv i chunks)))))
+    (let lp ((len 0) (chunks '()))
+      (let ((chunk (get-bytevector-n port chunk-size)))
+        (cond
+         ((eof-object? chunk)
+          (if (null? chunks)
+              #vu8()
+              (let ((bv (make-bytevector len)))
+                (copy-chunks! bv len chunks)
+                bv)))
+         ((eq? (bytevector-length chunk) chunk-size)
+          (lp (+ len chunk-size) (cons chunk chunks)))
+         (else
+          (if (null? chunks)
+              chunk
+              (let ((bv (make-bytevector (+ len (bytevector-length chunk)))))
+                (bytevector-copy! bv len chunk)
+                (copy-chunks! bv len chunks)
+                bv)))))))
 
   (define (get-char port) (read-char port))
   (define (lookahead-char port) (peek-char port))
