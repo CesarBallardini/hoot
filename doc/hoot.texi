@@ -302,14 +302,33 @@ prefix.  This can be changed by re-running the configure script:
 sudo make install
 @end example
 
+Make sure that the Hoot libraries are on Guile's load path by
+inspecting both @code{GUILE_LOAD_PATH} and
+@code{GUILE_LOAD_COMPILED_PATH} to see if the proper directories
+within the chosen installation prefix appear.  If the directories are
+missing then they can be added with the following shell commands:
+
+@example
+@verbatim
+export GUILE_LOAD_PATH="/some/where/else/share/guile/site/3.0:$GUILE_LOAD_PATH"
+export GUILE_LOAD_COMPILED_PATH="/some/where/else/lib/guile/3.0/site-ccache:$GUILE_LOAD_COMPILED_PATH"
+@end verbatim
+@end example
+
 To try out Hoot without installing it, use the @file{pre-inst-env}
-wrapper to launch Guile in the context of the Hoot build directory:
+wrapper to run @command{hoot} in the context of the build directory.
+The following will open a Hoot interpreter prompt:
+
+@example
+./pre-inst-env hoot repl
+@end example
+
+Likewise, a Guile process with access to Hoot's libraries can be
+started with @file{pre-inst-env}:
 
 @example
 ./pre-inst-env guile
 @end example
-
-If you installed Guile to your system, simply run @command{guile}.
 
 If everything went well, you will be greeted with a Guile REPL prompt.
 Regardless of installation status, to verify that Guile can find the
