@@ -32,6 +32,16 @@ GUILE_MODULE_AVAILABLE([have_fibers], [(fibers)])
 GUILE_MODULE_AVAILABLE([have_websocket], [(web socket)])
 AM_CONDITIONAL([BUILD_WEB_SERVER], [test "x$have_fibers x$have_websocket" = "xyes xyes"])
 
+AS_IF([test "x$have_fibers x$have_websocket" = "xyes xyes"], [
+  optional_modules="(hoot web-server)"
+  serve="serve"
+], [
+  optional_modules="(hoot web-server)"
+  serve="(lambda args (error \"web server support disabled\"))"
+])
+AC_SUBST(optional_modules)
+AC_SUBST(serve)
+
 # V8-based JS+Wasm runtimes (optional)
 AC_PATH_PROG([NODE], [node])
 AC_SUBST([NODE])

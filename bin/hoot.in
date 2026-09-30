@@ -11,7 +11,8 @@
              (ice-9 match)
              (srfi srfi-1)
              (srfi srfi-37)
-             (wasm strip))
+             (wasm strip)
+             @optional_modules@)
 
 (define %default-http-port 8080)
 (define %default-repl-port 37146)
@@ -141,8 +142,9 @@ See \"Invoking hoot server\" in the manual, for more.
     `((port . ,%default-http-port)
       (repl-port . ,%default-repl-port)))
   (define opts (parse-args %options args #:default default))
-  (serve #:port (assq-ref opts 'port)
-         #:repl-port (assq-ref opts 'repl-port)))
+  (define web-port (assq-ref opts 'port))
+  (define repl-port (assq-ref opts 'repl-port))
+  (@serve@ #:port web-port #:repl-port repl-port))
 
 (define (dispatch-strip args)
   (define %options
