@@ -36,7 +36,7 @@ AS_IF([test "x$have_fibers x$have_websocket" = "xyes xyes"], [
   optional_modules="(hoot web-server)"
   serve="serve"
 ], [
-  optional_modules="(hoot web-server)"
+  optional_modules=""
   serve="(lambda args (error \"web server support disabled\"))"
 ])
 AC_SUBST(optional_modules)
