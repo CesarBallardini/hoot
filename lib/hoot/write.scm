@@ -165,9 +165,13 @@
                               (digit-ref
                                (if (not tc2)
                                    d
-                                   (if (< (* r 2) s)
-                                       d
-                                       (+ d 1))))))))))
+                                   (let ((c (- (* r 2) s)))
+                                     (cond
+                                      ((< c 0) d)
+                                      ((> c 0) (+ d 1))
+                                      ;; It's either d or d+1.  Choose
+                                      ;; the even one.
+                                      (else (+ d (logand d 1)))))))))))))
 
       (let ((pos (if (zero? sign) 0 (put-digit! 0 minus-digit))))
         (if (>= e 0)

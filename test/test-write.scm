@@ -76,6 +76,10 @@
   (test-write 8.98846567431158e307) ;; 2**1023
   (test-write 8.98846567431158e307)) ;; -2**1023
 
+;; (/ 1.0 (ash 1 25)): the exact last two digits are …25.
+(test-write "2.9802322387695312e-8" 2.9802322387695313e-8)
+(test-write "2.9802322387695312e-8" 2.9802322387695312e-8)
+
 ;; Not yet implemented:
 ;;   Boxes
 ;;   Atomic boxes
