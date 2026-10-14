@@ -137,12 +137,13 @@
     (($ <module-definitions> _ _ replacements)
      (hashq-ref replacements name))))
 
-(define (forbid-duplicate-bindings name old-defs old new-defs new)
-  (match old
-    ((? import?) (error "duplicate imports" old new))
-    (_ (error "duplicate definition" name))))
-
-(define (make-duplicate-handler duplicates)
+(define (make-duplicate-handler where duplicates)
+  (define-syntax-rule (raise-error arg ...)
+    (error where arg ...))
+  (define (forbid-duplicate-bindings name old-defs old new-defs new)
+    (match old
+      ((? import?) (raise-error "duplicate imports" old new))
+      (_ (raise-error "duplicate definition" name))))
   (define (symbol->duplicate-handler sym)
     (match sym
       ('check
@@ -179,16 +180,17 @@
       ;; TODO: We don't support GOOPS yet.
       ('merge-generics
        (lambda (name old-defs old new-defs new prev)
-         (error "GOOPS is unsupported")))
+         (raise-error "GOOPS is unsupported")))
       ('merge-accessors
        (lambda (name old-defs old new-defs new prev)
-         (error "GOOPS is unsupported")))))
+         (raise-error "GOOPS is unsupported")))))
   (if duplicates
       (let ((handlers (map symbol->duplicate-handler duplicates)))
         (lambda (name old-defs old new-defs new)
           (let lp ((prev #f) (handlers handlers))
             (match handlers
-              (() (or prev (error "unresolved duplicate definition" name)))
+              (()
+               (or prev (raise-error "unresolved duplicate definition" name)))
               ((handler . rest)
                (match (handler name old-defs old new-defs new prev)
                  (#f (lp prev rest))
@@ -815,7 +817,7 @@ statements into a reversed list."
       (($ <library> src modname version trusted? duplicates exports
                     replacements isets body)
        (define imports (parse-isets isets modname trusted?))
-       (define duplicate-handler (make-duplicate-handler duplicates))
+       (define duplicate-handler (make-duplicate-handler modname duplicates))
        (append (module->reversed-bindings src modname version imports exports
                                           replacements duplicate-handler body
                                           expand-library)
@@ -829,7 +831,7 @@ module with a fresh name will be defined for the purposes of expanding"
       (($ <program> src trusted? duplicates isets body)
        (define modname (list (gensym "library-group-program")))
        (define imports (parse-isets isets 'program trusted?))
-       (define duplicate-handler (make-duplicate-handler duplicates))
+       (define duplicate-handler (make-duplicate-handler 'program duplicates))
        (append (module->reversed-bindings src modname '() imports '() '()
                                           duplicate-handler body expand-program)
                bindings))))
