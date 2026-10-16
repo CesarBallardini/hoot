@@ -477,7 +477,6 @@
     bit-invert!
     bit-position
     bit-set*!
-    bitvector
     bitvector->list
     bitvector-bit-clear?
     bitvector-bit-set?
@@ -758,7 +757,6 @@
     library
     link
     list->array
-    list->bitvector
     list->char-set!
     list->typed-array
     list-cdr-ref
@@ -1397,6 +1395,7 @@
           assv-ref
           atan
           begin
+          bitvector
           bitvector-length
           bitvector-ref
           bitvector-set-bit!
@@ -1635,6 +1634,7 @@
           letrec*
           letrec-syntax
           list
+          list->bitvector
           list->char-set
           list->string
           list->symbol

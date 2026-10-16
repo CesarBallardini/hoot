@@ -58,6 +58,12 @@
  (test-call "#t" (lambda (a b) (equal? a b)) #*10 #*10)
  (test-call "#f" (lambda (a b) (equal? a b)) #* #*1)
  (test-call "#f" (lambda (a b) (equal? a b)) #*10 #*01)
- (test-call "#f" (lambda (a b) (equal? a b)) #*100 #*101))
+ (test-call "#f" (lambda (a b) (equal? a b)) #*100 #*101)
+
+ ;; Additional bitvector tests
+ (with-additional-imports ((hoot bitvectors))
+   (test-call "#*110100"
+              (lambda (bits) (list->bitvector bits))
+              '(#t #t #f #t #f #f))))
 
 (test-end* "test-bitwise")

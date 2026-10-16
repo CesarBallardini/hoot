@@ -22,21 +22,26 @@
 (library (hoot bitvectors)
   (export bitvector?
           make-bitvector
+          list->bitvector
+          bitvector
           bitvector-length
           bitvector-ref
           bitvector-set-bit!)
   (import (rename (only (hoot primitives)
-                        %<= %< %- %exact-integer?
+                        %<= %< %- %+ %exact-integer?
                         %bitvector?)
                   (%<= <=)
                   (%< <)
                   (%- -)
+                  (%+ +)
                   (%exact-integer? exact-integer?))
           (hoot bitwise)
           (hoot errors)
           (hoot inline-wasm)
+          (hoot lists)
           (hoot match)
-          (hoot syntax))
+          (hoot syntax)
+          (hoot values))
 
   (define (1- x) (- x 1))
 
@@ -57,6 +62,20 @@
                                             (i32.const 1)))))
      len
      (match fill (#f 0) (#t -1))))
+
+  (define (list->bitvector bits)
+    (let ((bv (make-bitvector (length bits))))
+      (let lp ((i 0) (bits bits))
+        (match bits
+          (() (values))
+          ((#f . bits)
+           (lp (+ i 1) bits))
+          ((bit . bits)
+           (bitvector-set-bit! bv i)
+           (lp (+ i 1) bits))))
+      bv))
+
+  (define (bitvector . bits) (list->bitvector bits))
 
   (define (bitvector-length bv)
     (check-type bv bitvector? 'bitvector-length)
@@ -110,5 +129,6 @@
                                    (i32.shr_s (local.get $i) (i32.const 5)))
                         (i32.shl (i32.const 1) (local.get $i)))))
      bv i))
-  ;; bitvector-set!, list->bitvector etc not yet implemented
+
+  ;; bitvector-set!, etc. not yet implemented
   )
