@@ -579,7 +579,6 @@
     define-public
     defined?
     defmacro-public
-    delete
     delete!
     delete-file
     delete-file-at
@@ -1523,6 +1522,7 @@
           define-values
           defmacro
           delay
+          delete
           delq
           delq!
           delq1!
@@ -2113,6 +2113,14 @@ of PROC's result."
 
   (define* (reverse! lst #:optional (newtail '()))
     (append (reverse lst) newtail))
+
+  (define (delete item lst)
+    (match lst
+      (() '())
+      ((x . rest)
+       (if (equal? item x)
+           (delete item rest)
+           (cons x (delete item rest))))))
 
   (define (delq item lst)
     (match lst
