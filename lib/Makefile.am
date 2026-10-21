@@ -122,6 +122,7 @@ SOURCES = 					\
   srfi/srfi-9.scm				\
   srfi/srfi-9/gnu.scm				\
   srfi/srfi-11.scm				\
+  srfi/srfi-13.scm				\
   srfi/srfi-14.scm				\
   srfi/srfi-60.scm				\
   web/fetch.scm					\
