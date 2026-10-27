@@ -1,6 +1,6 @@
 dnl -*- Autoconf -*-
 
-AC_INIT(guile-hoot, 0.9.0)
+AC_INIT(guile-hoot, 0.10.0)
 AC_CONFIG_SRCDIR(module)
 AC_CONFIG_AUX_DIR([build-aux])
 AC_CONFIG_MACRO_DIRS([m4])
