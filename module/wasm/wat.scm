@@ -84,6 +84,10 @@
     (and (exact-integer? x) (<= 0 x (1- (ash 1 64)))))
   (define (s64? x)
     (and (exact-integer? x) (<= (ash -1 63) x (1- (ash 1 63)))))
+  (define (u32->s32 x)
+    (- x (ash 1 32)))
+  (define (u64->s64 x)
+    (- x (ash 1 64)))
 
   (define (id-or-idx? x) (or (id? x) (u32? x)))
 
@@ -484,7 +488,7 @@
                      'array.get 'array.set 'array.get_u 'array.get_s))
         (? id-or-idx? ti) . args)
        `(,@args ,tag ,ti))
-      (((and tag 'array.new_fixed) (? id-or-idx? ti) (? s32? k) . args)
+      (((and tag 'array.new_fixed) (? id-or-idx? ti) (? u32? k) . args)
        `(,@args ,tag ,ti ,k))
       (((and tag (or 'array.copy
                      'array.new_data 'array.new_elem
@@ -598,11 +602,15 @@
            ('i32.const
             (match in
               (((? s32? const) . in)
-               (lp/inst in `(,inst ,const)))))
+               (lp/inst in `(,inst ,const)))
+              (((? u32? const) . in)
+               (lp/inst in `(,inst ,(u32->s32 const))))))
            ('i64.const
             (match in
               (((? s64? const) . in)
-               (lp/inst in `(,inst ,const)))))
+               (lp/inst in `(,inst ,const)))
+              (((? u64? const) . in)
+               (lp/inst in `(,inst ,(u64->s64 const))))))
            ((or 'f32.const 'f64.const)
             (match in
               (((? real? const) . in)
@@ -660,7 +668,7 @@
                (lp/inst in `(,inst ,ti)))))
            ('array.new_fixed
             (match in
-              (((? id-or-idx? ti) (? s32? k) . in)
+              (((? id-or-idx? ti) (? u32? k) . in)
                (lp/inst in `(,inst ,ti ,k)))))
            ((or 'array.copy
                 'array.new_data 'array.new_elem

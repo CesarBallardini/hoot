@@ -50,6 +50,22 @@
   (func (param) (result i32)
         (i32.const 42))))
 
+(define-syntax-rule (test-assembles-equally wat1 wat2)
+  (test-equal (assemble-wasm (lower-wasm (wat->wasm 'wat1)))
+              (assemble-wasm (lower-wasm (wat->wasm 'wat2)))))
+
+(test-assembles-equally
+ (module
+  (func (param) (result i32) (i32.const #xffffffff)))
+ (module
+  (func (param) (result i32) (i32.const -1))))
+
+(test-assembles-equally
+ (module
+  (func (param) (result i64) (i64.const #xffffffffffffffff)))
+ (module
+  (func (param) (result i64) (i64.const -1))))
+
 (define basic-types.wasm
   (call-with-input-file (scope-file "basic-types.wasm") get-bytevector-all))
 (define basic-types/1
