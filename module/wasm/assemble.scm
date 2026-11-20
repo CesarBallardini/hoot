@@ -467,6 +467,8 @@
       ('stringview_wtf16ref (emit-u8 port #x62))
       ('stringview_iterref (emit-u8 port #x61))
 
+      (($ <ref-type> #t (? symbol? ht))
+       (emit-heap-type port ht))
       (($ <ref-type> nullable? ht)
        (emit-u8 port (if nullable? #x63 #x64))
        (emit-heap-type port ht))
