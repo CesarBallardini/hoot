@@ -425,7 +425,9 @@
       (('call_indirect . args)
        (let*-values (((table args) (parse-id-or-idx args))
                      ((type args) (parse-type-use args)))
-         `(,@args call_indirect ,table ,@(unfold-type-use type))))
+         `(,@args call_indirect
+                  ,@(if table (list table) '())
+                  ,@(unfold-type-use type))))
       (((and tag (or 'i32.load
                      'i64.load
                      'f32.load

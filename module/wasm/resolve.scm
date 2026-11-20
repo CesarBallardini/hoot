@@ -346,20 +346,27 @@
        (define (lookup-type-use params results)
          (or (find-type (type-use-matcher params results) types)
              (error "unreachable")))
+       (define (resolve-func-sig sig)
+         (match sig
+           (($ <func-sig> params results)
+            (make-func-sig (map resolve-param params)
+                           (map resolve-val-type results)))))
        (match x
-         (($ <type-use> idx (and use-sig ($ <func-sig> params results)))
+         (($ <type-use> idx ($ <func-sig> params results))
           (if idx
-              (let ((idx (resolve-type idx)))
-                (let ((def-sig (type-by-idx idx)))
-                  (make-type-use idx
-                                 (if (and (null? params) (null? results))
-                                     def-sig
-                                     use-sig))))
+              (let* ((idx (resolve-type idx))
+                     (sig (type-by-idx idx)))
+                (if (and (null? params) (null? results))
+                    (make-type-use idx (resolve-func-sig sig))
+                    (match ((type-use-matcher params results)
+                            #f #f idx '() sig)
+                      (#f
+                       (error "inline type use signature doesn't match def"))
+                      (($ <type-use> idx sig)
+                       (make-type-use idx (resolve-func-sig sig))))))
               (match (lookup-type-use params results)
-                (($ <type-use> idx ($ <func-sig> params results))
-                 (let ((params (map resolve-param params))
-                       (results (map resolve-val-type results)))
-                   (make-type-use idx (make-func-sig params results)))))))))
+                (($ <type-use> idx sig)
+                 (make-type-use idx (resolve-func-sig sig))))))))
 
      (define (resolve-type-use-as-idx x)
        (match (resolve-type-use x)

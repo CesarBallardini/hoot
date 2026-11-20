@@ -144,6 +144,27 @@
  (module (func (result v128) (f64x2.splat (f64.const 3.14159)))))
 
 (test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 4 1 96 0 0 3 2 1 0 4 4 1 112 0 0
+        10 7 1 5 0 17 0 0 11)
+ (module
+  (table $foo 0 funcref)
+  (func $f (call_indirect $foo))))
+
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 4 1 96 0 0 3 2 1 0 4 4 1 112 0 0
+        10 9 1 7 0 65 0 17 0 0 11)
+(module
+  (table $foo 0 funcref)
+  (func $f (call_indirect $foo (i32.const 0)))))
+
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 8 2 96 0 0 96 1 127 0 3 2 1 0 4 4 1 112 0 0
+        10 11 1 9 0 65 42 65 0 17 1 0 11)
+ (module
+  (table $foo 0 funcref)
+  (func $f (call_indirect $foo (param i32) (i32.const 42) (i32.const 0)))))
+
+(test-wat->wasm
  #vu8(0 97 115 109 1 0 0 0 1 4 1 94 127 0)
  (module (type $foo (array i32))))
 
