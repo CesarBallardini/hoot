@@ -92,6 +92,11 @@
     (($ <mem-type> ($ <limits> min max))
      `(,min ,max))))
 
+(define (tag-type-repr type)
+  (match type
+    (($ <tag-type> attribute type-use)
+     `(,attribute ,(type-use-repr type-use)))))
+
 (define* (dump-wasm mod #:key (port (current-output-port))
                     (dump-func-defs? #t))
   (define (enumerate f items start)
@@ -143,7 +148,9 @@
                        (($ <import> mod name 'global _ type)
                         `(import ,mod ,name global ,(global-type-repr type)))
                        (($ <import> mod name 'memory _ type)
-                        `(import ,mod ,name memory ,@(memory-type-repr type))))
+                        `(import ,mod ,name memory ,@(memory-type-repr type)))
+                       (($ <import> mod name 'tag _ type)
+                        `(import ,mod ,name tag ,@(tag-type-repr type))))
                      imports)))
 
   (define (dump-func-decls funcs imported)
@@ -168,10 +175,11 @@
                         `(memory ,id ,@(memory-type-repr type)))
                        (type
                         `(memory #f ,@(memory-type-repr type))))
-                     memories)))
+                     memories)
+                imported))
 
-  (define (dump-tags tags)
-    (dump-items "Tags" tags))
+  (define (dump-tags tags imported)
+    (dump-items "Tags" tags imported))
 
   (define (dump-strings strings)
     (dump-items "Strings" strings))
@@ -239,13 +247,14 @@
      (let ((imported-funcs (count (import-has-kind 'func) imports))
            (imported-tables (count (import-has-kind 'table) imports))
            (imported-memories (count (import-has-kind 'memory) imports))
-           (imported-globals (count (import-has-kind 'global) imports)))
+           (imported-globals (count (import-has-kind 'global) imports))
+           (imported-tags (count (import-has-kind 'tag) imports)))
        (dump-types types)
        (dump-imports imports)
        (dump-func-decls funcs imported-funcs)
        (dump-tables tables imported-tables)
        (dump-memories memories imported-memories)
-       (dump-tags tags)
+       (dump-tags tags imported-tags)
        (dump-strings strings)
        (dump-globals globals imported-globals)
        (dump-exports exports)

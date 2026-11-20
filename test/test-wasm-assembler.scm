@@ -279,6 +279,11 @@
  (module (tag $foo (export "foo"))))
 
 (test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 4 1 96 0 0 13 3 1 0 0 7 7 1 3 102 111 111 4 0)
+ (module (export "foo" (tag $foo))
+         (tag $foo)))
+
+(test-wat->wasm
  #vu8(0 97 115 109 1 0 0 0 1 8 2 96 0 0 96 0 1 127 3 2 1 1 13 5 2 0 0 0 0 10
         24 1 22 0 2 127 2 64 31 127 2 0 1 0 2 1 8 0 11 11 0 11 65 42 11)
  (module

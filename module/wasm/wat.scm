@@ -307,7 +307,8 @@
         ('memory (make-import mod name 'memory id (parse-mem-type tail)))
         ('global (make-import mod name 'global id
                               (match tail
-                                ((type) (parse-global-type type)))))))
+                                ((type) (parse-global-type type)))))
+        ('tag (make-import mod name 'tag id (parse-tag-type tail)))))
     (match x
       (((? string? mod) (? string? name) desc)
        (match desc
@@ -317,7 +318,8 @@
           (parse-inner mod name kind #f tail))))))
   (define (parse-export x)
     (match x
-      (((? string? name) ((and kind (or 'func 'table 'memory 'global)) idx))
+      (((? string? name)
+        ((and kind (or 'func 'table 'memory 'global 'tag)) idx))
        (make-export name kind idx))))
   (define (parse-mem-arg x inst)
     (define (symbol-with-prefix prefix)
@@ -890,6 +892,7 @@
      (define global-imports (select-imports 'global))
      (define memory-imports (select-imports 'memory))
      (define table-imports (select-imports 'table))
+     (define tag-imports (select-imports 'tag))
      ;; Exports
      (define (select-exports kind)
        (filter-map (match-lambda
@@ -901,6 +904,7 @@
      (define global-exports (select-exports 'global))
      (define memory-exports (select-exports 'memory))
      (define table-exports (select-exports 'table))
+     (define tag-exports (select-exports 'tag))
      ;; WAT representations
      (define (heap-type-repr ht)
        (match ht
@@ -1058,6 +1062,16 @@
                                `(mut ,(val-type-repr type))
                                (val-type-repr type)))))
               global-imports)
+       ;; Imported tags
+       ,@(map (match-lambda
+                (($ <import> mod name 'tag id
+                    ($ <tag-type> _ ($ <type-use> _ sig)))
+                 `(tag ,id (import ,mod ,name)
+                       ,@(match sig
+                           (($ <func-sig> params results)
+                            `(,@(params-repr params)
+                              ,@(results-repr results)))))))
+              tag-imports)
        ;; Tables
        ,@(map (match-lambda
                 (($ <table> id ($ <table-type> limits elem-type) init)
@@ -1096,7 +1110,7 @@
        ,@(map (match-lambda
                 (($ <tag> id ($ <tag-type> _ ($ <type-use> _ sig)))
                  `(tag ,id
-                       ,@(match (assq-ref global-exports id)
+                       ,@(match (assq-ref tag-exports id)
                            (#f '())
                            (name `((export ,name))))
                        ,@(match sig
