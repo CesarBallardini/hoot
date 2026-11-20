@@ -91,6 +91,7 @@ TESTS = 					\
   test/test-ints.scm				\
   test/test-keywords.scm			\
   test/test-library-group.scm			\
+  test/test-link.scm				\
   test/test-lower-globals.scm			\
   test/test-lower-stringrefs.scm		\
   test/test-lower.scm				\

@@ -103,6 +103,48 @@
       (cons type (visit-successors type order)))))
   (reverse (fold1 visit-type types '())))
 
+(define (sort-globals globals)
+  (define visited (make-hash-table))
+  (define (visited? global) (hashq-ref visited global))
+  (define (mark-visited! global) (hashq-set! visited global #t))
+  (define all-globals (make-hash-table))
+  (for-each (match-lambda
+              ((and global ($ <global> id))
+               (hashq-set! all-globals id global)))
+            globals)
+  (define (lookup-global id) (hashq-ref all-globals id))
+  (define (visit-use id order)
+    (match (lookup-global id)
+      ;; If #f, could be an import.
+      (#f order)
+      (global (visit-global global order))))
+  (define (visit-inst inst order)
+    (match-inst inst
+      (((or 'block 'loop) label type insts)
+       (visit-body insts order))
+      (('if label type consequent alternate)
+       (visit-body alternate (visit-body consequent order)))
+      (('try_table label type catches body)
+       (visit-body body order))
+      (('global.get id)
+       (visit-use id order))
+      (('global.set id)
+       (visit-use id order))
+      (_ order)))
+  (define (visit-body body order)
+    (fold1 visit-inst body order))
+  (define (visit-uses global order)
+    (match global
+      (($ <global> id type init)
+       (visit-body init order))))
+  (define (visit-global global order)
+    (cond
+     ((visited? global) order)
+     (else
+      (mark-visited! global)
+      (cons global (visit-uses global order)))))
+  (reverse (fold1 visit-global globals '())))
+
 (define* (link wasm #:key
                (link-type (lambda (id) #f))
                (link-import (lambda (id kind) #f))
@@ -423,8 +465,8 @@
      (for-each visit-tag! %tags)
 
      (make-wasm %id (sort-types %types) %imports %funcs %tables %memories
-                %globals %exports %start %elems %datas %tags %strings
-                %custom))))
+                (sort-globals %globals) %exports %start %elems %datas
+                %tags %strings %custom))))
 
 (define* (add-stdlib wasm stdlib #:key
                      (synthesize-type (lambda (id) #f))
