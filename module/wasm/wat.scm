@@ -405,7 +405,8 @@
                           ,@(reverse catches)
                           ,@body
                           end))))))
-      (((and tag (or 'br 'br_if 'call 'local.get 'local.set 'local.tee
+      (((and tag (or 'br 'br_if 'br_on_null 'br_on_non_null
+                     'call 'local.get 'local.set 'local.tee
                      'global.get 'global.set 'throw))
         idx
         . args)
@@ -562,7 +563,7 @@
             (match in
               (((? id-or-idx? id) . in)
                (lp/inst in `(,inst ,id)))))
-           ((or 'br 'br_if
+           ((or 'br 'br_if 'br_on_null 'br_on_non_null
                 'call 'local.get 'local.set 'local.tee 'global.get
                 'global.set 'throw)
             (let-values (((idx in) (parse-id-or-idx in)))

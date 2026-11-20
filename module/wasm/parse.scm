@@ -504,6 +504,8 @@
           (#xd2 (k `(ref.func ,(parse-idx))))
           (#xd3 (k `(ref.eq)))
           (#xd4 (k `(ref.as_non_null)))
+          (#xd5 (k `(br_on_null ,(parse-idx))))
+          (#xd6 (k `(br_on_non_null ,(parse-idx))))
 
           (#xfb
            (match (get-uleb port)

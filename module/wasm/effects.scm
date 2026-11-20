@@ -388,6 +388,8 @@
                                 (fx () ((array type))))))
        ('ref.test            (fx () ()))
        ('ref.cast            (fx () ()))
+       ('br_on_null          (fx! () ()))
+       ('br_on_non_null      (fx! () ()))
        ('br_on_cast          (fx! () ()))
        ('br_on_cast_fail     (fx! () ()))
        ('any.convert_extern  (fx () ()))

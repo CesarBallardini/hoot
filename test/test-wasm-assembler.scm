@@ -229,6 +229,25 @@
         (drop)
         (i32.const 1))))
 
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 13 2 96 1 99 109 1 127 96 0 2 127 100 109 3 2 1 0
+        10 29 1 27 0 2 127 65 1 32 0 213 0 26 11 26 2 1 65 1 32 0 214 0 65 42
+        251 28 11 26 11)
+ (module
+  (func $f (param $x (ref null eq)) (result i32)
+        (block $i32 (result i32)
+               (i32.const 1)
+               (local.get $x)
+               (br_on_null $i32)
+               (drop))
+        (drop)
+        (block $i31 (result i32 (ref eq))
+               (i32.const 1)
+               (local.get $x)
+               (br_on_non_null $i31)
+               (ref.i31 (i32.const 42)))
+        (drop))))
+
 ;; Test exceptions
 (test-wat->wasm
  #vu8(0 97 115 109 1 0 0 0 1 4 1 96 0 0 13 3 1 0 0)

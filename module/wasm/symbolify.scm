@@ -287,7 +287,7 @@
                                  catches)
                            ,(visit-expr body labels))))
             (((and inst 'throw) tag) `(,inst ,(tag-name tag)))
-            (((and inst (or 'br 'br_if)) label)
+            (((and inst (or 'br 'br_if 'br_on_null 'br_on_non_null)) label)
              `(,inst ,(label-name label)))
             (('br_table targets default)
              `(br_table ,(map label-name targets) ,(label-name default)))

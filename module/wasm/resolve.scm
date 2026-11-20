@@ -445,7 +445,7 @@
                                    catches)
                              ,(resolve* body labels))))
               (('throw tag) `(,op ,(resolve-tag tag)))
-              (((or 'br 'br_if) label)
+              (((or 'br 'br_if 'br_on_null 'br_on_non_null) label)
                `(,op ,(resolve-label label)))
               (('br_table targets default)
                `(br_table ,(map resolve-label targets) ,(resolve-label default)))

@@ -943,6 +943,8 @@
       ('array.init_elem     (emit-gc-idx-idx 19))
       ('ref.test            (emit-gc-rt 20 21))
       ('ref.cast            (emit-gc-rt 22 23))
+      ('br_on_null          (emit-idx #xd5))
+      ('br_on_non_null      (emit-idx #xd6))
       ('br_on_cast          (emit-gc-idx-rt-rt 24))
       ('br_on_cast_fail     (emit-gc-idx-rt-rt 25))
       ('any.convert_extern  (emit-gc 26))

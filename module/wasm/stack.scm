@@ -706,7 +706,25 @@
                   (append first (list (if (eq? op 'br_on_cast)
                                           (ref-type-difference rt1 rt2)
                                           rt2)))))))))
-
+       ('br_on_null
+        (match args
+          ((target)
+           (let ((branch-args (branch-arg-types target)))
+             (match (peek ctx)
+               (($ <ref-type> nullable? ht)
+                (-> (append branch-args (list (make-ref-type #t ht)))
+                    (append branch-args (list (make-ref-type #f ht)))))
+               (_
+                ;; Stack top is not a ref type, or empty; just use 'any
+                ;; so that validation fails.
+                (-> (list (make-ref-type #t 'any)) #f)))))))
+       ('br_on_non_null
+        (match args
+          ((target)
+           (match (branch-arg-types target)
+             ((first ... ($ <ref-type> nullable? ht))
+              (-> (append first (list (make-ref-type #t ht)))
+                  first))))))
        ('struct.get
         (match args
           (((and (= intern-heap-type ht) orig-idx) field)
