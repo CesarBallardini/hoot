@@ -95,6 +95,23 @@
   (func $b (param $y i32) (result i32)
         (local.get $y))))
 
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 5 1 96 0 1 127 3 2 1 0 10 35 1 33 0
+        65 2 251 28 251 20 109
+        65 2 251 28 251 20 109
+        65 2 251 28 251 21 109
+        65 2 251 28 251 21 109
+        106 106 106 11)
+ (module
+  (func $a (result i32)
+        (ref.test (ref eq) (ref.i31 (i32.const 2)))
+        (ref.test eq (ref.i31 (i32.const 2)))
+        (ref.test (ref null eq) (ref.i31 (i32.const 2)))
+        (ref.test null eq (ref.i31 (i32.const 2)))
+        (i32.add)
+        (i32.add)
+        (i32.add))))
+
 ;; Test vector instructions
 (test-wat->wasm
  #vu8(0 97 115 109 1 0 0 0 1 5 1 96 0 1 123 3 2 1 0 10 8 1 6 0 65 23 253

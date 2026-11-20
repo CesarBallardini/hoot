@@ -483,6 +483,8 @@
        `(,@args ,tag null ,id))
       (((and tag (or 'ref.test 'ref.cast)) (? valid-heap-type? id) . args)
        `(,@args ,tag ,id))
+      (((and tag (or 'ref.test 'ref.cast)) (and type ('ref . _)) . args)
+       `(,@args ,tag ,type))
       (((and tag 'string.const) (? string? str) . args)
        `(,@args ,tag ,str))
       (((and tag (or 'array.new 'array.new_default 'array.fill
@@ -654,9 +656,11 @@
                (lp/inst in `(,inst ,ti ,fi)))))
            ((or 'ref.test 'ref.cast)
             (match in
-              (('null ht . in)
+              ((or ('null ht . in)
+                   (('ref 'null ht) . in))
                (lp/inst in `(,inst ,(make-ref-type #t (parse-heap-type ht)))))
-              ((ht . in)
+              ((or (('ref ht) . in)
+                   (ht . in))
                (lp/inst in `(,inst ,(make-ref-type #f (parse-heap-type ht)))))))
            ('string.const
             (match in
