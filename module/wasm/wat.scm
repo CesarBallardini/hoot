@@ -504,6 +504,14 @@
        `(,@args ,tag ,ti1 ,ti2))
       (((and tag 'return_call) (? id-or-idx? id) . args)
        `(,@args ,tag ,id))
+      (((and tag 'select) . args)
+       (let lp ((args args) (types #f))
+         (match args
+           (((and head ('result _ ...)) . args)
+            (lp args (cons head (or types '()))))
+           (_ (if types
+                  `(,@args ,tag ,@(reverse types))
+                  `(,@args ,tag))))))
       ((tag . args)
        `(,@args ,tag))))
   (define (parse-block x block-kind)
@@ -689,6 +697,16 @@
             (match in
               (((? id-or-idx? id) . in)
                (lp/inst in `(,inst ,id)))))
+           ('select
+            (let lp ((in in) (types #f))
+              (match in
+                ((('result type ...) . in)
+                 (lp in (cons (map parse-val-type type) (or types '()))))
+                (_
+                 (lp/inst in
+                          (if types
+                              `(,inst ,(apply append (reverse types)))
+                              `(,inst)))))))
            (_
             (lp/inst in (list inst))))))))
   (define (parse-offset x)

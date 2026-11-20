@@ -367,4 +367,14 @@
          (func $add1 (param $x i32) (result i32)
                (i32.add (local.get $x)))))
 
+(test-wat->wasm
+ #vu8(0 97 115 109 1 0 0 0 1 7 1 96 1 127 2 127 127 3 2 1 0 10 22 1 20 0
+        32 0 65 42 65 197 0 28 1 127
+        32 0 65 42 65 228 0 27
+        11)
+ (module $test
+         (func $add1 (param $x i32) (result i32 i32)
+               (select (result i32) (local.get $x) (i32.const 42) (i32.const 69))
+               (select (local.get $x) (i32.const 42) (i32.const 100)))))
+
 (test-end* "test-wasm-assembler")

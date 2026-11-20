@@ -1321,7 +1321,8 @@ given WebAssembly value type."
      (raise-exception (pop)))
     ;; Parametric:
     (('drop) (pop))
-    (('select)
+    ((or ('select)
+         ('select _))
      (if (= (pop) 0)
          (let ((x (pop)))
            (pop)

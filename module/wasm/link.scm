@@ -304,8 +304,10 @@
             (('memory.copy dst src)
              (link-memory! dst)
              (link-memory! src))
-            (('select types)
-             (for-each visit-val-type! types))
+            (('select . args)
+             (match args
+               (() (values))
+               ((types) (for-each visit-val-type! types))))
             (('ref.null type)
              (visit-heap-type! type))
             (((or 'ref.test 'ref.cast) ($ <ref-type> nullable? type))
