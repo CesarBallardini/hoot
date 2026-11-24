@@ -93,6 +93,13 @@ guix shell --pure guile guile-hoot
 (The `--pure` flag is to reduce the likelihood of failure if Guile is
 installed on the host distribution.  You may not need this flag.)
 
+For a bleeding edge Hoot package, install the [Spritely Guix
+channel](https://codeberg.org/spritely/guix-channel) and run:
+
+```
+guix shell guile guile-hoot-next
+```
+
 ### On Debian
 
 Hoot is currently available in Debian testing and unstable.  In time
