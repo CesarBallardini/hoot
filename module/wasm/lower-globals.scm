@@ -80,6 +80,8 @@
            (('any.convert_extern) #t)
            (('ref.i31) #t)
            (('string.const _) #t)
+           (('bigint.const _) #t)
+           (('bigint.new_fixed _) #t)
            (_ #f)))
        (and-map constant-inst? expr))
 

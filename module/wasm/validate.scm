@@ -180,6 +180,8 @@
                 ('array.new _)
                 ('array.new_default _)
                 ('array.new_fixed _ _)
+                ('bigint.const _)
+                ('bigint.new_fixed _)
                 ('any.convert_extern)
                 ('extern.convert_any))
             #t)

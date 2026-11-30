@@ -926,6 +926,84 @@
                   'i32)
             (list (make-ref-type #f 'string))))
 
+       ('bigint.const
+        (-> '() (list (make-ref-type #f 'bigint))))
+       ('bigint.new_fixed
+        (match args
+          ((len)
+           (-> (append '(i32) (make-list len 'i64))
+               (list (make-ref-type #f 'bigint))))))
+       ((or 'bigint.from_i32_s 'bigint.from_i32_u)
+        (-> '(i32)
+            (list (make-ref-type #f 'bigint))))
+       ((or 'bigint.from_i64_s 'bigint.from_i64_u)
+        (-> '(i64)
+            (list (make-ref-type #f 'bigint))))
+       ((or 'bigint.wrap_i32 'bigint.trunc_i32_s 'bigint.trunc_i32_u)
+        (-> (list (make-ref-type #t 'bigint))
+            '(i32)))
+       ((or 'bigint.wrap_i64 'bigint.trunc_i64_s 'bigint.trunc_i64_u)
+        (-> (list (make-ref-type #t 'bigint))
+            '(i64)))
+       ((or 'bigint.fits_i32_s 'bigint.fits_i32_u
+            'bigint.fits_i64_s 'bigint.fits_i64_u)
+        (-> (list (make-ref-type #t 'bigint))
+            '(i32)))
+       ('bigint.trunc_f64
+        (-> '(f64)
+            (list (make-ref-type #f 'bigint))))
+       ('bigint.to_f64
+        (-> (list (make-ref-type #t 'bigint))
+            '(f64)))
+       ((or 'bigint.add 'bigint.sub 'bigint.mul
+            'bigint.div_trunc 'bigint.rem_trunc
+            'bigint.div_floor 'bigint.rem_floor
+            'bigint.and 'bigint.or 'bigint.xor)
+        (-> (list (make-ref-type #t 'bigint)
+                  (make-ref-type #t 'bigint))
+            (list (make-ref-type #f 'bigint))))
+       ((or 'bigint.neg 'bigint.abs 'bigint.not)
+        (-> (list (make-ref-type #t 'bigint))
+            (list (make-ref-type #f 'bigint))))
+       ((or 'bigint.divrem_trunc 'bigint.divrem_floor)
+        (-> (list (make-ref-type #t 'bigint)
+                  (make-ref-type #t 'bigint))
+            (list (make-ref-type #f 'bigint)
+                  (make-ref-type #f 'bigint))))
+       ((or 'bigint.shl 'bigint.shr 'bigint.wrap_s 'bigint.wrap_u
+            'bigint.pow)
+        (-> (list (make-ref-type #t 'bigint) 'i64)
+            (list (make-ref-type #f 'bigint))))
+       ((or 'bigint.popcnt 'bigint.bit_length)
+        (-> (list (make-ref-type #t 'bigint))
+            (list 'i32)))
+       ('bigint.compare
+        (-> (list (make-ref-type #t 'bigint) (make-ref-type #t 'bigint))
+            (list 'i32)))
+       ('bigint.compare_f64
+        (-> (list (make-ref-type #t 'bigint) 'f64)
+            (list 'i32)))
+       ('bigint.is_negative
+        (-> (list (make-ref-type #t 'bigint))
+            (list 'i32)))
+       ('bigint.limb_count
+        (-> (list (make-ref-type #t 'bigint))
+            (list 'i32)))
+       ('bigint.limb_ref
+        (-> (list (make-ref-type #t 'bigint) 'i32)
+            (list 'i64)))
+       ('bigint.limb_copy
+        (match args
+          (((= intern-heap-type ht))
+           (-> (list (make-ref-type #t ht) 'i32
+                     (make-ref-type #t 'bigint) 'i32 'i32)
+               '()))))
+       ('bigint.from_limbs
+        (match args
+          (((= intern-heap-type ht))
+           (-> (list 'i32 (make-ref-type #t ht) 'i32 'i32)
+               (list (make-ref-type #f 'bigint))))))
+
        ((or 'i8x16.splat 'i16x8.splat 'i32x4.splat)
         (-> '(i32) '(i128)))
        ('i64x2.splat (-> '(i64) '(i128)))

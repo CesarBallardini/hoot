@@ -51,7 +51,7 @@ subtype of the second."
      (match ht2
        ('any #t)
        (_ #f)))
-    ((or 'i31 'struct 'array)
+    ((or 'i31 'struct 'array 'bigint)
      (match ht2
        ((or 'eq 'any) #t)
        (_ #f)))
@@ -102,6 +102,7 @@ is a subtype of the second."
       ('stringview_wtf8ref 'stringview_wtf8)
       ('stringview_wtf16ref 'stringview_wtf16)
       ('stringview_iterref 'stringview_iter)
+      ('bigintref 'bigint)
       (_ #f)))
 
   (define (ref-types<=? t1-nullable? t1-ht t2-nullable? t2-ht)

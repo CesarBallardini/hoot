@@ -310,7 +310,8 @@
               'extern 'noextern
               'any 'eq 'i31 'struct 'array 'none
               'exn 'noexn
-              'string 'stringview_wtf8 'stringview_wtf16 'stringview_iter)
+              'string 'stringview_wtf8 'stringview_wtf16 'stringview_iter
+              'bigint)
           ht)
          (_ (resolve-type ht))))
 
@@ -322,7 +323,8 @@
               'anyref 'eqref 'i31ref 'structref 'arrayref 'nullref
               'exnref 'nullexnref
               'stringref
-              'stringview_wtf8ref 'stringview_wtf16ref 'stringview_iterref)
+              'stringview_wtf8ref 'stringview_wtf16ref 'stringview_iterref
+              'bigintref)
           vt)
          (($ <ref-type> nullable? ht)
           (make-ref-type nullable? (resolve-heap-type ht)))))
@@ -528,6 +530,10 @@
                     'stringview_wtf16.encode)
                 mem)
                `(,op ,(resolve-memarg mem)))
+
+              ;; Bigint.
+              (((or 'bigint.limb_copy 'bigint.from_limbs) ht)
+               `(,op ,(resolve-type ht)))
 
               ;; Misc instructions.
               (('memory.init data mem)

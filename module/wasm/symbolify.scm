@@ -349,6 +349,9 @@
               mem)
              `(,inst ,(memory-name mem)))
 
+            (((and inst (or 'bigint.from_limbs 'bigint.limb_copy)) type)
+             `(,inst ,(type-name type)))
+
             ;; Misc instructions.
             (('memory.init data mem)
              `(memory.init ,(data-name data) ,(memory-name mem)))

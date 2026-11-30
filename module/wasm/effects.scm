@@ -453,6 +453,57 @@
             'string.encode_wtf8_array)      (fx () ((array 'i8))))
        ('string.encode_wtf16_array          (fx () ((array 'i16))))
        
+       ((or 'bigint.const
+            'bigint.new_fixed 
+            'bigint.from_i32_s
+            'bigint.from_i64_s
+            'bigint.from_i32_u
+            'bigint.from_i64_u
+            'bigint.wrap_i32
+            'bigint.wrap_i64
+            'bigint.trunc_i32_s
+            'bigint.trunc_i32_u
+            'bigint.trunc_i64_s
+            'bigint.trunc_i64_u
+            'bigint.fits_i32_s
+            'bigint.fits_i32_u
+            'bigint.fits_i64_s
+            'bigint.fits_i64_u
+            'bigint.trunc_f64
+            'bigint.to_f64
+            'bigint.add
+            'bigint.sub
+            'bigint.mul
+            'bigint.neg
+            'bigint.abs
+            'bigint.div_trunc
+            'bigint.rem_trunc
+            'bigint.div_floor
+            'bigint.rem_floor
+            'bigint.divrem_trunc
+            'bigint.divrem_floor
+            'bigint.pow
+            'bigint.and
+            'bigint.or
+            'bigint.xor
+            'bigint.not
+            'bigint.shl
+            'bigint.shr
+            'bigint.wrap_s
+            'bigint.wrap_u
+            'bigint.popcnt
+            'bigint.compare
+            'bigint.compare_f64
+            'bigint.is_negative
+            'bigint.bit_length
+            'bigint.limb_count
+            'bigint.limb_ref)
+        (fx () ()))
+       ('bigint.limb_copy
+        (fx () ((array 'i64))))
+       ('bigint.from_limbs
+        (fx ((array 'i64)) ()))
+
        ;; Vector opcodes.
        ('i8x16.splat                        (fx () ()))
        ('i16x8.splat                        (fx () ()))

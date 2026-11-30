@@ -180,7 +180,8 @@
        (match type
          ((or 'func 'extern 'any 'eq 'i31 'struct 'array 'exn
               'nofunc 'noextern 'none 'noexn
-              'string 'stringview_wtf8 'stringview_wtf16 'stringview_iter)
+              'string 'stringview_wtf8 'stringview_wtf16 'stringview_iter
+              'bigint)
           (values))
          (_
           (link-type! type))))
@@ -191,7 +192,8 @@
               'structref 'arrayref
               'nullexternref 'nullfuncref 'nullref 'nullexnref
               'stringref
-              'stringview_wtf8ref 'stringview_wtf16ref 'stringview_iterref)
+              'stringview_wtf8ref 'stringview_wtf16ref 'stringview_iterref
+              'bigintref)
           (values))
          (($ <ref-type> nullable? ht)
           (visit-heap-type! ht))))
@@ -334,6 +336,8 @@
             (((or 'array.new_elem 'array.init_elem) type elem)
              (visit-heap-type! type)
              (link-elem! elem))
+            (((or 'bigint.from_limbs 'bigint.limb_copy) ht)
+             (visit-heap-type! ht))
             (_ (values))))
         body))
      (define (visit-func! func)

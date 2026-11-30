@@ -153,6 +153,7 @@
            'any 'eq 'struct 'array 'i31 'none
            'exn 'noexn
            'string 'stringview_iter 'stringview_wtf8 'stringview_wtf16
+           'bigint
            (? id-or-idx?))
        #t)
       (_ #f)))
@@ -176,6 +177,7 @@
       ('structref (make-ref-type #t 'struct))
       ('arrayref (make-ref-type #t 'array))
       ('i31ref (make-ref-type #t 'i31))
+      ('bigintref (make-ref-type #t 'bigint))
       (_ (error error-message x))))
   (define (parse-val-type x)
     (match x
@@ -491,6 +493,13 @@
        `(,@args ,tag ,type))
       (((and tag 'string.const) (? string? str) . args)
        `(,@args ,tag ,str))
+      (((and tag 'bigint.const) (? exact-integer? n) . args)
+       `(,@args ,tag ,n))
+      (((and tag 'bigint.new_fixed) (? u32? n) . args)
+       `(,@args ,tag ,n))
+      (((and tag (or 'bigint.limb_copy 'bigint.from_limbs))
+        (? id-or-idx? ht) . args)
+       `(,@args ,tag ,ht))
       (((and tag (or 'array.new 'array.new_default 'array.fill
                      'array.get 'array.set 'array.get_u 'array.get_s))
         (? id-or-idx? ti) . args)
@@ -693,6 +702,18 @@
             (match in
               (((? id-or-idx? idx1) (? id-or-idx? idx2) . in)
                (lp/inst in `(,inst ,idx1 ,idx2)))))
+           ('bigint.const
+            (match in
+              (((? exact-integer? n) . in)
+               (lp/inst in `(,inst ,n)))))
+           ('bigint.new_fixed
+            (match in
+              (((? u32? n) . in)
+               (lp/inst in `(,inst ,n)))))
+           ((or 'bigint.limb_copy 'bigint.from_limbs)
+            (match in
+              (((? id-or-idx? idx) . in)
+               (lp/inst in `(,inst ,idx)))))
            ('return_call
             (match in
               (((? id-or-idx? id) . in)
