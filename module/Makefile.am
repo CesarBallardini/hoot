@@ -15,6 +15,7 @@ SOURCES = 					\
   wasm/effects.scm				\
   wasm/link.scm					\
   wasm/lower.scm				\
+  wasm/lower-bigint.scm				\
   wasm/lower-globals.scm			\
   wasm/lower-stringrefs.scm			\
   wasm/optimize.scm				\
