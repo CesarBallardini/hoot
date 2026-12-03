@@ -262,7 +262,15 @@
       (utf8->string (flonum->utf8 n radix)))
      (else
       (string-append (number->string (real-part n) radix)
-                     "/"
+                     ;; The imaginary part brings its own sign when it
+                     ;; is negative, +inf.0 or +nan.0 (43 is #\+).
+                     (if (let ((c (char->integer
+                                   (string-ref
+                                    (number->string (imag-part n) radix)
+                                    0))))
+                           (or (= c minus-digit) (= c 43)))
+                         ""
+                         "+")
                      (number->string (imag-part n) radix)
                      "i"))))
 
