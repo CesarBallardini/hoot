@@ -500,7 +500,7 @@
       (() 0)
       ((x)
        (check-type x integer? 'gcd)
-       x)
+       (abs x))
       ((x y)
        (cond
         ((and (exact-integer? x) (exact-integer? y))
@@ -519,7 +519,7 @@
      (() 1)
      ((x)
       (check-type x integer? 'lcm)
-      x)
+      (abs x))
      ((x y)
       (cond
        ((and (eq? x 0) (eq? y 0)) 0)
