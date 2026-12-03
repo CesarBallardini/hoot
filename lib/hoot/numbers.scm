@@ -180,7 +180,22 @@
   (define (abs x) (%abs x))
   (define (floor x) (%floor x))
   (define (ceiling x) (%ceiling x))
-  (define (round x) (%floor (+ x 0.5)))
+  (define (round x)
+    (check-type x real? 'round)
+    (if (exact? x)
+        (if (integer? x)
+            x
+            (let* ((fl (floor-quotient (numerator x) (denominator x)))
+                   (diff (- x fl)))
+              (cond
+               ((< diff 1/2) fl)
+               ((> diff 1/2) (+ fl 1))
+               ((even? fl) fl)
+               (else (+ fl 1)))))
+        (%inline-wasm
+         '(func (param $x f64) (result f64)
+                (f64.nearest (local.get $x)))
+         x)))
   (define (truncate x)
     (check-type x real? 'truncate)
     (if (exact? x)
