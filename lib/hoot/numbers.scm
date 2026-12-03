@@ -122,7 +122,10 @@
     (define f
       (case-lambda
        (() (%f))
-       ((x) (%f x))
+       ((x)
+        (if (%number? x)
+            x
+            (raise (make-type-error x 'f 'number))))
        ((x y) (%f x y))
        ((x y . z) (apply f (%f x y) z)))))
 
