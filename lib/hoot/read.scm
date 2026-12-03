@@ -198,11 +198,14 @@
       (define (read-complex radix exactness)
         (let ((sign (read-sign)))
           (and sign
-               (let ((x (read-unsigned radix exactness)))
+               (let* ((ch0 (peek-char port))
+                      (x (read-unsigned radix exactness)))
                  (cond
                   ((or (and (not x) (eq? sign 'none))
-                       ;; Infinities and NaNs need explicit sign.
-                       (and x (or (infinite? x) (nan? x)) (eq? sign 'none)))
+                       ;; inf.0 and nan.0 need an explicit sign; a
+                       ;; decimal too large for a flonum is +inf.0.
+                       (and x (or (infinite? x) (nan? x)) (eq? sign 'none)
+                            (char-alphabetic? ch0)))
                    #f)
                   ;; +i and -i cases.
                   ((not x)
