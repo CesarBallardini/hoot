@@ -102,7 +102,7 @@
             (set! getter (lookup-toplevel mod name public?)))
           (getter))))
 
-    (define (compile-module-set mod name val public? cenv)
+    (define (compile-module-set mod name public? val cenv)
       (let ((setter #f)
             (val (compile val cenv)))
         (lambda (env)
