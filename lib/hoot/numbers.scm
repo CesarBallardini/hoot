@@ -503,9 +503,10 @@
        x)
       ((x y)
        (cond
-        ((or (eq? x 0) (eq? y 0)) 0)
         ((and (exact-integer? x) (exact-integer? y))
-         (/ (abs y) (denominator (/ x y))))
+         (if (eq? y 0)
+             (abs x)
+             (/ (abs y) (denominator (/ x y)))))
         (else
          (check-type x integer? 'gcd)
          (check-type y integer? 'gcd)
