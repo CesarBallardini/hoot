@@ -212,7 +212,7 @@
                   ;; We've successfully read one real, now to check for
                   ;; a polar or imaginary part.
                   (else
-                   (let ((x (if (eq? sign '-) (- x) x)))
+                   (let ((x (if (eq? sign '-) (* -1 x) x)))
                      (let ((ch (peek-char port)))
                        (cond
                         ((eof-object? ch) x)
@@ -221,14 +221,14 @@
                          (read-char port)
                          (let* ((sign (read-sign))
                                 (y (read-unsigned radix exactness)))
-                           (and y (make-polar x (if (eq? sign '-) (- y) y)))))
+                           (and y (make-polar x (if (eq? sign '-) (* -1 y) y)))))
                         ;; Complex number in rectangular form.
                         ((or (eqv? ch #\+) (eqv? ch #\-))
                          (let ((sign (read-sign))
                                (y (or (read-unsigned radix exactness) 1.0)))
                            (case (read-char port)
                              ((#\i #\I)
-                              (make-rectangular x (if (eq? sign '-) (- y) y)))
+                              (make-rectangular x (if (eq? sign '-) (* -1 y) y)))
                              (else #f))))
                         (else #f))))))))))
       (define (read-number)
