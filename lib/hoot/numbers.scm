@@ -171,7 +171,7 @@
   (define (number? x) (%number? x))
   (define (complex? x) (%complex? x))
   (define (real? x) (%real? x))
-  (define (rational? x) (%rational? x))
+  (define (rational? x) (and (%real? x) (%rational? x)))
   (define (integer? x) (%integer? x))
   (define (exact-integer? x) (%exact-integer? x))
   (define (exact? x) (%exact? x))
