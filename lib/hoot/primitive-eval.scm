@@ -44,6 +44,8 @@
     make-unknown-module-error unknown-module-error?
     (name unknown-module-error-name))
 
+  (define uninitialized (list 'uninitialized))
+
   (define (primitive-eval exp toplevel-env)
     (check-type toplevel-env module? 'primitive-eval)
 
@@ -81,7 +83,11 @@
           (lambda (env)
             (let lp ((depth depth) (env env))
               (if (zero? depth)
-                  (vector-ref env idx)
+                  (let ((v (vector-ref env idx)))
+                    (if (eq? v uninitialized)
+                        (raise (make-runtime-error-with-message+irritants
+                                "uninitialized variable" (list name)))
+                        v))
                   (lp (1- depth) (vector-ref env 0))))))))
     
     (define (compile-lexical-set name var val cenv)
@@ -119,9 +125,10 @@
       (let ((setter #f)
             (val (compile val cenv)))
         (lambda (env)
-          (unless setter
-            (set! setter (toplevel-define! mod name)))
-          (setter (val env)))))
+          (let ((v (val env)))
+            (unless setter
+              (set! setter (toplevel-define! mod name)))
+            (setter v)))))
     
     (define (compile-if test consequent alternate cenv)
       (let ((test (compile test cenv))
@@ -379,7 +386,7 @@
              (inits (map (lambda (exp) (compile exp cenv)) inits))
              (body (compile body cenv)))
         (lambda (env)
-          (let ((env* (make-vector (1+ len))))
+          (let ((env* (make-vector (1+ len) uninitialized)))
             (vector-set! env* 0 env)
             (let lp ((i 0) (inits inits))
               (when (< i len)
